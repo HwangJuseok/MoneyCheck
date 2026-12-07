@@ -33,7 +33,7 @@
 - 없음 (전체 작업 완료, 2026-12-07)
 
 ## 다음 할 일 (사용자 확인 필요)
-1. GitHub 작업 브랜치 커밋·푸시 → Actions로 iOS 컴파일 확인 → 오류 나면 수정 (푸시 전 `git rm --cached -r MoneyCheck.xcodeproj/xcuserdata` 포함)
-2. 사용자가 SETUP.md대로 Supabase 프로젝트·Google 로그인·Vercel 설정 → 키 입력 위치: MoneyCheck/Services/SupabaseConfig.swift, Vercel 환경 변수
-3. 실기기 확인: SwiftData 마이그레이션(업데이트 전 수동 백업), 아이폰 Google 로그인, 아이폰↔웹 동기화, 반복 내역, 계정 전환, 웹 OCR 첫 다운로드
-4. Supabase 공개 키를 저장소에 커밋할지 결정
+- (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
+1. 사용자가 SETUP.md대로 Supabase 프로젝트·Google 로그인·Vercel 설정 → 키 입력 위치: MoneyCheck/Services/SupabaseConfig.swift, Vercel 환경 변수
+2. 실기기 확인: SwiftData 마이그레이션(업데이트 전 수동 백업), 아이폰 Google 로그인, 아이폰↔웹 동기화, 반복 내역, 계정 전환, 웹 OCR 첫 다운로드
+3. Supabase 공개 키를 저장소에 커밋할지 결정
