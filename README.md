@@ -2,29 +2,61 @@
 
 # 💰 MoneyCheck
 
-### AI 영수증 인식(OCR) 기반 스마트 가계부 — iOS 앱 + 웹, 가족 공유 동기화
+### 달력으로 보는 우리 집 가계부 — iOS 앱 + 웹, 가족 공유 동기화, Claude AI 영수증 인식
 
-**"사진 한 장이면 끝" — 영수증을 찍기만 하면 지출이 자동으로 기록됩니다.**
+**"사진 한 장이면 끝" — 영수증·카드 내역 캡처를 올리면 AI가 내역을 골라 기록합니다.**
+
+🌐 **웹 바로가기: [mnck.vercel.app](https://mnck.vercel.app)** (계정 없이 둘러보기: [mnck.vercel.app/?demo=1](https://mnck.vercel.app/?demo=1))
 
 [![Platform](https://img.shields.io/badge/Platform-iOS%2026.2%2B-000000?style=for-the-badge&logo=apple&logoColor=white)](#-getting-started-설치-및-실행-가이드)
 [![Swift](https://img.shields.io/badge/Swift-5.0-F05138?style=for-the-badge&logo=swift&logoColor=white)](#-사용-기술-및-라이브러리-tech-stack--dependencies)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Declarative%20UI-blue?style=for-the-badge&logo=swift&logoColor=white)](#-사용-기술-및-라이브러리-tech-stack--dependencies)
 [![SwiftData](https://img.shields.io/badge/SwiftData-Persistence-orange?style=for-the-badge)](#-사용-기술-및-라이브러리-tech-stack--dependencies)
-[![Xcode](https://img.shields.io/badge/Xcode-16-1575F9?style=for-the-badge&logo=xcode&logoColor=white)](#-getting-started-설치-및-실행-가이드)
-[![License](https://img.shields.io/badge/License-Private-lightgrey?style=for-the-badge)](#)
+[![Xcode](https://img.shields.io/badge/Xcode-26-1575F9?style=for-the-badge&logo=xcode&logoColor=white)](#-getting-started-설치-및-실행-가이드)
+[![React](https://img.shields.io/badge/Web-React_19_%2B_Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black)](#-웹--서버-web--backend)
+[![Supabase](https://img.shields.io/badge/Sync-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](#-웹--서버-web--backend)
+[![Claude](https://img.shields.io/badge/AI_OCR-Claude_Opus_5.5-D97757?style=for-the-badge)](#1--영수증카드-내역-ai-인식-ocr-import)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://mnck.vercel.app)
 
 </div>
 
 ---
 
+## 📸 실제 동작 화면
+
+> 배포된 웹([mnck.vercel.app](https://mnck.vercel.app))의 데모 모드 화면입니다. 아이폰 앱도 같은 구성입니다.
+
+| 메인 (전체) | 그룹 탭 (주석) | 다크 테마 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-main-all.png" width="240" alt="메인 화면 전체 탭"> | <img src="docs/screenshots/02-main-group.png" width="240" alt="그룹 탭을 고른 메인 화면"> | <img src="docs/screenshots/03-main-dark.png" width="240" alt="다크 테마 메인 화면"> |
+| 수입·지출·예산 막대, 그룹 탭, 분류 칩, 달력 | 그룹을 고르면 달력·합계·그룹 예산이 그 그룹 기준 | 테마 5종(시스템·라이트·다크·핑크·블랙핑크) |
+
+| 내역 입력 | 그래프 | 그룹 관리 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/04-form.png" width="240" alt="내역 입력 화면"> | <img src="docs/screenshots/05-graph.png" width="240" alt="카테고리 도넛 그래프"> | <img src="docs/screenshots/06b-group-edit.png" width="240" alt="그룹 수정 화면"> |
+| 계산기·카테고리 63종 아이콘·분류·여러 날짜·반복 | 주간·월간·연간 카테고리 비율 도넛 | 그룹 이름·색·기본 월 예산·소속 분류 |
+
+| 그룹 목록 | 설정 · 재정 목표 | 홈 화면 앱 시작 화면 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/06-groups.png" width="240" alt="그룹 목록"> | <img src="docs/screenshots/07-budget.png" width="240" alt="설정과 예산 기간 기준"> | <img src="docs/screenshots/09-splash.png" width="240" alt="홈 화면 앱 시작 화면"> |
+| 그룹별 분류 수·이번 달 예산 | 예산 기간 기준(월급날 / 달력 한 달) | 아이폰 홈 화면에 추가하면 앱처럼 시작 |
+
+**데스크탑** — 왼쪽 달력, 오른쪽 패널(선택한 날 / 월 목록 / 그래프)
+
+<img src="docs/screenshots/08-desktop.png" width="820" alt="데스크탑 화면">
+
+---
+
 ## 📌 목차
 
+0. [실제 동작 화면](#-실제-동작-화면)
 1. [프로젝트 심층 소개 (Overview)](#-프로젝트-심층-소개-overview)
 2. [사용 기술 및 라이브러리 (Tech Stack & Dependencies)](#-사용-기술-및-라이브러리-tech-stack--dependencies)
 3. [핵심 기능 및 상세 로직 (Key Features & Logic)](#-핵심-기능-및-상세-로직-key-features--logic)
 4. [프로젝트 구조 및 파일 설명 (Directory Structure)](#-프로젝트-구조-및-파일-설명-directory-structure)
 5. [Getting Started (설치 및 실행 가이드)](#-getting-started-설치-및-실행-가이드)
 6. [Troubleshooting & Dev Log (트러블슈팅 및 개발 일지)](#️-troubleshooting--dev-log-트러블슈팅-및-개발-일지)
+7. [업데이트 기록](#-업데이트-기록)
 
 ---
 
@@ -36,7 +68,8 @@
 
 **MoneyCheck**는 이 문제를 두 가지 축으로 해결합니다.
 
-- **입력 마찰 최소화**: Apple `Vision` 프레임워크 기반 OCR로 영수증/카드 결제 내역 사진을 촬영·선택하기만 하면 금액·날짜·가맹점명·수입/지출 여부·카테고리까지 **자동으로 파싱**하여 후보 목록으로 제시합니다. 사용자는 체크박스로 확인만 하면 됩니다.
+- **입력 마찰 최소화**: 영수증·카드 앱·다른 가계부 앱 캡처를 올리면 **Claude(Opus 5.5)**가 개별 내역만 골라 금액·날짜·가맹점명·수입/지출·카테고리·분류까지 채워 후보 목록으로 제시합니다(월 합계·달력 칸 숫자 같은 요약은 제외). 사용자는 체크박스로 확인만 하면 됩니다. 서버를 쓸 수 없을 때는 기기 안 인식(아이폰 `Vision`, 웹 tesseract.js)으로 자동 대체됩니다.
+- **가족이 함께, 사람·용도별로**: Google 로그인과 초대 코드로 가족이 같은 가계부를 쓰고, **그룹(예: 주석 / 예주) → 분류(예: 예주 데이트, 예주 아빠카드)** 로 나눠 달력과 예산을 따로 봅니다.
 - **월급 기준 예산 관리**: 대한민국 직장인의 현실적인 소비 패턴(매월 1일이 아니라 "월급날"을 기준으로 한 달 예산을 관리)을 반영해, `salaryDay`(월급날)를 기준으로 한 **정산 주기(Budget Period)** 를 계산하고 그 기간 동안의 예산 소진율을 추적합니다.
 
 ### 전체 작동 흐름 (Architecture Flow) — 시나리오로 보기
@@ -57,32 +90,19 @@
      └─ CustomCalendarView (달력에 일별 수입/지출 요약 뱃지 표시)
      └─ 하단 플로팅 버튼: [🧾 영수증 OCR] [✏️ 수동 입력]
 
-[3] 사용자가 "영수증 OCR" 버튼 탭 → OCRImportView present
-     └─ PhotosPicker로 영수증 사진 최대 5장 선택
-          └─ 사진마다 OCRService.recognize(data:)
-               ├─ CGImageSourceCreateWithData 로 이미지 디코딩
-               └─ VNRecognizeTextRequest (Vision) 비동기 실행
-                    → withCheckedThrowingContinuation 으로 콜백을 async/await 로 브릿징
-                    → recognitionLanguages = ["ko-KR", "en-US"], accurate 레벨
-          └─ 인식된 텍스트 라인 배열([OCRLine]: 텍스트 + 신뢰도 + boundingBox)을
-             OCRParserService.parse(lines:) 에 전달
-               ├─ Y좌표(boundingBox.midY) 기준으로 같은 "행(Row)"으로 그룹핑
-               ├─ 세로로 분리된 금액-레이블 행을 병합 (mergeVerticalAmountRows)
-               ├─ 정규식으로 숫자 후보(Candidate) 추출 (₩, 콤마, "원" 포함/미포함 모두 대응)
-               ├─ 각 후보에 점수(score) 부여
-               │    → 우측 정렬 여부 + 키워드("합계","결제금액" 등) 포함 여부 +
-               │      통화 기호 여부 + 부호(+/-) 여부를 종합해 "총 결제 금액"일 확률이
-               │      가장 높은 후보를 채택
-               ├─ 텍스트 내 "입금/월급/보너스" 등의 키워드로 수입/지출(Type) 판별
-               ├─ 날짜 패턴(yyyy.MM.dd 등) 정규식 매칭으로 거래일 추출
-               └─ 가맹점명 후보 텍스트 필터링(시간/퍼센트/LTE 표시 등 노이즈 제외)
-     └─ 파싱 결과가 OCRItem 리스트로 화면에 표시 → 사용자가 체크/수정
+[3] 사용자가 "영수증" 버튼 탭 → OCRImportView present
+     └─ PhotosPicker로 영수증·카드 내역 캡처 최대 5장 선택
+          └─ (로그인 상태) CloudOCRService → POST https://mnck.vercel.app/api/ocr
+               ├─ 사진을 긴 변 1600px JPEG로 줄여 전송 + Supabase 로그인 토큰
+               ├─ 서버 함수(Vercel)가 로그인 확인 후 Claude API 호출
+               │    → 개별 거래만 추출(합계·잔액·달력 칸 숫자 제외), 구조화 JSON 응답
+               └─ 날짜·금액·가맹점·카테고리 키·결제 표시(체크카드 등)를 분류에 자동 연결
+          └─ (실패·비로그인) 기기 안 인식으로 자동 대체
+               ├─ OCRService: VNRecognizeTextRequest (Vision, ko-KR/en-US)
+               └─ OCRParserService: 좌표 행 묶기 + 정규식 후보 + 가중치 점수로 금액 선택
+     └─ 결과가 OCRItem 리스트로 화면에 표시 → 사용자가 체크/수정
      └─ "N개 내역 선택하여 추가하기" 탭
-          └─ BudgetViewModel.addTransaction() 반복 호출
-               ├─ SwiftData Transaction 모델 insert
-               ├─ modelContext.save()
-               ├─ fetchData() 로 최신 상태 재조회
-               └─ processRecurringTransactions() 로 반복 지출 파이프라인 재확인
+          └─ BudgetViewModel.addTransactions() (한 번에 저장 → 반복 처리 → 동기화 예약)
 
 [4] MainView 로 복귀
      └─ 캘린더의 해당 날짜 셀에 지출 합계가 즉시 반영 (SwiftData 관찰 기반 자동 갱신)
@@ -91,13 +111,13 @@
           (Date.budgetPeriod(for:salaryDayNumber:) 로 월급날 기준 정산 구간을 계산)
 ```
 
-이 흐름에서 알 수 있듯, MoneyCheck는 **"사진 → Vision OCR → 커스텀 파서(휴리스틱 스코어링) → SwiftData 영속화 → 반응형 UI 갱신"** 이라는 하나의 파이프라인으로 연결되어 있으며, `@Observable` 매크로 기반의 `BudgetViewModel` 이 SwiftUI 뷰 트리 전체에 단일 진실 공급원(Single Source of Truth) 역할을 합니다.
+이 흐름에서 알 수 있듯, MoneyCheck는 **"사진 → Claude 인식(실패 시 기기 안 OCR) → SwiftData 저장 → Supabase 동기화 → 반응형 UI 갱신"** 이라는 하나의 파이프라인으로 연결되어 있으며, `@Observable` 매크로 기반의 `BudgetViewModel` 이 SwiftUI 뷰 트리 전체에 단일 진실 공급원(Single Source of Truth) 역할을 합니다.
 
 ---
 
 ## 🧩 사용 기술 및 라이브러리 (Tech Stack & Dependencies)
 
-이 프로젝트는 **서드파티 패키지 의존성이 전혀 없는(Zero 3rd-party dependency)** 순정 Apple 프레임워크 기반 네이티브 iOS 앱입니다. (`Package.swift`, `Podfile`, `requirements.txt` 등 외부 의존성 관리 파일 없음 — 소스 코드의 `import` 구문을 전수 분석한 결과입니다.)
+**iOS 앱은 서드파티 패키지가 하나도 없는(Zero 3rd-party dependency)** 순정 Apple 프레임워크 앱입니다. 서버 통신(Supabase, AI 인식)도 SDK 없이 `URLSession`으로 직접 구현했습니다. 웹과 서버 쪽 기술은 아래 [웹 & 서버](#-웹--서버-web--backend) 표에 있습니다.
 
 ### 언어 & 아키텍처
 
@@ -125,27 +145,34 @@
 
 | 뱃지 | 값 |
 |---|---|
-| ![Xcode](https://img.shields.io/badge/Xcode-16-1575F9?style=flat-square&logo=xcode&logoColor=white) | 프로젝트 포맷 `objectVersion 77` (Xcode 16 세대) |
+| ![Xcode](https://img.shields.io/badge/Xcode-26-1575F9?style=flat-square&logo=xcode&logoColor=white) | 프로젝트 포맷 `objectVersion 77`, GitHub Actions에서 Xcode 26.6으로 빌드 확인 |
 | ![iOS](https://img.shields.io/badge/iOS_Deployment_Target-26.2-000000?style=flat-square&logo=apple&logoColor=white) | `IPHONEOS_DEPLOYMENT_TARGET = 26.2` |
 | ![Device](https://img.shields.io/badge/Target_Device-iPhone_%7C_iPad-lightgrey?style=flat-square&logo=apple&logoColor=white) | `TARGETED_DEVICE_FAMILY = "1,2"` (Universal) |
 | ![Bundle](https://img.shields.io/badge/Bundle_ID-com.juseok.Money--Check-informational?style=flat-square) | `PRODUCT_BUNDLE_IDENTIFIER` |
 
-> ℹ️ 외부 API 통신, 서버 백엔드, 네트워크 라이브러리(Alamofire 등)는 사용하지 않습니다. **모든 데이터는 기기 로컬(SwiftData)에만 저장**되는 On-Device 우선 설계이며, "Google Drive 연동"과 "iCloud 동기화"는 코드상 UI만 준비되어 있고 실제 로직은 `"준비 중"` 상태(placeholder)입니다.
+### 🌐 웹 & 서버 (Web & Backend)
+
+| 구분 | 기술 | 사용처 |
+|---|---|---|
+| 웹 앱 | React 19 · Vite · TypeScript(strict) · CSS Modules · zustand · lucide-react | `web/` — 아이폰과 같은 화면, 모바일·데스크탑 반응형, PWA(홈 화면 추가·시작 화면) |
+| 동기화 서버 | Supabase (Postgres · RLS · Realtime · Google 로그인) | 가족 공유 가계부, 초대 코드, `pull_changes` RPC, 최근 수정 우선·삭제 유지 트리거 |
+| 배포 | Vercel | 웹 호스팅 + 서버 함수 `web/api/ocr.ts` |
+| AI 인식 | Claude API (`claude-opus-5-5`, `@anthropic-ai/sdk`, 구조화 출력) | 영수증·카드 내역 캡처 → 개별 거래 JSON |
+| 대체 인식 | tesseract.js (웹) / Apple Vision (iOS) | AI를 못 쓸 때 기기 안에서 인식 |
+| 테스트·검증 | Vitest(웹 270개) · PGlite(서버 SQL 26개) · Playwright(화면 캡처) · GitHub Actions(iOS 빌드) | |
+
+> ℹ️ 서버를 설정하기 전에는 아이폰 앱이 예전처럼 기기 안(SwiftData)에서만 동작합니다. 서버·로그인·AI 키 설정은 [SETUP.md](SETUP.md)를 보세요.
 
 ---
 
 ## ⚙️ 핵심 기능 및 상세 로직 (Key Features & Logic)
 
-### 1. 📸 영수증/카드 내역 자동 인식 (OCR Import)
+### 1. 📸 영수증/카드 내역 AI 인식 (OCR Import)
 
-단순히 "OCR 기능이 있다"가 아니라, **좌표 기반 휴리스틱 스코어링 파서**가 핵심입니다. `OCRParserService`는 다음과 같이 동작합니다.
-
-- **행(Row) 클러스터링**: `Vision`이 반환한 텍스트 라인들은 순서가 보장되지 않으므로, 각 라인의 `boundingBox.midY` 값이 `threshold(0.035)` 이내로 가까우면 같은 행으로 묶습니다(`rows.firstIndex(where:)`).
-- **세로 분리 금액 병합**: 영수증에 따라 "합계"라는 라벨과 실제 금액 숫자가 서로 다른 줄(하지만 같은 열)에 위치하는 경우가 많아, `mergeVerticalAmountRows()`가 우측(`minX > 0.5`)에 위치한 숫자 전용 행을 바로 위 라벨 행에 흡수시킵니다.
-- **정규식 후보 추출**: `(?<!\d)([+-]?)(?:₩\s*)?(\d{1,3}(?:,\d{3})+|\d{3,})(?:\s*원)?(?!\d)` 패턴으로 콤마 포함 숫자·통화 기호·"원" 단위를 모두 포괄하는 금액 후보를 추출하고, 10자리(전화번호 등 오탐 방지)나 100,000,000원 이상 값은 제외합니다.
-- **가중치 스코어링**: `score(_:)` 함수가 **Y좌표(하단일수록 총액일 가능성 ↑) + 글자 높이(강조된 폰트) + 부호 유무 + 통화기호 유무 + "합계/결제금액" 키워드 유무 + 우측 정렬 여부**를 합산해 가장 유력한 "결제 총액" 후보 하나를 선택합니다.
-- **수입/지출 자동 분류**: 인식된 텍스트에 `"입금", "월급", "보너스"` 등의 키워드가 있으면 수입(`.income`)으로, 아니면 지출로 분류하고, `카페/식당`, `택시/버스/주유`, `병원/약국`, `마트/편의점`, `구독` 등 키워드 사전 매칭으로 **카테고리까지 자동 추천**합니다.
-- **날짜 추론**: `2026.09.27`, `09/27 14:30` 등 다양한 날짜 표기 정규식을 순차 매칭하고, 실패 시 사용자가 앱에서 선택 중이던 날짜(`defaultDate`)로 폴백합니다.
+- **Claude 이미지 인식**: 사진을 Vercel 서버 함수(`web/api/ocr.ts`)로 보내면 Claude Opus 5.5가 사진 종류(영수증·카드 앱·가계부 앱)를 판단하고 **개별 거래만** 구조화 JSON으로 돌려줍니다. 월 합계, 달력 칸의 하루 합계, 잔액, 부가세 줄 같은 요약 숫자는 빼도록 지시합니다.
+- **실측**: 다른 가계부 앱 캡처 1장에서 기존 방식은 합계를 내역으로 잡고 가게 이름을 틀렸지만, Claude는 3건(컴활비용 21,640 / 감동란 2,700 / 포카리 2,600)과 날짜·체크카드 표시까지 정확히 읽었습니다(약 4.5초).
+- **안전장치**: API 키는 서버 환경 변수에만 있고, 로그인한 사용자만 호출할 수 있습니다. 사진은 인식에만 쓰고 저장하지 않습니다. 서버 오류·비로그인·데모에서는 **기기 안 인식**(아이폰 Vision + 좌표 기반 휴리스틱 파서, 웹 tesseract.js)으로 자동 대체됩니다.
+- **비용**: 휴대폰 캡처 1장당 약 0.04달러. Claude Max 플랜의 월 API 크레딧(100달러)으로 한 달 약 2,600장 수준입니다.
 
 ### 2. 🔁 월급날 기준 예산 정산 주기 계산 (`Date.budgetPeriod`)
 
@@ -185,19 +212,20 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 
 ### 7. 💾 JSON 백업/복원 (`makeBackupData` / `restoreBackup`)
 
-- SwiftData 모델을 `Codable` DTO(`Backup*`)로 매핑해 `JSONEncoder(.iso8601)`로 저장합니다. 예산 설정·결제수단·반복 시리즈 정보도 함께 저장하며, 새 필드는 모두 옵셔널이라 **예전 백업 파일도 그대로 읽힙니다**.
+- SwiftData 모델을 `Codable` DTO(`Backup*`)로 매핑해 `JSONEncoder(.iso8601)`로 저장합니다. 예산 설정·그룹·분류·반복 시리즈 정보도 함께 저장하며, 새 필드는 모두 옵셔널이라 **예전 백업 파일도 그대로 읽힙니다**.
 - 로그인하지 않은 상태에서는 전체 교체, **로그인 상태에서는 병합**(id 기준, 삭제 없음)으로 복원해 가족이 함께 쓰는 데이터를 실수로 지우지 않습니다.
 - 웹 버전도 같은 형식을 읽고 써서 아이폰 ↔ 웹 간에 백업 파일을 주고받을 수 있습니다.
 
 ### 8. 🔍 다중 조건 검색/필터링 (`SearchView`)
 
-메모 텍스트 검색 + 커스텀 기간(시작일~종료일) + 금액 범위(최소~최대) + 카테고리 다중 선택 + 결제수단 다중 선택을 **AND 조건**으로 조합해 `viewModel.transactions` 배열을 순수 클라이언트 사이드 필터링(`filter`)으로 처리합니다.
+메모 텍스트 검색 + 커스텀 기간(시작일~종료일) + 금액 범위(최소~최대) + 카테고리 다중 선택 + 분류 다중 선택을 **AND 조건**으로 조합해 `viewModel.transactions` 배열을 순수 클라이언트 사이드 필터링(`filter`)으로 처리합니다.
 
-### 9. 💳 결제수단 구분과 달력 필터
+### 9. 🗂️ 그룹 → 분류로 나눠 보기 (예: 주석 / 예주)
 
-- 내역마다 **결제수단**(예: 신용카드, 체크카드, 현금)을 고를 수 있고, 목록은 설정 → 결제수단 관리에서 추가·이름/색 변경·삭제·순서 변경합니다.
-- 메인 화면의 **결제수단 칩**(전체 / 신용카드 / 체크카드 / 미지정)으로 달력에 보일 내역을 고릅니다. 여러 개를 켜면 합산해서 보여 주고, 달력 칸 금액·상단 합계·예산 막대·선택한 날짜 목록이 함께 바뀝니다.
-- 칩 선택은 기기마다 따로 저장됩니다.
+- **분류**(예전 이름: 결제수단): 내역마다 "예주 데이트", "예주 아빠카드", "신용카드"처럼 분류를 고릅니다. 빠른 추가로 신용카드·체크카드·현금을 넣을 수 있습니다.
+- **그룹**: 분류를 묶는 상위 단위입니다(예: 주석, 예주). 메인 화면의 **[전체][주석][예주] 탭**을 고르면 그 그룹의 분류 칩만 나오고, 달력 금액·수입/지출·예산 막대·선택한 날 목록이 모두 그 그룹 기준으로 바뀝니다. 그룹을 만들지 않으면 예전 화면과 같습니다.
+- **칩 켜고 끄기**: 분류 칩을 끄면 그 분류가 화면에서 빠지고, **"전체" 칩**으로 모두 끄기·모두 켜기를 오갈 수 있습니다. 칩 상태와 선택한 탭은 기기마다 저장됩니다.
+- **그룹 예산**: 그룹마다 기본 월 예산을 두고 특정 달만 따로 정할 수 있습니다("주석 예산 39% 사용 · 남은 금액 368,700원"). **예산 기간 기준**(월급날 기준 / 달력 1일~말일)은 설정에서 고르며 가족 모두에게 적용됩니다.
 
 ### 10. 👨‍👩‍👧 가족 공유 동기화 (Supabase)
 
@@ -206,12 +234,19 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 - 충돌은 "가장 최근에 고친 것 우선", 삭제는 되돌아오지 않게 처리합니다. 서버 보안 규칙(RLS)으로 내 가계부 데이터만 읽고 쓸 수 있습니다.
 - 서버 설정 전에는 앱이 예전처럼 기기 안에서만 동작합니다. 설정 방법은 [SETUP.md](SETUP.md)를 보세요.
 
-### 11. 🌐 웹 버전 (모바일 웹 + 데스크탑)
+### 11. 🌐 웹 버전 (모바일 웹 + 데스크탑) — [mnck.vercel.app](https://mnck.vercel.app)
 
-- [`web/`](web/) 폴더의 React 앱이 아이폰과 같은 화면 구성(달력, 결제수단 칩, 입력 계산기, 목록, 그래프, 검색, 설정)을 제공합니다.
-- 휴대폰에서는 아이폰 앱과 같은 1열, 데스크탑에서는 왼쪽 달력 + 오른쪽 패널(선택한 날 / 월 목록 / 그래프)로 바뀝니다. 홈 화면에 추가해 앱처럼 쓸 수 있습니다.
-- 영수증 인식은 브라우저 안에서 처리합니다(한국어 인식 데이터는 처음 한 번 내려받아 저장).
-- 계정 없이 둘러보려면 `?demo=1`을 붙이면 됩니다. 실행·배포 방법은 [web/README.md](web/README.md)를 보세요.
+- [`web/`](web/) 폴더의 React 앱이 아이폰과 같은 화면(달력, 그룹 탭, 분류 칩, 계산기 입력, 목록, 그래프, 검색, 설정)을 제공합니다.
+- 휴대폰에서는 1열(아래로 스크롤하면 선택한 날 목록), 데스크탑에서는 왼쪽 달력 + 오른쪽 패널(선택한 날 / 월 목록 / 그래프). 달력을 **좌우로 밀면** 달이 바뀝니다.
+- **홈 화면 앱(PWA)**: Safari "홈 화면에 추가" → 앱 아이콘(동전 + 체크 로고)과 **시작 화면**(기종 13개 크기 × 라이트/다크)이 나옵니다.
+- 카카오톡·문자로 링크를 보내면 로고 이미지가 있는 **미리보기**가 붙습니다.
+- 계정 없이 둘러보려면 [`?demo=1`](https://mnck.vercel.app/?demo=1). 실행·배포 방법은 [web/README.md](web/README.md).
+
+### 12. ✏️ 편하게 고치기
+
+- 내역을 누르면 편집 화면 **맨 위에 [삭제] [저장]** 버튼이 있습니다.
+- 카테고리 추가 시 **아이콘 63종·색상 24색**에서 고릅니다(음식·교통·공과금·건강·여가·가족/반려동물·금융 등).
+- 그룹 수정 화면에서 그룹 이름·색·기본 월 예산·소속 분류를 한 번에 정하고, 새 분류도 바로 만들 수 있습니다.
 
 ---
 
@@ -283,19 +318,24 @@ MoneyCheck/
 
 ```text
 MoneyCheck/MoneyCheck/
-├── Models/PaymentSource.swift, SyncSupport.swift, ResolvedCategory.swift
-│                                     # 결제수단, 동기화 메타데이터·삭제 기록, 사용자 카테고리 해석
-├── Helpers/ColorPalette.swift, DeterministicUUID.swift
+├── Models/PaymentSource.swift, PaymentGroup.swift, SyncSupport.swift, ResolvedCategory.swift
+│                                     # 분류(결제수단), 그룹·그룹 예산·가계부 설정, 동기화 메타데이터·삭제 기록
+├── Helpers/ColorPalette.swift, DeterministicUUID.swift   # 24색 팔레트, 반복 회차용 UUID v5
 ├── Services/SupabaseConfig.swift     # ← 서버 주소·키를 넣는 곳 (SETUP.md 9번)
 │   AuthService.swift, SupabaseREST.swift, SyncDTOs.swift, SyncService.swift, KeychainStore.swift
+│   CloudOCRService.swift             # AI 영수증 인식 호출(실패 시 Vision으로 대체)
 └── Views/
-    ├── Main/PaymentSourceFilterBar.swift
-    └── Detail/PaymentSourceManagementView.swift, AccountSettingsView.swift
+    ├── Main/PaymentSourceFilterBar.swift, GroupTabBar.swift
+    └── Detail/PaymentSourceManagementView.swift, PaymentGroupManagementView.swift, AccountSettingsView.swift
 
-supabase/migrations/0001_init.sql     # 서버 테이블·보안 규칙·초대 코드 함수 (테스트: supabase/tests)
+supabase/migrations/0001_init.sql     # 서버 테이블·보안 규칙·초대 코드 함수
+supabase/migrations/0002_groups.sql   # 그룹·그룹 예산·가계부 설정 표 (테스트: supabase/tests)
 web/                                  # 웹 버전 (React + Vite), web/README.md 참고
+web/api/ocr.ts                        # Claude AI 영수증 인식 서버 함수 (Vercel)
 docs/SYNC_CONTRACT.md                 # 아이폰·웹·서버가 공유하는 동기화 규칙
-SETUP.md                              # Supabase · Google 로그인 · Vercel 설정 안내
+docs/GROUPS_PLAN.md                   # 그룹 기능 설계서
+docs/screenshots/                     # README 화면 캡처
+SETUP.md                              # Supabase · Google 로그인 · Vercel · AI 키 설정 안내
 .github/workflows/ios-build.yml       # GitHub Actions에서 iOS 컴파일 확인
 ```
 
@@ -303,14 +343,14 @@ SETUP.md                              # Supabase · Google 로그인 · Vercel �
 
 ## 🚀 Getting Started (설치 및 실행 가이드)
 
-> 이 프로젝트는 **서버/외부 API 연동이 없는 순수 온디바이스(On-Device) 앱**이므로 `.env` 파일이나 API 키 설정이 **필요하지 않습니다.** 아래 단계만 따라 하면 바로 시뮬레이터/실기기에서 실행할 수 있습니다.
+> **아이폰 앱만 기기 안에서 쓸 때**는 키 설정 없이 아래 단계만 따라 하면 됩니다. **가족 공유 동기화·Google 로그인·AI 영수증 인식·웹**까지 쓰려면 [SETUP.md](SETUP.md) 순서대로 Supabase(SQL 0001 → 0002 실행), Google 로그인, Vercel(환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`)을 설정하고, `MoneyCheck/Services/SupabaseConfig.swift`에 주소와 공개 키를 넣으세요. **키를 넣은 파일은 커밋하지 마세요.**
 
 ### 1️⃣ 사전 준비물 (Prerequisites)
 
 | 항목 | 요구 사항 |
 |---|---|
 | macOS | Sequoia 이상 권장 (Xcode 16 구동 가능한 버전) |
-| Xcode | **16.x 이상** (SwiftData, `@Observable` 매크로, Swift 5.0 지원 버전) |
+| Xcode | **26 이상** (iOS 26.2 SDK) (SwiftData, `@Observable` 매크로, Swift 5.0 지원 버전) |
 | iOS 시뮬레이터 / 실기기 | **iOS 26.2 이상** (`IPHONEOS_DEPLOYMENT_TARGET`) |
 | Apple 계정 | 실기기 실행 시 코드 서명을 위한 Apple ID (무료 개발자 계정으로도 가능) |
 
@@ -342,7 +382,8 @@ open MoneyCheck.xcodeproj
 
 1. Xcode 상단 스킴 선택기에서 **`MoneyCheck`** 스킴과 원하는 **iOS 26.2+ 시뮬레이터**(또는 연결된 실기기)를 선택합니다.
 2. `Cmd + R` 을 누르거나 ▶️ Run 버튼을 클릭합니다.
-3. 앱이 최초 실행되면 `MoneyCheckApp.init()`에서 SwiftData `ModelContainer`가 자동으로 생성되고, `UserSettings` 기본값(테마: 시스템, 폰트: 시스템)이 자동 삽입됩니다. **별도의 초기 설정이나 로그인 절차는 없습니다.**
+3. 앱이 최초 실행되면 `MoneyCheckApp.init()`에서 SwiftData `ModelContainer`가 자동으로 생성되고, `UserSettings` 기본값(테마: 시스템, 폰트: 시스템)이 자동 삽입됩니다. 로그인은 선택이며, 설정 → **계정 및 가족 공유**에서 Google로 로그인합니다.
+4. ⚠️ 이전 버전에서 업데이트한다면 **앱의 수동 백업을 먼저** 해 두세요(데이터 구조가 바뀌었습니다).
 
 ### 6️⃣ (선택) 실기기에서 OCR 기능 테스트하기
 
@@ -391,14 +432,47 @@ open MoneyCheck.xcodeproj
 
 **해결**: `Theme` enum을 **static 프로퍼티 저장소**로 만들어 `Theme.activeTheme`이라는 전역 상태에 따라 `backgroundColor`, `accentColor` 등이 분기되도록 설계했습니다. 다만 이 방식은 SwiftUI의 선언형 갱신 흐름과 완전히 자동으로 연동되지 않는 한계가 있어, `MainView`에서 `.id(themeManager.theme)`를 통해 **테마 변경 시 뷰 계층을 강제로 재생성**시키는 절충안으로 즉시 반영을 보장했습니다.
 
-### 🔒 7. 화면 잠금은 왜 아직 "준비 중"인가?
+### 🤖 7. 규칙 기반 OCR의 한계 → Claude 이미지 인식으로 교체
+
+**문제**: 좌표·정규식 휴리스틱 파서는 영수증 한 장에는 그럭저럭 맞지만, 다른 가계부 앱이나 카드 앱 캡처처럼 **합계·달력 칸 숫자·개별 내역이 섞인 화면**에서는 합계를 내역으로 잡고 가게 이름 글자도 자주 틀렸습니다.
+
+**해결**: 사진을 이해하는 모델(Claude Opus 5.5)에게 "개별 거래만, 요약 숫자는 제외"를 지시하고 **구조화 출력(JSON 스키마)**으로 받도록 바꿨습니다. 키는 Vercel 서버 함수에만 두고 로그인 사용자만 호출하게 했으며, 실패하면 기존 기기 안 인식으로 자동 대체해 오프라인에서도 기능이 사라지지 않게 했습니다.
+
+### 🔑 8. "들어갈 때마다 로그인해야 해요"
+
+**문제**: 웹에서 한 번 로그아웃하면, 다른 PC·휴대폰·홈 화면 앱의 로그인이 1시간 안에 모두 풀렸습니다.
+
+**해결**: Supabase `auth.signOut()`의 기본값이 **모든 기기 로그아웃(`scope: 'global'`)**이었기 때문입니다. `scope: 'local'`로 바꿔 그 기기에서만 로그아웃되게 했습니다.
+
+### 📱 9. 모바일에서 선택한 날의 내역이 안 보임
+
+**문제**: 주소창 때문에 화면 높이가 짧은 휴대폰에서, 고정 높이(100dvh) 화면 안의 달력이 공간을 다 차지해 목록 높이가 0px로 눌렸습니다.
+
+**해결**: 휴대폰 화면은 페이지 전체가 스크롤되게 바꾸고, 떠 있는 버튼이 마지막 줄을 가리지 않게 아래 여백을 두었습니다. 세로 드래그가 스크롤과 겹치지 않도록 달 넘기기는 좌우 밀기로 바꿨습니다.
+
+### 🔒 10. 화면 잠금은 왜 아직 "준비 중"인가?
 
 `ScreenLockSettingsView`는 아직 "준비 중"입니다. Face ID/Touch ID(`LocalAuthentication`)는 실기기 테스트가 필요한 영역이라 후속 작업으로 남겼습니다. 기기 간 동기화는 iCloud 대신 **Supabase 기반 가족 공유 동기화**(위 10번)로 구현했습니다.
 
 ---
 
+## 📝 업데이트 기록
+
+| 날짜 | 내용 |
+|---|---|
+| 2026-12-07 | 버그 수정(반복 내역 무한 생성·백업 복원·정산 기간 등), 디자인 정리(예산 막대·달력 색·도넛 그래프), 새 로고·앱 아이콘 |
+| 2026-12-07 | 결제수단(분류) 필터, Supabase 가족 공유 동기화·Google 로그인·초대 코드, 계정별 데이터 분리 |
+| 2026-12-07 | 웹 버전(모바일·데스크탑·PWA) 배포 — [mnck.vercel.app](https://mnck.vercel.app), 카카오톡 링크 미리보기 |
+| 2026-12-07 | 카테고리 아이콘 63종·색 24색, 빠른 추가(신용카드/체크카드/현금), 편집 화면 위쪽 저장·삭제, "전체" 칩 모두 끄기 |
+| 2026-12-07 | Claude Opus 5.5 AI 영수증 인식(기기 안 인식으로 자동 대체), 로그인 유지 문제 수정, 모바일 목록 표시 수정 |
+| 2026-12-07 | 그룹(큰 분류) 기능: 그룹 탭·그룹 예산·예산 기간 기준, 홈 화면 앱 시작 화면 |
+
+진행 기록과 결정 사항은 [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md)에 있습니다.
+
+---
+
 <div align="center">
 
-Made with using SwiftUI & Vision
+Made with SwiftUI · React · Supabase · Claude
 
 </div>
