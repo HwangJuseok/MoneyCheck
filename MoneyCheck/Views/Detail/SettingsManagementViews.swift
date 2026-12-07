@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 import PhotosUI
 import UIKit
+import Observation
 
 private enum SettingsTheme {
     static var background: Color { Theme.backgroundColor }
@@ -72,9 +73,10 @@ struct SettingsHubView: View {
             VStack(alignment: .leading, spacing: 12) {
             settingsSectionTitle("관리")
             VStack(spacing: 1) {
-            NavigationLink { CategoryManagementView() } label: { SettingsRow(title: "카테고리 관리", icon: "square.grid.2x2.fill") }
+            NavigationLink { CategoryManagementView(viewModel: viewModel) } label: { SettingsRow(title: "카테고리 관리", icon: "square.grid.2x2.fill") }
+            NavigationLink { PaymentSourceManagementView(viewModel: viewModel) } label: { SettingsRow(title: "결제수단 관리", icon: "creditcard.fill") }
             NavigationLink { RecurringManagementView(viewModel: viewModel) } label: { SettingsRow(title: "반복 관리", icon: "repeat") }
-            NavigationLink { SavingsManagementView() } label: { SettingsRow(title: "저축 관리", icon: "banknote.fill") }
+            NavigationLink { SavingsManagementView(viewModel: viewModel) } label: { SettingsRow(title: "저축 관리", icon: "banknote.fill") }
             NavigationLink { CalendarSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "캘린더 설정", icon: "calendar") }
             }
             .settingsGroupCard()
@@ -83,29 +85,26 @@ struct SettingsHubView: View {
 
     @ViewBuilder
     private var budgetSection: some View {
-            VStack(alignment: .leading, spacing: 12) {
-            settingsSectionTitle("이번 달 재정 목표")
+        VStack(alignment: .leading, spacing: 12) {
+            settingsSectionTitle("\(viewModel.currentDate.month)월 재정 목표")
             VStack(spacing: 8) {
-            HStack {
-                Text("목표 예산").foregroundColor(.primary)
-                Spacer()
-                TextField("금액", value: $budgetAmount, format: .number)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 120)
-                Text("원").foregroundColor(SettingsTheme.secondary)
-            }
-            .listRowBackground(SettingsTheme.surface)
-            DatePicker("기준 월급날", selection: $salaryDayDate, displayedComponents: .date)
-                .environment(\.locale, Locale(identifier: "ko_KR"))
-                .listRowBackground(SettingsTheme.surface)
-            Button("설정 저장") {
-                viewModel.updateMonthlyConfig(yearMonth: viewModel.currentDate.yearMonthString, budget: budgetAmount, salaryDay: salaryDayDate)
-                showingBudgetSaved = true
-            }
-            .foregroundColor(SettingsTheme.accent)
-            .frame(maxWidth: .infinity)
-            .listRowBackground(SettingsTheme.surface)
+                HStack {
+                    Text("목표 예산").foregroundColor(.primary)
+                    Spacer()
+                    TextField("금액", value: $budgetAmount, format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 120)
+                    Text("원").foregroundColor(SettingsTheme.secondary)
+                }
+                DatePicker("기준 월급날", selection: $salaryDayDate, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                Button("설정 저장") {
+                    viewModel.updateMonthlyConfig(yearMonth: viewModel.currentDate.yearMonthString, budget: budgetAmount, salaryDay: salaryDayDate)
+                    showingBudgetSaved = true
+                }
+                .foregroundColor(SettingsTheme.accent)
+                .frame(maxWidth: .infinity)
             }
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 22).fill(SettingsTheme.surface))
@@ -118,7 +117,7 @@ struct SettingsHubView: View {
             settingsSectionTitle("보안 및 백업")
             VStack(spacing: 8) {
             NavigationLink { ScreenLockSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "화면 잠금", icon: "lock.fill") }
-            NavigationLink { CloudSyncView(viewModel: viewModel) } label: { SettingsRow(title: "iCloud 동기화", icon: "icloud.fill") }
+            NavigationLink { AccountSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "계정 및 가족 공유", icon: "person.2.fill") }
             NavigationLink { BackupRestoreView(viewModel: viewModel) } label: { SettingsRow(title: "수동 백업/복원", icon: "arrow.up.arrow.down") }
             }
             .settingsGroupCard()
@@ -163,7 +162,6 @@ struct SettingsRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 13)
         .frame(minHeight: 54)
-        .listRowBackground(Color.clear)
     }
 }
 
@@ -181,7 +179,6 @@ struct ToggleRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 13)
         .frame(minHeight: 54)
-        .listRowBackground(Color.clear)
     }
 }
 
@@ -194,12 +191,11 @@ struct DatePickerRow: View {
             Image(systemName: icon).frame(width: 24).foregroundColor(.primary.opacity(0.8))
             Text(title).foregroundColor(.primary)
             Spacer()
-            DatePicker("", selection: $date, displayedComponents: .hourAndMinute).labelsHidden().tint(.white)
+            DatePicker("", selection: $date, displayedComponents: .hourAndMinute).labelsHidden().tint(SettingsTheme.accent)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 13)
         .frame(minHeight: 54)
-        .listRowBackground(Color.clear)
     }
 }
 
@@ -235,7 +231,7 @@ struct FontSettingsView: View {
             Section {
                 VStack(spacing: 12) {
                     Image(systemName: "face.smiling.fill").font(.system(size: 48)).foregroundColor(SettingsTheme.accent)
-                    Text("2026.09.17 목요일").font(.caption).foregroundColor(SettingsTheme.secondary)
+                    Text(Date().dottedDateWithWeekdayString).font(.caption).foregroundColor(SettingsTheme.secondary)
                     Text("꼬박꼬박 오늘의 지출을 기록해보세요.").font(viewModel.appFont).foregroundColor(.primary)
                     Text("글꼴을 변경할 수 있어요!").font(.subheadline).foregroundColor(SettingsTheme.secondary)
                 }
@@ -262,153 +258,555 @@ struct FontSettingsView: View {
 
 struct CalendarSettingsView: View {
     @Bindable var viewModel: BudgetViewModel
+
+    private var showYearlyTotalBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.userSettings?.showYearlyTotal ?? true },
+            set: { newValue in
+                viewModel.userSettings?.showYearlyTotal = newValue
+                viewModel.saveUserSettings()
+            }
+        )
+    }
+
     var body: some View {
         List {
             Section("캘린더 시작 요일") {
                 weekdayButton("일요일", value: 1)
                 weekdayButton("월요일", value: 2)
             }
-        }.screenSettingsStyle(title: "캘린더 설정")
+            Section("요약 표시") {
+                Toggle("연간 합계 표시", isOn: showYearlyTotalBinding)
+                    .tint(SettingsTheme.accent)
+                    .listRowBackground(SettingsTheme.surface)
+            }
+        }
+        .screenSettingsStyle(title: "캘린더 설정")
     }
+
     private func weekdayButton(_ title: String, value: Int) -> some View {
-                Button {
-                    viewModel.userSettings?.calendarStartWeekday = value
-                    viewModel.saveUserSettings()
-                } label: {
-            HStack { Text(title).foregroundColor(.primary); Spacer(); if viewModel.userSettings?.calendarStartWeekday == value { Image(systemName: "checkmark.circle.fill").foregroundColor(SettingsTheme.accent) } }
-        }.listRowBackground(SettingsTheme.surface)
+        Button {
+            viewModel.userSettings?.calendarStartWeekday = value
+            viewModel.saveUserSettings()
+        } label: {
+            HStack {
+                Text(title).foregroundColor(.primary)
+                Spacer()
+                if viewModel.userSettings?.calendarStartWeekday == value {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(SettingsTheme.accent)
+                }
+            }
+        }
+        .listRowBackground(SettingsTheme.surface)
     }
 }
 
 struct CategoryManagementView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var categories: [CategoryDefinition]
+    var viewModel: BudgetViewModel
     @State private var kind: ManagedCategoryKind = .expense
     @State private var showingAdd = false
     @State private var editingCategory: CategoryDefinition?
+    @State private var editMode: EditMode = .inactive
+
+    /// 현재 종류의 사용자 카테고리 (sortOrder, 이름순)
+    private var filteredCategories: [CategoryDefinition] {
+        viewModel.categories.filter { $0.kind == kind }
+    }
 
     var body: some View {
         List {
-            Picker("종류", selection: $kind) { ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).listRowBackground(SettingsTheme.background)
-            ForEach(categories.filter { $0.kind == kind }) { category in
-                HStack(spacing: 14) {
-                    categoryIcon(for: category)
-                    Text(category.name).foregroundColor(.primary)
-                    Spacer()
-                    Button { editingCategory = category } label: { Image(systemName: "pencil").foregroundColor(SettingsTheme.secondary) }
-                }
-                .swipeActions { Button(role: .destructive) { modelContext.delete(category); try? modelContext.save() } label: { Label("삭제", systemImage: "trash") } }
-                .listRowBackground(SettingsTheme.surface)
+            Picker("종류", selection: $kind) {
+                ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
+            .listRowBackground(SettingsTheme.background)
 
-            Section("카테고리 아이콘") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 12)], spacing: 12) {
-                    ForEach(CategoryType.allCases.filter { kind == .income ? ($0 == .salary || $0 == .bonus) : ($0 != .salary && $0 != .bonus) }) { category in
-                        VStack(spacing: 6) {
-                            Image(systemName: category.iconName)
-                                .font(.title3)
-                                .foregroundColor(SettingsTheme.accent)
-                            Text(category.rawValue)
-                                .font(.caption2)
-                                .foregroundColor(SettingsTheme.secondary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(SettingsTheme.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+            customCategorySection
+            builtInCategorySection
+        }
+        .environment(\.editMode, $editMode)
+        .screenSettingsStyle(title: "카테고리 관리")
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button(editMode.isEditing ? "완료" : "편집") {
+                    withAnimation {
+                        editMode = editMode.isEditing ? .inactive : .active
                     }
                 }
-                .listRowBackground(SettingsTheme.background)
+                Button { showingAdd = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("카테고리 추가")
             }
         }
-        .screenSettingsStyle(title: "카테고리 관리")
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
-        .sheet(isPresented: $showingAdd) { CategoryEditorView(kind: kind) }
-        .sheet(item: $editingCategory) { category in CategoryEditorView(category: category) }
+        .sheet(isPresented: $showingAdd) { CategoryEditorView(viewModel: viewModel, kind: kind) }
+        .sheet(item: $editingCategory) { category in CategoryEditorView(viewModel: viewModel, category: category) }
     }
 
     @ViewBuilder
-    private func categoryIcon(for category: CategoryDefinition) -> some View {
-        if let data = category.photoData, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
-        } else {
-            Image(systemName: category.iconName).frame(width: 34, height: 34).foregroundColor(SettingsTheme.accent)
+    private var customCategorySection: some View {
+        let list = filteredCategories
+        Section {
+            if list.isEmpty {
+                Text("추가한 카테고리가 없어요. 오른쪽 위 + 버튼으로 추가해 보세요.")
+                    .font(.footnote)
+                    .foregroundColor(SettingsTheme.secondary)
+                    .listRowBackground(SettingsTheme.surface)
+            } else {
+                ForEach(list) { category in
+                    categoryRow(category)
+                }
+                .onDelete { offsets in
+                    let targets = offsets.map { list[$0] }
+                    for category in targets {
+                        viewModel.deleteCategory(category)
+                    }
+                }
+                .onMove { source, destination in
+                    viewModel.moveCategories(kind: kind, fromOffsets: source, toOffset: destination)
+                }
+            }
+        } header: {
+            Text("내 카테고리")
+        } footer: {
+            Text("'편집'에서 순서를 바꿀 수 있어요. 삭제한 카테고리를 쓰던 내역은 '기타'로 표시됩니다.")
+        }
+    }
+
+    private func categoryRow(_ category: CategoryDefinition) -> some View {
+        let resolved = viewModel.resolvedCategory(definition: category)
+        return Button {
+            editingCategory = category
+        } label: {
+            HStack(spacing: 14) {
+                ResolvedCategoryIcon(category: resolved, size: 34)
+                Text(category.name).foregroundColor(.primary)
+                Spacer()
+                Image(systemName: "pencil").foregroundColor(SettingsTheme.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(SettingsTheme.surface)
+    }
+
+    private var builtInCategories: [CategoryType] {
+        let type: TransactionType = kind == .income ? .income : .expense
+        return BudgetViewModel.builtInCategories(for: type)
+    }
+
+    private var builtInCategorySection: some View {
+        Section("기본 카테고리") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 12)], spacing: 12) {
+                ForEach(builtInCategories) { category in
+                    VStack(spacing: 6) {
+                        Image(systemName: category.iconName)
+                            .font(.title3)
+                            .foregroundColor(category.color)
+                        Text(category.rawValue)
+                            .font(.caption2)
+                            .foregroundColor(SettingsTheme.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(SettingsTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+            .listRowBackground(SettingsTheme.background)
         }
     }
 }
 
 struct CategoryEditorView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
+    var viewModel: BudgetViewModel
     var category: CategoryDefinition?
-    @State private var name = ""
-    @State private var icon = "circle.fill"
-    @State private var kind: ManagedCategoryKind = .expense
+    @State private var name: String
+    @State private var icon: String
+    @State private var kind: ManagedCategoryKind
+    @State private var colorHex: String
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoData: Data?
-    init(category: CategoryDefinition? = nil, kind: ManagedCategoryKind = .expense) { self.category = category; _kind = State(initialValue: kind) }
+
+    /// 고를 수 있는 아이콘 목록
+    static let iconChoices: [String] = [
+        "fork.knife", "car.fill", "cart.fill", "house.fill",
+        "bag.fill", "cup.and.saucer.fill", "gift.fill", "heart.fill",
+        "book.closed.fill", "gamecontroller.fill", "airplane", "pawprint.fill",
+        "tshirt.fill", "phone.fill", "creditcard.fill", "wonsign.circle.fill"
+    ]
+
+    private let iconColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
+
+    init(viewModel: BudgetViewModel, category: CategoryDefinition? = nil, kind: ManagedCategoryKind = .expense) {
+        self.viewModel = viewModel
+        self.category = category
+        let initialKind = category?.kind ?? kind
+        _kind = State(initialValue: initialKind)
+        _name = State(initialValue: category?.name ?? "")
+        _icon = State(initialValue: category?.iconName ?? (initialKind == .income ? "wonsign.circle.fill" : "fork.knife"))
+        _photoData = State(initialValue: category?.photoData)
+
+        // 색이 저장되지 않은 기존 카테고리는 지금 표시되는 팔레트 색(목록 순서 기준)으로 시작합니다.
+        let paletteIndex: Int
+        if let category, let index = viewModel.categories.firstIndex(where: { $0.id == category.id }) {
+            paletteIndex = index
+        } else {
+            paletteIndex = viewModel.categories.count
+        }
+        _colorHex = State(initialValue: category?.colorHex ?? ColorPalette.next(forCount: paletteIndex))
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var selectedColor: Color {
+        Color(hex: colorHex)
+    }
+
     var body: some View {
-        NavigationStack { Form {
-            TextField("카테고리 이름", text: $name)
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                HStack {
-                    Text("카테고리 사진")
-                    Spacer()
-                    if let photoData, let image = UIImage(data: photoData) {
-                        Image(uiImage: image).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(Circle())
-                    } else {
-                        Image(systemName: "photo.circle").font(.title2)
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("카테고리 이름", text: $name)
+                    Picker("종류", selection: $kind) {
+                        ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                }
+                Section("색상") {
+                    PaletteColorPicker(selectedHex: $colorHex)
+                }
+                Section("아이콘") {
+                    iconGrid
+                }
+                Section {
+                    photoPicker
+                    if photoData != nil {
+                        Button("사진 지우기", role: .destructive) {
+                            photoData = nil
+                            selectedPhoto = nil
+                        }
+                    }
+                } footer: {
+                    Text("사진을 넣으면 아이콘 대신 사진이 표시됩니다. 사진은 이 기기에만 저장됩니다.")
+                }
+            }
+            .navigationTitle(category == nil ? "카테고리 추가" : "카테고리 수정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") { save() }
+                        .disabled(trimmedName.isEmpty)
+                }
+            }
+            .onChange(of: selectedPhoto) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        photoData = data
                     }
                 }
             }
-            Picker("종류", selection: $kind) { ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) } }
-        }.navigationTitle(category == nil ? "카테고리 추가" : "카테고리 수정").toolbar { ToolbarItem(placement: .confirmationAction) { Button("저장") { if let category { category.name = name; category.kind = kind; category.photoData = photoData } else { modelContext.insert(CategoryDefinition(name: name, iconName: icon, kind: kind, photoData: photoData)) }; try? modelContext.save(); dismiss() } } }.onAppear { if let category { name = category.name; icon = category.iconName; kind = category.kind; photoData = category.photoData } }.onChange(of: selectedPhoto) { _, item in Task { photoData = try? await item?.loadTransferable(type: Data.self) } } }
+        }
+    }
+
+    private var iconGrid: some View {
+        LazyVGrid(columns: iconColumns, spacing: 10) {
+            ForEach(Self.iconChoices, id: \.self) { symbol in
+                iconButton(symbol)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func iconButton(_ symbol: String) -> some View {
+        let isSelected = icon == symbol
+        let color = selectedColor
+        return Button {
+            icon = symbol
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .foregroundColor(isSelected ? .white : color)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(isSelected ? color : color.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(symbol)
+    }
+
+    private var photoPicker: some View {
+        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+            HStack {
+                Text("카테고리 사진")
+                Spacer()
+                if let photoData, let image = UIImage(data: photoData) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 48, height: 48)
+                        .clipShape(Circle())
+                } else {
+                    Image(systemName: "photo.circle").font(.title2)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let finalName = trimmedName
+        guard !finalName.isEmpty else { return }
+        if let category {
+            // 편집 중 동기화로 지워졌으면 쓰지 않습니다. (삭제된 모델에 쓰면 크래시)
+            guard !category.isDeleted, category.modelContext != nil else {
+                dismiss()
+                return
+            }
+            viewModel.updateCategory(
+                category,
+                name: finalName,
+                iconName: icon,
+                kind: kind,
+                colorHex: colorHex,
+                photoData: photoData
+            )
+        } else {
+            _ = viewModel.addCategory(
+                name: finalName,
+                iconName: icon,
+                kind: kind,
+                colorHex: colorHex,
+                photoData: photoData
+            )
+        }
+        dismiss()
     }
 }
 
 struct SavingsManagementView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var accounts: [SavingsAccount]
+    var viewModel: BudgetViewModel
     @State private var showingAdd = false
-    private var total: Double { accounts.reduce(0) { $0 + $1.amount } }
+    @State private var editingAccount: SavingsAccount?
+
+    private var accounts: [SavingsAccount] {
+        viewModel.savingsAccounts
+    }
+
+    private var total: Double {
+        accounts.reduce(0.0) { $0 + $1.amount }
+    }
+
     var body: some View {
         List {
-            Section { VStack(alignment: .leading, spacing: 8) { Text("총 자산").font(.caption).foregroundColor(SettingsTheme.secondary); HStack { Circle().fill(SettingsTheme.accent).frame(width: 8, height: 8); Text("\(Int(total).formatted())원").font(.title2.weight(.semibold)).foregroundColor(.primary) } }.padding(.vertical, 10).listRowBackground(SettingsTheme.surface) }
-            Section("계좌 목록") {
-                ForEach(accounts) { account in HStack(spacing: 14) { Image(systemName: account.kind.iconName).frame(width: 26).foregroundColor(SettingsTheme.accent); VStack(alignment: .leading) { Text(account.kind.rawValue).foregroundColor(.primary); Text(account.name).font(.caption).foregroundColor(SettingsTheme.secondary) }; Spacer(); Text("\(Int(account.amount).formatted())원").foregroundColor(.primary) }.listRowBackground(SettingsTheme.surface) }
-                .onDelete { offsets in offsets.map { accounts[$0] }.forEach(modelContext.delete); try? modelContext.save() }
+            totalSection
+            Section {
+                ForEach(accounts) { account in
+                    accountRow(account)
+                }
+                .onDelete { offsets in
+                    let list = accounts
+                    let targets = offsets.map { list[$0] }
+                    for account in targets {
+                        viewModel.deleteSavingsAccount(account)
+                    }
+                }
+            } header: {
+                Text("계좌 목록")
+            } footer: {
+                Text("계좌를 누르면 수정할 수 있어요.")
             }
-            Button { showingAdd = true } label: { Label("계좌 추가", systemImage: "plus").frame(maxWidth: .infinity).foregroundColor(SettingsTheme.accent) }.listRowBackground(SettingsTheme.surface)
-        }.screenSettingsStyle(title: "저축").sheet(isPresented: $showingAdd) { SavingsEditorView() }
+            Button {
+                showingAdd = true
+            } label: {
+                Label("계좌 추가", systemImage: "plus")
+                    .frame(maxWidth: .infinity)
+                    .foregroundColor(SettingsTheme.accent)
+            }
+            .listRowBackground(SettingsTheme.surface)
+        }
+        .screenSettingsStyle(title: "저축")
+        .sheet(isPresented: $showingAdd) { SavingsEditorView(viewModel: viewModel) }
+        .sheet(item: $editingAccount) { account in SavingsEditorView(viewModel: viewModel, account: account) }
+    }
+
+    private var totalSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("총 자산")
+                    .font(.caption)
+                    .foregroundColor(SettingsTheme.secondary)
+                HStack {
+                    Circle()
+                        .fill(SettingsTheme.accent)
+                        .frame(width: 8, height: 8)
+                    Text("\(Int(total).formatted())원")
+                        .font(.title2.weight(.semibold))
+                        .foregroundColor(.primary)
+                }
+            }
+            .padding(.vertical, 10)
+            .listRowBackground(SettingsTheme.surface)
+        }
+    }
+
+    private func accountRow(_ account: SavingsAccount) -> some View {
+        Button {
+            editingAccount = account
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: account.kind.iconName)
+                    .frame(width: 26)
+                    .foregroundColor(SettingsTheme.accent)
+                VStack(alignment: .leading) {
+                    Text(account.kind.rawValue).foregroundColor(.primary)
+                    Text(account.name).font(.caption).foregroundColor(SettingsTheme.secondary)
+                }
+                Spacer()
+                Text("\(Int(account.amount).formatted())원").foregroundColor(.primary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(SettingsTheme.surface)
     }
 }
 
 struct SavingsEditorView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-    @State private var name = ""
-    @State private var amount = ""
-    @State private var kind: SavingsAccountKind = .deposit
-    var body: some View { NavigationStack { Form { Picker("종류", selection: $kind) { ForEach(SavingsAccountKind.allCases) { Text($0.rawValue).tag($0) } }; TextField("계좌 이름", text: $name); TextField("금액", text: $amount).keyboardType(.numberPad) }.navigationTitle("계좌 추가").toolbar { ToolbarItem(placement: .confirmationAction) { Button("저장") { modelContext.insert(SavingsAccount(name: name.isEmpty ? kind.rawValue : name, kind: kind, amount: Double(amount.filter(\.isNumber) ) ?? 0)); try? modelContext.save(); dismiss() } } } } }
+    var viewModel: BudgetViewModel
+    /// nil이면 새로 추가
+    var account: SavingsAccount?
+    @State private var name: String
+    @State private var amount: String
+    @State private var kind: SavingsAccountKind
+
+    init(viewModel: BudgetViewModel, account: SavingsAccount? = nil) {
+        self.viewModel = viewModel
+        self.account = account
+        _name = State(initialValue: account?.name ?? "")
+        _amount = State(initialValue: account.map { Int($0.amount).formatted() } ?? "")
+        _kind = State(initialValue: account?.kind ?? .deposit)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("종류", selection: $kind) {
+                    ForEach(SavingsAccountKind.allCases) { Text($0.rawValue).tag($0) }
+                }
+                TextField("계좌 이름", text: $name)
+                amountField
+            }
+            .navigationTitle(account == nil ? "계좌 추가" : "계좌 수정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") { save() }
+                }
+            }
+        }
+    }
+
+    private var amountField: some View {
+        HStack {
+            TextField("금액", text: $amount)
+                .keyboardType(.numberPad)
+                .onChange(of: amount) { _, newValue in
+                    let digits = newValue.filter(\.isNumber)
+                    let formatted = Int(digits).map { $0.formatted() } ?? ""
+                    if formatted != newValue {
+                        amount = formatted
+                    }
+                }
+            Text("원").foregroundColor(SettingsTheme.secondary)
+        }
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalName = trimmed.isEmpty ? kind.rawValue : trimmed
+        let value = Double(amount.filter(\.isNumber)) ?? 0
+        if let account {
+            // 편집 중 동기화로 지워졌으면 쓰지 않습니다. (삭제된 모델에 쓰면 크래시)
+            guard !account.isDeleted, account.modelContext != nil else {
+                dismiss()
+                return
+            }
+            viewModel.updateSavingsAccount(account, name: finalName, kind: kind, amount: value)
+        } else {
+            _ = viewModel.addSavingsAccount(name: finalName, kind: kind, amount: value)
+        }
+        dismiss()
+    }
 }
 
 struct RecurringManagementView: View {
     var viewModel: BudgetViewModel
     @State private var showingAdd = false
-    private var recurring: [Transaction] { viewModel.transactions.filter(\.isRecurring) }
+
+    /// 현재 활성화된 반복 시리즈(아직 다음 회차가 만들어지지 않은 템플릿)만, 매월 일자 순으로
+    private var recurring: [Transaction] {
+        viewModel.transactions
+            .filter { $0.isRecurring && !$0.isAppliedRecurring }
+            .sorted { lhs, rhs in
+                lhs.date.day == rhs.date.day ? lhs.date < rhs.date : lhs.date.day < rhs.date.day
+            }
+    }
+
     var body: some View {
         List {
             if recurring.isEmpty {
-                Text("반복중인 데이터가 없습니다.").foregroundColor(SettingsTheme.secondary).frame(maxWidth: .infinity).padding(.vertical, 80).listRowBackground(SettingsTheme.background)
+                Text("반복중인 데이터가 없습니다.")
+                    .foregroundColor(SettingsTheme.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 80)
+                    .listRowBackground(SettingsTheme.background)
             } else {
-                ForEach(recurring) { transaction in TransactionListRow(transaction: transaction).listRowBackground(SettingsTheme.surface) }
+                Section {
+                    ForEach(recurring) { transaction in
+                        recurringRow(transaction)
+                    }
+                } footer: {
+                    Text("왼쪽으로 밀어서 반복을 해제할 수 있어요. 이미 만들어진 내역은 그대로 남습니다.")
+                }
             }
-            Button { showingAdd = true } label: { Label("반복 내역 추가", systemImage: "plus") }.listRowBackground(SettingsTheme.surface)
+            Button { showingAdd = true } label: { Label("반복 내역 추가", systemImage: "plus") }
+                .listRowBackground(SettingsTheme.surface)
         }
         .screenSettingsStyle(title: "반복 관리")
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { showingAdd = true } label: { Image(systemName: "plus") }
+            }
+        }
         .sheet(isPresented: $showingAdd) { RecurringEditorView(viewModel: viewModel) }
+    }
+
+    private func recurringRow(_ transaction: Transaction) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("매월 \(transaction.date.day)일")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(SettingsTheme.accent)
+                .padding(.leading, 12)
+            TransactionListRow(transaction: transaction, viewModel: viewModel)
+        }
+        .padding(.vertical, 2)
+        .listRowBackground(SettingsTheme.surface)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button {
+                viewModel.setRecurring(transaction, enabled: false)
+            } label: {
+                Label("반복 해제", systemImage: "repeat")
+            }
+            .tint(.orange)
+        }
     }
 }
 
@@ -416,32 +814,120 @@ struct RecurringEditorView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BudgetViewModel
     @State private var date = Date()
-    @State private var amount = ""
+    @State private var amountText = ""
     @State private var memo = ""
-    @State private var category: CategoryType = .food
+    @State private var type: TransactionType = .expense
+    /// 카테고리 키: 기본 카테고리 rawValue 또는 "custom:<uuid 소문자>"
+    @State private var categoryKey: String = CategoryType.food.rawValue
+    /// 결제수단 id (nil = 미지정)
+    @State private var paymentSourceID: UUID?
+
+    init(viewModel: BudgetViewModel) {
+        self.viewModel = viewModel
+        _paymentSourceID = State(initialValue: viewModel.defaultPaymentSourceID)
+    }
+
+    private var availableCategories: [ResolvedCategory] {
+        viewModel.availableCategories(for: type)
+    }
+
+    private var amountValue: Double {
+        Double(amountText.filter(\.isNumber)) ?? 0
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker("반복 시작일", selection: $date, displayedComponents: .date)
-                TextField("금액", text: $amount).keyboardType(.numberPad)
-                Picker("카테고리", selection: $category) {
-                    ForEach(CategoryType.allCases.filter { $0 != .salary && $0 != .bonus }) { Text($0.rawValue).tag($0) }
+                Section {
+                    Picker("종류", selection: $type) {
+                        ForEach(TransactionType.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                 }
-                TextField("메모", text: $memo)
+                Section {
+                    DatePicker("반복 시작일", selection: $date, displayedComponents: .date)
+                        .environment(\.locale, Locale(identifier: "ko_KR"))
+                    amountField
+                    categoryPicker
+                    if !viewModel.paymentSources.isEmpty {
+                        paymentSourcePicker
+                    }
+                    TextField("메모", text: $memo)
+                } footer: {
+                    Text("시작일과 같은 일자에 매달 자동으로 추가됩니다.")
+                }
             }
             .navigationTitle("반복 내역 추가")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("저장") {
-                        let value = Double(amount.filter(\.isNumber)) ?? 0
-                        guard value > 0 else { return }
-                        viewModel.addTransaction(date: date, type: .expense, amount: value, category: category, memo: memo, isRecurring: true)
-                        dismiss()
-                    }
+                    Button("저장") { save() }
+                        .disabled(amountValue <= 0)
+                }
+            }
+            .onChange(of: type) { _, newType in
+                // 새 종류에서도 고를 수 있는 카테고리면 유지, 아니면 첫 번째 카테고리
+                let keys = viewModel.availableCategories(for: newType).map { $0.key }
+                if !keys.contains(categoryKey) {
+                    categoryKey = keys.first ?? CategoryType.etc.rawValue
                 }
             }
         }
+    }
+
+    private var categoryPicker: some View {
+        Picker("카테고리", selection: $categoryKey) {
+            ForEach(availableCategories) { category in
+                Text(category.name).tag(category.key)
+            }
+        }
+    }
+
+    private var paymentSourcePicker: some View {
+        Picker("결제수단", selection: $paymentSourceID) {
+            Text("미지정").tag(UUID?.none)
+            ForEach(viewModel.paymentSources) { source in
+                Text(source.name).tag(Optional(source.id))
+            }
+        }
+    }
+
+    private var amountField: some View {
+        HStack {
+            Text("금액")
+            Spacer()
+            TextField("0", text: $amountText)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .onChange(of: amountText) { _, newValue in
+                    let digits = newValue.filter(\.isNumber)
+                    let formatted = Int(digits).map { $0.formatted() } ?? ""
+                    if formatted != newValue {
+                        amountText = formatted
+                    }
+                }
+            Text("원").foregroundColor(SettingsTheme.secondary)
+        }
+    }
+
+    private func save() {
+        let value = amountValue
+        guard value > 0 else { return }
+        let key = categoryKey
+        viewModel.addTransaction(
+            date: date,
+            type: type,
+            amount: value,
+            category: CategoryType(rawValue: key) ?? .etc,
+            memo: memo,
+            isRecurring: true,
+            categoryKey: key,
+            paymentSourceID: paymentSourceID
+        )
+        dismiss()
     }
 }
 
@@ -472,33 +958,19 @@ struct ScreenLockSettingsView: View {
     }
 }
 
-struct CloudSyncView: View {
-    @Bindable var viewModel: BudgetViewModel
-    @State private var showingUnavailable = false
-    var body: some View {
-        List {
-            Text("iCloud 동기화를 사용하면 이 기기의 설정과 가계부 데이터를 개인 iCloud 계정에 안전하게 보관합니다.")
-                .font(.footnote).foregroundColor(SettingsTheme.secondary).padding(.vertical, 8).listRowBackground(SettingsTheme.background)
-            Button { showingUnavailable = true } label: {
-                HStack {
-                    Image(systemName: "icloud.fill").frame(width: 24).foregroundColor(.primary.opacity(0.8))
-                    Text("iCloud 동기화").foregroundColor(.primary)
-                    Spacer()
-                    Text("준비 중").font(.caption).foregroundColor(SettingsTheme.secondary)
-                }
-            }.listRowBackground(SettingsTheme.surface)
-        }
-        .screenSettingsStyle(title: "iCloud 동기화")
-        .alert("아직 구현 중입니다", isPresented: $showingUnavailable) { Button("확인", role: .cancel) {} }
-    }
-}
-
 struct BackupRestoreView: View {
     @Bindable var viewModel: BudgetViewModel
+    @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(AuthService.self) private var auth
+    @Environment(SyncService.self) private var sync
     @State private var showingExporter = false
     @State private var showingImporter = false
     @State private var exportDocument = BackupDocument()
     @State private var showingUnavailable = false
+    @State private var showingRestoreConfirm = false
+    @State private var showingRestoreResult = false
+    @State private var restoreResultMessage = ""
+
     var body: some View {
         List {
             Text("데이터를 파일로 백업하거나 복원할 수 있습니다. Google Drive 연동은 계정 인증 후 사용할 수 있습니다.")
@@ -507,7 +979,7 @@ struct BackupRestoreView: View {
                 exportDocument = BackupDocument(data: viewModel.makeBackupData())
                 showingExporter = true
             } label: { SettingsRow(title: "데이터 백업", icon: "arrow.up.circle.fill") }.listRowBackground(SettingsTheme.surface)
-            Button { showingImporter = true } label: { SettingsRow(title: "데이터 복원", icon: "arrow.down.circle.fill") }.listRowBackground(SettingsTheme.surface)
+            Button { showingRestoreConfirm = true } label: { SettingsRow(title: "데이터 복원", icon: "arrow.down.circle.fill") }.listRowBackground(SettingsTheme.surface)
             Button { showingUnavailable = true } label: {
                 HStack {
                     Image(systemName: "externaldrive.fill").frame(width: 24).foregroundColor(.primary.opacity(0.8))
@@ -520,10 +992,65 @@ struct BackupRestoreView: View {
         .screenSettingsStyle(title: "수동 백업/복원")
         .fileExporter(isPresented: $showingExporter, document: exportDocument, contentType: .json, defaultFilename: "MoneyCheck-Backup.json") { _ in }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result, let data = try? Data(contentsOf: url) else { return }
-            viewModel.restoreBackup(from: data)
+            handleImport(result)
+        }
+        .alert("데이터를 복원할까요?", isPresented: $showingRestoreConfirm) {
+            Button("파일 선택", role: .destructive) { showingImporter = true }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text(restoreConfirmMessage)
+        }
+        .alert("복원 결과", isPresented: $showingRestoreResult) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(restoreResultMessage)
         }
         .alert("아직 구현 중입니다", isPresented: $showingUnavailable) { Button("확인", role: .cancel) {} }
+    }
+
+    /// 로그인 중이면 전체 교체 대신 병합 복원 (docs/SYNC_CONTRACT.md §2 "로그인 중 백업 복원")
+    /// 가계부 정보(sync.household)는 아직 불러오기 전일 수 있으므로 조건에 넣지 않습니다.
+    /// 로그인이 풀렸어도(토큰 만료 등) 이 기기가 가계부에 연결돼 있으면 기기 내역이 그 가계부 것이므로 병합합니다.
+    private var restoresByMerging: Bool {
+        auth.isSignedIn || sync.isLinkedToHousehold
+    }
+
+    private var restoreConfirmMessage: String {
+        restoresByMerging
+            ? "백업 파일의 내역을 현재 가계부에 합칩니다(기존 내역은 지워지지 않아요)"
+            : "현재 데이터가 모두 백업 파일 내용으로 바뀝니다"
+    }
+
+    private func handleImport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            // 파일 앱에서 고른 파일은 보안 범위 접근을 열어야 읽을 수 있습니다.
+            let isAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if isAccessing { url.stopAccessingSecurityScopedResource() }
+            }
+            let merge = restoresByMerging
+            if let data = try? Data(contentsOf: url), viewModel.restoreBackup(from: data, merge: merge) {
+                // 복원된 테마/글꼴을 화면에 바로 반영합니다.
+                themeManager.apply(theme: viewModel.theme)
+                themeManager.apply(fontName: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
+                if merge {
+                    var message = "성공: 백업 파일의 내역을 현재 가계부에 합쳤습니다."
+                    if sync.isLinkedToHousehold {
+                        // 서버는 한 번 삭제된 행을 되살리지 않습니다(docs/SYNC_CONTRACT.md §2 삭제).
+                        message += " 가계부에서 삭제된 내역은 다시 살아나지 않아요."
+                    }
+                    restoreResultMessage = message
+                } else {
+                    restoreResultMessage = "성공: 백업 파일로 데이터를 복원했습니다."
+                }
+            } else {
+                restoreResultMessage = "실패: 올바른 백업 파일이 아닙니다."
+            }
+        case .failure:
+            restoreResultMessage = "실패: 파일을 열 수 없습니다."
+        }
+        showingRestoreResult = true
     }
 }
 
@@ -535,7 +1062,7 @@ struct BackupDocument: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-private extension View {
+extension View {
     func settingsGroupCard() -> some View {
         self
             .padding(10)

@@ -1,0 +1,39 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 8px;
+  gap: 8px;
+}
+
+.group {
+  display: flex;
+  gap: 10px;
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chevron {
+  width: 28px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  border-radius: 8px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 600;
+  min-width: 42px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--text);
+}

@@ -47,7 +47,7 @@ public struct CalculatorPad: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
-            .background(Color(.secondarySystemBackground))
+            .background(Color.appSurface)
             .cornerRadius(16)
             .padding(.horizontal)
             
@@ -80,7 +80,7 @@ public struct CalculatorPad: View {
                 // 다섯번째 줄
                 keyButton("0", span: 2) { appendNumber("0") }
                 keyButton("00") { appendNumber("00") }
-                keyButton("입력 완료", color: .blue, textColor: .white, span: 1) {
+                keyButton("입력 완료", color: Theme.accentColor, textColor: .white, span: 1) {
                     calculate()
                     amount = Double(displayText) ?? 0.0
                     isPresented = false
@@ -89,7 +89,7 @@ public struct CalculatorPad: View {
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
-        .background(Color(.systemBackground))
+        .background(Color.appBackground)
         .cornerRadius(24)
         .shadow(radius: 10)
     }
@@ -98,7 +98,7 @@ public struct CalculatorPad: View {
     @ViewBuilder
     private func keyButton(
         _ text: String,
-        color: Color = Color(.quaternarySystemFill),
+        color: Color = Color.appSurface,
         textColor: Color = .primary,
         span: Int = 1,
         action: @escaping () -> Void
@@ -108,6 +108,8 @@ public struct CalculatorPad: View {
                 .font(.title2)
                 .fontWeight(.semibold)
                 .foregroundColor(textColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
                 .background(color)

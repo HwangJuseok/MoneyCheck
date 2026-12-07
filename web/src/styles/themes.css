@@ -1,0 +1,117 @@
+/* Theme variables, ported from MoneyCheck/Helpers/AppAppearance.swift. Set via <html data-theme="…">.
+   --income / --expense / --fixed are also written at runtime from domain transactionTypeColor(theme). */
+
+:root,
+[data-theme='Light'] {
+  color-scheme: light;
+  --bg: #f7f2e6;
+  --surface: #ffffff;
+  --text: #000000;
+  --text-secondary: rgba(60, 60, 67, 0.6);
+  --accent: #007aff;
+  --accent-2: rgba(0, 122, 255, 0.7);
+  --divider: rgba(60, 60, 67, 0.13);
+  --track: rgba(60, 60, 67, 0.11);
+  --income: #007aff;
+  --expense: #ff3b30;
+  --fixed: #ff9500;
+  --danger: #ff3b30;
+  --emerald: #10b981;
+  --sunday: #e64d4d;
+  --saturday: #4d80e6;
+  --faded: rgba(60, 60, 67, 0.3);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --backdrop: rgba(0, 0, 0, 0.35);
+  --on-accent: #ffffff;
+}
+
+/* System: iOS keeps the warm beige palette in light mode, dark palette when the OS is dark. */
+[data-theme='System'] {
+  color-scheme: light dark;
+  --surface: #ebe3d4;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme='System'] {
+    --bg: #2b2e33;
+    --surface: #3b3d45;
+    --text: #ffffff;
+    --text-secondary: rgba(235, 235, 245, 0.6);
+    --accent: #0a84ff;
+    --accent-2: rgba(10, 132, 255, 0.7);
+    --divider: rgba(235, 235, 245, 0.13);
+    --track: rgba(235, 235, 245, 0.11);
+    --faded: rgba(235, 235, 245, 0.3);
+    --backdrop: rgba(0, 0, 0, 0.55);
+  }
+}
+
+[data-theme='Dark'] {
+  color-scheme: dark;
+  --bg: #2b2e33;
+  --surface: #3b3d45;
+  --text: #ffffff;
+  --text-secondary: rgba(235, 235, 245, 0.6);
+  --accent: #0a84ff;
+  --accent-2: rgba(10, 132, 255, 0.7);
+  --divider: rgba(235, 235, 245, 0.13);
+  --track: rgba(235, 235, 245, 0.11);
+  --faded: rgba(235, 235, 245, 0.3);
+  --backdrop: rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='Pink'] {
+  color-scheme: light;
+  --bg: #fff5f7;
+  --surface: #ffffff;
+  --text: #2c1a2c;
+  --text-secondary: #8a7b8c;
+  --accent: #ff6b8b;
+  --accent-2: #ffb7c5;
+  --divider: rgba(138, 123, 140, 0.22);
+  --track: rgba(138, 123, 140, 0.18);
+  --income: #ffb7c5;
+  --expense: #ff6b8b;
+  --fixed: rgba(255, 107, 139, 0.78);
+  --faded: rgba(138, 123, 140, 0.35);
+}
+
+[data-theme='BlackPink'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #18181c;
+  --text: #ffffff;
+  --text-secondary: #9e8c99;
+  --accent: #ff1778;
+  --accent-2: #ff85b3;
+  --divider: rgba(158, 140, 153, 0.22);
+  --track: rgba(158, 140, 153, 0.18);
+  --faded: rgba(158, 140, 153, 0.35);
+  --backdrop: rgba(0, 0, 0, 0.6);
+}
+
+/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. */
+:root {
+  --font-base: system-ui, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR',
+    'Malgun Gothic', sans-serif;
+  --font: var(--font-base);
+  --font-weight-base: 400;
+}
+
+[data-font='serif'] {
+  --font: Georgia, 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', 'Batang', serif;
+}
+
+[data-font='rounded'] {
+  --font: 'Avenir Next', ui-rounded, 'SF Pro Rounded', 'Nanum Square Round', 'Apple SD Gothic Neo', 'Noto Sans KR',
+    'Malgun Gothic', sans-serif;
+}
+
+[data-font='monospace'] {
+  --font: Menlo, ui-monospace, 'SF Mono', 'D2Coding', Consolas, 'Noto Sans Mono CJK KR', monospace;
+}
+
+[data-font='light'] {
+  --font: 'Helvetica Neue', system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --font-weight-base: 300;
+}

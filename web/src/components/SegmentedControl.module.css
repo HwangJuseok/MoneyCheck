@@ -1,0 +1,39 @@
+.group {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.segment {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.group[data-variant='pill'] {
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.group[data-variant='pill'] .segment {
+  height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.group[data-variant='pill'] .segment[aria-checked='true'] {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}

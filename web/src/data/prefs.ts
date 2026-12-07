@@ -1,0 +1,91 @@
+// Device-local preferences (contract §3: theme, font, calendar start weekday, yearly total,
+// payment-source filter and last used payment source are never synced).
+
+import { APP_THEMES, type AppTheme } from '../domain'
+import { readJson, writeJson, type KeyValueStorage } from './storage'
+
+export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light'] as const
+export type FontStyle = (typeof FONT_STYLES)[number]
+
+/** Korean labels (iOS AppFontStyle rawValues), in the same order as FONT_STYLES. */
+export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
+  system: '시스템 폰트',
+  serif: '명조체',
+  rounded: '둥근 고딕',
+  monospace: '고정폭 폰트',
+  light: '얇은 캡션',
+}
+
+export const THEME_LABELS: Record<AppTheme, string> = {
+  System: '시스템',
+  Light: '라이트',
+  Dark: '다크',
+  Pink: '핑크',
+  BlackPink: '블랙핑크',
+}
+
+export interface Prefs {
+  theme: AppTheme
+  fontStyle: FontStyle
+  /** 1 = Sunday, 2 = Monday */
+  calendarStartWeekday: 1 | 2
+  showYearlyTotal: boolean
+  lastPaymentSourceID: string | null
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  theme: 'System',
+  fontStyle: 'system',
+  calendarStartWeekday: 1,
+  showYearlyTotal: true,
+  lastPaymentSourceID: null,
+}
+
+export const PREF_KEYS = {
+  theme: 'mc.theme',
+  fontStyle: 'mc.fontStyle',
+  calendarStartWeekday: 'mc.calendarStartWeekday',
+  showYearlyTotal: 'mc.showYearlyTotal',
+  lastPaymentSourceID: 'mc.lastPaymentSourceID',
+} as const satisfies Record<keyof Prefs, string>
+
+export const HIDDEN_KEYS_STORAGE_KEY = 'mc.hiddenPaymentSourceKeys'
+
+/** iOS AppFontStyle rawValue (from a backup file) → web font style. */
+export function fontStyleFromIOS(rawValue: string): FontStyle {
+  const entry = (Object.entries(FONT_STYLE_LABELS) as [FontStyle, string][]).find(([, label]) => label === rawValue)
+  return entry ? entry[0] : 'system'
+}
+
+export function loadPrefs(storage: KeyValueStorage): Prefs {
+  const theme = storage.getItem(PREF_KEYS.theme)
+  const font = storage.getItem(PREF_KEYS.fontStyle)
+  const weekday = storage.getItem(PREF_KEYS.calendarStartWeekday)
+  const yearly = storage.getItem(PREF_KEYS.showYearlyTotal)
+  const last = storage.getItem(PREF_KEYS.lastPaymentSourceID)
+  return {
+    theme: (APP_THEMES as readonly string[]).includes(theme ?? '') ? (theme as AppTheme) : DEFAULT_PREFS.theme,
+    fontStyle: (FONT_STYLES as readonly string[]).includes(font ?? '') ? (font as FontStyle) : DEFAULT_PREFS.fontStyle,
+    calendarStartWeekday: weekday === '2' ? 2 : 1,
+    showYearlyTotal: yearly == null ? DEFAULT_PREFS.showYearlyTotal : yearly === 'true',
+    lastPaymentSourceID: last ? last.toLowerCase() : null,
+  }
+}
+
+export function savePref<K extends keyof Prefs>(storage: KeyValueStorage, key: K, value: Prefs[K]): void {
+  try {
+    if (value == null) storage.removeItem(PREF_KEYS[key])
+    else storage.setItem(PREF_KEYS[key], String(value))
+  } catch {
+    // best effort
+  }
+}
+
+export function loadHiddenKeys(storage: KeyValueStorage): string[] {
+  const value = readJson<unknown>(storage, HIDDEN_KEYS_STORAGE_KEY)
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map((v) => v.toLowerCase()) : []
+}
+
+export function saveHiddenKeys(storage: KeyValueStorage, keys: readonly string[]): void {
+  writeJson(storage, HIDDEN_KEYS_STORAGE_KEY, [...keys])
+}

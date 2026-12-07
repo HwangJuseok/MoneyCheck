@@ -1,0 +1,1025 @@
+import Foundation
+import Observation
+import SwiftData
+import SwiftUI
+
+// MARK: 연결 방법
+//
+// MoneyCheckApp에서 한 번만 만들고 환경으로 넘깁니다. (예시)
+//
+//     @State private var auth: AuthService
+//     @State private var sync: SyncService
+//     @Environment(\.scenePhase) private var scenePhase
+//
+//     init() {
+//         ... (기존 컨테이너 / viewModel 생성)
+//         let authService = AuthService()
+//         let syncService = SyncService(viewModel: initialViewModel, auth: authService)
+//         initialViewModel.onLocalChange = { [weak syncService] in syncService?.scheduleSyncSoon() }
+//         _auth = State(initialValue: authService)
+//         _sync = State(initialValue: syncService)
+//     }
+//
+//     WindowGroup {
+//         MainView(viewModel: viewModel)
+//             .environment(auth)
+//             .environment(sync)
+//             .onChange(of: scenePhase, initial: true) { _, phase in
+//                 sync.scenePhaseChanged(phase)
+//             }
+//     }
+//
+// - 화면에서는 `@Environment(SyncService.self) private var sync`, `@Environment(AuthService.self) private var auth`.
+// - 로그인 버튼: `Task { await sync.signInWithGoogle() }` (로그인 후 가계부 확인 + 동기화까지 함)
+// - 로그아웃: `let outcome = await sync.signOut()` (가계부에 연결된 기기면 먼저 동기화를 시도한 뒤 기기의 가계부 데이터를 지움.
+//   올리지 못한 변경이 남으면 .pendingRemains → 사용자 확인 후 `await sync.signOut(force: true)`)
+// - 가계부 나가기: `try await sync.leaveHousehold()` → LeaveOutcome (로그아웃과 같은 방식으로 .pendingRemains면 확인 후 force: true)
+// - "지금 동기화": `Task { await sync.syncNow() }`
+// - SupabaseConfig.isConfigured == false면 status가 .notConfigured이고 아무 요청도 하지 않습니다.
+
+/// 동기화 상태 (docs/SYNC_CONTRACT.md §5 상태)
+nonisolated enum SyncStatus: Equatable {
+    case idle
+    case syncing
+    case offline
+    case error(String)
+    case needsLogin
+    case needsHousehold
+    case notConfigured
+
+    /// 화면 표시용 한국어
+    var label: String {
+        switch self {
+        case .idle: return "동기화됨"
+        case .syncing: return "동기화 중…"
+        case .offline: return "오프라인 (연결되면 다시 시도해요)"
+        case .error(let message): return "오류: \(message)"
+        case .needsLogin: return "로그인 필요"
+        case .needsHousehold: return "가계부 연결 필요"
+        case .notConfigured: return "설정 필요"
+        }
+    }
+}
+
+/// 로그아웃 결과
+nonisolated enum SignOutOutcome: Equatable {
+    /// 로그아웃함
+    case signedOut
+    /// 먼저 동기화해 봤지만 올리지 못한 변경이 남아 로그아웃하지 않음 (offline: 인터넷 연결 문제로 실패)
+    case pendingRemains(count: Int, offline: Bool)
+}
+
+/// 가계부 나가기 결과
+nonisolated enum LeaveOutcome: Equatable {
+    /// 가계부에서 나감
+    case left
+    /// 먼저 동기화해 봤지만 올리지 못한 변경이 남아 나가지 않음 (offline: 인터넷 연결 문제로 실패)
+    case pendingRemains(count: Int, offline: Bool)
+}
+
+/// 업로드 대기 중인 한 행
+private struct PendingUpload<Row> {
+    let key: String
+    let ms: Int
+    let row: Row
+}
+
+/// PATCH 한 번에 보낼 묘비 묶음 (같은 테이블·같은 삭제 시각)
+private struct TombstoneGroup {
+    let table: String
+    let column: String
+    let ms: Int
+    var ids: [String]
+}
+
+private func chunked<T>(_ items: [T], size: Int) -> [[T]] {
+    guard size > 0, !items.isEmpty else { return items.isEmpty ? [] : [items] }
+    var result: [[T]] = []
+    var start = 0
+    while start < items.count {
+        let end = min(start + size, items.count)
+        result.append(Array(items[start..<end]))
+        start = end
+    }
+    return result
+}
+
+/// Supabase 동기화 (docs/SYNC_CONTRACT.md §5).
+/// 원격 값을 적용할 때는 markDirty()를 부르지 않고 onLocalChange도 일으키지 않습니다.
+@Observable
+final class SyncService {
+    // MARK: 상태 (화면에서 관찰)
+
+    private(set) var status: SyncStatus = .idle
+    /// 현재 가계부 (my_household). 없거나 아직 모르면 nil
+    private(set) var household: HouseholdInfo? = nil
+    /// 마지막으로 끝까지 성공한 동기화 시각
+    private(set) var lastSyncedAt: Date? = nil
+
+    /// 진행 중인지 (버튼 비활성화 등)
+    var isSyncing: Bool {
+        status == .syncing
+    }
+
+    /// 가계부에 합쳐질 이 기기의 레코드 수 ("이 기기의 N건이 합쳐집니다" 안내용)
+    /// 내역 + 사용자 카테고리 + 결제수단 + 저축 계좌 + 사용자가 바꾼 월별 설정
+    var localRecordCount: Int {
+        viewModel.transactions.count
+            + viewModel.categories.count
+            + viewModel.paymentSources.count
+            + viewModel.savingsAccounts.count
+            + viewModel.monthlyConfigs.filter { $0.needsSync || $0.modifiedMs > 0 }.count
+    }
+
+    /// 이 기기의 내역 수
+    var localTransactionCount: Int {
+        viewModel.transactions.count
+    }
+
+    /// 아직 서버에 올리지 못한 변경 수 (dirty 레코드 + 삭제 묘비). 저장소에서 다시 세므로 화면 body에서는 부르지 마세요.
+    var pendingUploadCount: Int {
+        dirtyRecordCount() + tombstoneCount()
+    }
+
+    /// 영수증 사진이 있는 내역 수 (사진은 기기 전용이라 데이터를 지우면 함께 사라짐)
+    var localPhotoCount: Int {
+        viewModel.transactions.filter { $0.photoData != nil }.count
+    }
+
+    /// 이 기기가 한 번도 가계부에 연결된 적 없는지 (연결하면 기기 데이터 전체가 그 가계부에 합쳐짐)
+    var isFirstLink: Bool {
+        !UserDefaults.standard.bool(forKey: Self.everLinkedDefaultsKey) && storedHouseholdID == nil
+    }
+
+    /// 지금 이 기기가 가계부에 연결돼 있는지 (mc.sync.householdID가 기록돼 있음).
+    /// true면 기기의 내역은 그 가계부 것이고, 로그아웃·나가기·다른 가계부로 전환할 때 기기에서 지워집니다.
+    var isLinkedToHousehold: Bool {
+        storedHouseholdID != nil
+    }
+
+    // MARK: 의존성
+
+    let viewModel: BudgetViewModel
+    let auth: AuthService
+    private let rest: SupabaseREST
+
+    // MARK: 내부 상태
+
+    @ObservationIgnored private var loopTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var debounceTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var runningSync: Task<Void, Never>? = nil
+    @ObservationIgnored private var rerunRequested = false
+
+    /// UserDefaults: 마지막 pull 기준 시각 (epoch ms)
+    static let cursorDefaultsKey = "mc.sync.cursor"
+    /// UserDefaults: 이 기기가 가계부에 한 번이라도 연결된 적 있는지 (Bool). 로그아웃·나가기 뒤에도 true로 유지합니다.
+    static let everLinkedDefaultsKey = "mc.sync.everLinked"
+    /// 포그라운드 폴링 간격
+    static let pollIntervalSeconds = 20
+    /// 로컬 변경 후 디바운스 (ms)
+    static let debounceMilliseconds = 1500
+    /// 한 번에 올리는 행 수
+    static let uploadBatchSize = 200
+    /// 묘비 PATCH 한 번에 넣는 id 수
+    static let tombstoneBatchSize = 100
+    /// 서버 시각과 기기 시각 차이를 감안해 cursor를 당겨 둡니다.
+    static let cursorSafetyMarginMs = 10_000
+
+    init(viewModel: BudgetViewModel, auth: AuthService) {
+        self.viewModel = viewModel
+        self.auth = auth
+        self.rest = SupabaseREST(auth: auth)
+        if !SupabaseConfig.isConfigured {
+            status = .notConfigured
+        } else if !auth.isSignedIn {
+            status = .needsLogin
+        }
+    }
+
+    private var context: ModelContext {
+        viewModel.context
+    }
+
+    private var storedCursor: Int? {
+        get {
+            UserDefaults.standard.object(forKey: Self.cursorDefaultsKey) as? Int
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(newValue, forKey: Self.cursorDefaultsKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.cursorDefaultsKey)
+            }
+        }
+    }
+
+    /// 마지막으로 연결된 가계부 id (소문자). 없거나 비어 있으면 nil
+    private var storedHouseholdID: String? {
+        guard let value = UserDefaults.standard.string(forKey: BudgetViewModel.syncHouseholdIDDefaultsKey)?.lowercased(),
+              !value.isEmpty else {
+            return nil
+        }
+        return value
+    }
+
+    /// 가계부 연결 기록 저장. 한 번이라도 연결되면 everLinked = true
+    private func recordLinkedHousehold(_ householdID: String) {
+        UserDefaults.standard.set(householdID, forKey: BudgetViewModel.syncHouseholdIDDefaultsKey)
+        UserDefaults.standard.set(true, forKey: Self.everLinkedDefaultsKey)
+    }
+
+    /// 기기의 동기화 대상 데이터와 연결 기록·cursor를 지웁니다. everLinked는 true로 남깁니다.
+    private func wipeLocalHouseholdData() {
+        viewModel.wipeSyncedData()
+        storedCursor = nil
+        UserDefaults.standard.removeObject(forKey: BudgetViewModel.syncHouseholdIDDefaultsKey)
+        UserDefaults.standard.set(true, forKey: Self.everLinkedDefaultsKey)
+        household = nil
+        lastSyncedAt = nil
+    }
+
+    /// 진행 중인 동기화가 있으면 끝날 때까지 기다립니다.
+    private func waitForRunningSync() async {
+        if let running = runningSync {
+            await running.value
+        }
+    }
+
+    // MARK: - 주기 실행
+
+    /// active 동안 20초마다 동기화합니다. 이미 돌고 있으면 아무것도 하지 않습니다.
+    func start() {
+        guard SupabaseConfig.isConfigured else {
+            status = .notConfigured
+            return
+        }
+        guard loopTask == nil else { return }
+        loopTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(SyncService.pollIntervalSeconds))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                await self.syncNow()
+            }
+        }
+    }
+
+    /// 주기 실행과 대기 중인 디바운스를 멈춥니다. (진행 중인 동기화 1회는 끝까지 갑니다)
+    func stop() {
+        loopTask?.cancel()
+        loopTask = nil
+        debounceTask?.cancel()
+        debounceTask = nil
+    }
+
+    /// scenePhase 변화: active → 즉시 동기화 + 주기 실행, background → 멈춤
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            start()
+            Task { [weak self] in
+                await self?.syncNow()
+            }
+        case .background:
+            stop()
+        default:
+            break
+        }
+    }
+
+    /// 로컬 변경 후 1.5초 뒤 동기화 (그 사이 또 바뀌면 다시 1.5초). viewModel.onLocalChange에 연결합니다.
+    func scheduleSyncSoon() {
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else { return }
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(SyncService.debounceMilliseconds))
+            if Task.isCancelled { return }
+            guard let self else { return }
+            await self.syncNow()
+        }
+    }
+
+    // MARK: - 로그인 편의
+
+    /// Google 로그인 → 가계부 확인 → 동기화
+    func signInWithGoogle() async {
+        await auth.signInWithGoogle()
+        guard auth.isSignedIn else { return }
+        await refreshHousehold()
+        await syncNow()
+    }
+
+    /// 로그아웃 (docs/SYNC_CONTRACT.md §2 "기존 로컬 데이터 / 계정 전환").
+    /// - 가계부에 연결된 기기: 올리지 못한 변경이 있으면 먼저 한 번 동기화를 시도합니다. 그래도 남아 있고 force == false면
+    ///   로그아웃하지 않고 `.pendingRemains`를 돌려줍니다(화면에서 확인 후 force: true로 다시 호출).
+    ///   로그아웃하면 기기의 동기화 대상 데이터를 지우고 연결 기록·cursor를 지웁니다(everLinked는 유지). 서버 데이터는 그대로입니다.
+    /// - 가계부에 연결되지 않은 상태(로그인만 함): 어느 가계부에도 올라간 적 없는 데이터이므로 기기 데이터는 그대로 둡니다.
+    func signOut(force: Bool = false) async -> SignOutOutcome {
+        if !force, isLinkedToHousehold, SupabaseConfig.isConfigured, auth.isSignedIn, pendingUploadCount > 0 {
+            await syncNow()
+            let remaining = pendingUploadCount
+            if remaining > 0 && isLinkedToHousehold {
+                return .pendingRemains(count: remaining, offline: status == .offline)
+            }
+        }
+
+        debounceTask?.cancel()
+        debounceTask = nil
+        auth.signOut()
+        // 진행 중인 동기화가 끝난 뒤에 지웁니다. (먼저 지우면 그 동기화가 받아 온 내역을 다시 넣을 수 있음)
+        await waitForRunningSync()
+        if isLinkedToHousehold {
+            wipeLocalHouseholdData()
+        }
+        household = nil
+        status = SupabaseConfig.isConfigured ? .needsLogin : .notConfigured
+        return .signedOut
+    }
+
+    // MARK: - 동기화
+
+    /// 지금 동기화합니다. 이미 진행 중이면 한 번 더 돌도록 표시하고 그 끝을 기다립니다. (동시 실행 1개)
+    func syncNow() async {
+        if let running = runningSync {
+            rerunRequested = true
+            await running.value
+            return
+        }
+        let task = Task<Void, Never> {
+            await self.runSyncPasses()
+        }
+        runningSync = task
+        await task.value
+    }
+
+    private func runSyncPasses() async {
+        var pass = 0
+        var again = true
+        while again && pass < 3 {
+            rerunRequested = false
+            pass += 1
+            let moreDirty = await performSync()
+            // 적용 뒤 새 dirty(반복 생성 등)가 생겼으면 1회 더. 진행 중에 요청이 들어왔어도 1회 더.
+            again = rerunRequested || (moreDirty && pass < 2)
+        }
+        // 대기 없이 바로 비워야 다음 syncNow()가 새로 시작합니다.
+        runningSync = nil
+    }
+
+    /// 한 회차의 결과
+    private enum PassResult {
+        /// 끝까지 성공. skipped = 올릴 수 없어 dirty로 남긴 행 수
+        case finished(skipped: Int)
+        /// 그 사이 가계부가 바뀜 등으로 한 번 더 돌아야 함
+        case retry
+        /// 설정 없음·로그인 필요·가계부 없음·오류로 멈춤
+        case stopped
+    }
+
+    /// 한 회차. 반환값: 아직 올릴 dirty 레코드가 남아 있는지
+    /// 어떤 경로로 끝나든(설정 없음·로그인 필요·가계부 없음·오류·성공) 반복 처리를 정확히 한 번 합니다.
+    /// 가계부에 연결된 기기는 BudgetViewModel.init에서 반복 처리를 건너뛰므로, 여기서 서버 내역을 받은 뒤에 하게 됩니다.
+    private func performSync() async -> Bool {
+        let result = await performSyncPass()
+        viewModel.processRecurringTransactions()
+        switch result {
+        case .finished(let skipped):
+            // 반복 처리로 새 dirty가 생겼으면 runSyncPasses가 1회 더 돌립니다.
+            return dirtyRecordCount() > skipped
+        case .retry:
+            return true
+        case .stopped:
+            return false
+        }
+    }
+
+    /// 한 회차의 본체 (반복 처리는 performSync가 끝에 한 번 합니다)
+    private func performSyncPass() async -> PassResult {
+        guard SupabaseConfig.isConfigured else {
+            status = .notConfigured
+            return .stopped
+        }
+        guard auth.isSignedIn else {
+            household = nil
+            status = .needsLogin
+            return .stopped
+        }
+
+        status = .syncing
+        var appliedRemote = false
+        do {
+            // 1. pull_changes(cursor)
+            let cursor = storedCursor
+            guard var pull = try await fetchPull(since: cursor) else {
+                household = nil
+                status = .needsHousehold
+                return .stopped
+            }
+            let householdID = pull.householdID.lowercased()
+            guard UUID(uuidString: householdID) != nil else {
+                throw SupabaseError.decoding("household_id")
+            }
+
+            // 가계부 연결/전환 (docs/SYNC_CONTRACT.md §2 "기존 로컬 데이터 / 계정 전환")
+            // - 연결 기록 없음(처음 연결, 또는 로그아웃·나가기 뒤 입력한 내역만 남음): 기기 데이터 전부 dirty → 이 가계부에 병합 업로드
+            // - 다른 가계부로 바뀜: 기기 데이터를 지우고 새 가계부를 pull(null)로 받기만 함 (이전 데이터는 올리지 않음)
+            let previousID = storedHouseholdID
+            if previousID != householdID {
+                if previousID == nil {
+                    try linkHousehold(householdID)
+                } else {
+                    switchHousehold(to: householdID)
+                }
+                if cursor != nil {
+                    guard let fresh = try await fetchPull(since: nil) else {
+                        household = nil
+                        status = .needsHousehold
+                        return .stopped
+                    }
+                    guard fresh.householdID.lowercased() == householdID else {
+                        // 그 사이 또 바뀜 → 다음 회차에서 처리
+                        status = .idle
+                        return .retry
+                    }
+                    pull = fresh
+                }
+            } else if !UserDefaults.standard.bool(forKey: Self.everLinkedDefaultsKey) {
+                // 이전 버전에서 연결된 기기: 연결 기록만 있고 everLinked가 없음
+                UserDefaults.standard.set(true, forKey: Self.everLinkedDefaultsKey)
+            }
+
+            if household?.id.lowercased() != householdID {
+                await loadHousehold()
+            }
+
+            try applyPull(pull)
+            appliedRemote = true
+            storedCursor = max(0, pull.serverTimeMs - Self.cursorSafetyMarginMs)
+            viewModel.fetchData()
+
+            // 2. 묘비 push
+            let sentTombstones = try await pushTombstones(householdID: householdID)
+
+            // 3. dirty upsert
+            let pushResult = try await pushAllDirty(householdID: householdID)
+
+            // 3-1. 올린 것이 있으면 한 번 더 받습니다. 서버 트리거(LWW)가 더 오래된 쓰기를 조용히 무시했다면
+            //      (pull과 push 사이에 다른 기기가 고친 경우) 서버의 이긴 값이 여기서 돌아옵니다. 회차당 1번만.
+            if sentTombstones > 0 || pushResult.sent > 0 {
+                try await pullAgainAfterPush(householdID: householdID)
+            }
+
+            // 4. 다시 읽기 (반복 처리는 performSync가 이어서 함)
+            viewModel.fetchData()
+            lastSyncedAt = Date()
+            status = .idle
+            return .finished(skipped: pushResult.skipped)
+        } catch {
+            if appliedRemote {
+                viewModel.fetchData()
+            }
+            status = mappedStatus(for: error)
+            print("Sync failed: \(error)")
+            return .stopped
+        }
+    }
+
+    /// push 직후 한 번 더 pull(cursor)해서 적용합니다. 가계부가 없어졌거나 바뀌었으면 건너뜁니다(다음 회차에서 처리).
+    private func pullAgainAfterPush(householdID: String) async throws {
+        guard let again = try await fetchPull(since: storedCursor),
+              again.householdID.lowercased() == householdID,
+              storedHouseholdID == householdID else {
+            return
+        }
+        try applyPull(again)
+        storedCursor = max(0, again.serverTimeMs - Self.cursorSafetyMarginMs)
+    }
+
+    private func fetchPull(since cursor: Int?) async throws -> PullResponse? {
+        let data = try await rest.rpcRaw("pull_changes", params: PullChangesParams(sinceMs: cursor))
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        return try SupabaseREST.decode(PullResponse.self, from: data)
+    }
+
+    /// 연결된 가계부가 없던 기기가 가계부에 연결됨: cursor·묘비 삭제, 기기 데이터 전부 dirty(병합 업로드), 연결 기록 저장
+    private func linkHousehold(_ householdID: String) throws {
+        storedCursor = nil
+        let tombstones = try context.fetch(FetchDescriptor<PendingDeletion>())
+        for tombstone in tombstones {
+            context.delete(tombstone)
+        }
+        try context.save()
+        viewModel.markAllDirty()
+        recordLinkedHousehold(householdID)
+    }
+
+    /// 다른 가계부로 전환: 기기의 동기화 대상 데이터·묘비·cursor를 지우고 새 연결 기록 저장 (이전 가계부 데이터는 올리지 않음)
+    private func switchHousehold(to householdID: String) {
+        viewModel.wipeSyncedData()
+        storedCursor = nil
+        recordLinkedHousehold(householdID)
+    }
+
+    // MARK: 1. 원격 변경 적용
+
+    private func applyPull(_ pull: PullResponse) throws {
+        var tombstones = try tombstoneIndex()
+
+        try mergeRows(
+            pull.paymentSources,
+            table: SyncTable.paymentSources,
+            key: { (item: PaymentSource) -> String in item.id.uuidString },
+            tombstones: &tombstones,
+            create: { SyncMapper.makePaymentSource(from: $0) },
+            update: { SyncMapper.applyPaymentSource($0, to: $1) }
+        )
+        try mergeRows(
+            pull.categories,
+            table: SyncTable.categories,
+            key: { (item: CategoryDefinition) -> String in item.id.uuidString },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeCategory(from: $0) },
+            update: { SyncMapper.applyCategory($0, to: $1) }
+        )
+        try mergeRows(
+            pull.monthlyConfigs,
+            table: SyncTable.monthlyConfigs,
+            key: { (item: MonthlyConfig) -> String in item.yearMonth },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeMonthlyConfig(from: $0) },
+            update: { SyncMapper.applyMonthlyConfig($0, to: $1) }
+        )
+        try mergeRows(
+            pull.savingsAccounts,
+            table: SyncTable.savingsAccounts,
+            key: { (item: SavingsAccount) -> String in item.id.uuidString },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeSavingsAccount(from: $0) },
+            update: { SyncMapper.applySavingsAccount($0, to: $1) }
+        )
+        try mergeRows(
+            pull.transactions,
+            table: SyncTable.transactions,
+            key: { (item: Transaction) -> String in item.id.uuidString },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeTransaction(from: $0) },
+            update: { SyncMapper.applyTransaction($0, to: $1) }
+        )
+
+        try context.save()
+    }
+
+    /// "테이블|소문자 id" → 묘비들
+    private func tombstoneIndex() throws -> [String: [PendingDeletion]] {
+        let all = try context.fetch(FetchDescriptor<PendingDeletion>())
+        var index: [String: [PendingDeletion]] = [:]
+        for tombstone in all {
+            let key = tombstone.tableName + "|" + tombstone.recordID.lowercased()
+            index[key, default: []].append(tombstone)
+        }
+        return index
+    }
+
+    /// 한 테이블의 원격 행을 로컬에 적용합니다.
+    /// - 묘비 있는 id: 원격 deleted면 묘비 제거 / 묘비가 원격보다 최신(같음 포함)이면 건너뜀 / 아니면 묘비 버리고 원격 적용
+    /// - 원격 deleted: 로컬이 dirty이고 더 최신이면 유지, 아니면 묘비 없이 로컬 삭제
+    /// - 그 외: 로컬 없으면 삽입, `!needsSync || 원격 ms > modifiedMs`면 덮어씀
+    private func mergeRows<Model: PersistentModel & SyncTrackable, Row: SyncRowDTO>(
+        _ rows: [Row],
+        table: String,
+        key: (Model) -> String,
+        tombstones: inout [String: [PendingDeletion]],
+        create: (Row) -> Model?,
+        update: (Row, Model) -> Bool
+    ) throws {
+        guard !rows.isEmpty else { return }
+
+        let locals = try context.fetch(FetchDescriptor<Model>())
+        var byKey: [String: Model] = [:]
+        for item in locals {
+            let itemKey = key(item).lowercased()
+            if byKey[itemKey] == nil {
+                byKey[itemKey] = item
+            }
+        }
+
+        for row in rows {
+            let rowKey = row.syncKey.lowercased()
+            if rowKey.isEmpty { continue }
+            let tombstoneKey = table + "|" + rowKey
+
+            if let marks = tombstones[tombstoneKey], !marks.isEmpty {
+                if row.deleted {
+                    // 서버도 이미 삭제됨 → 묘비 필요 없음
+                    for mark in marks {
+                        context.delete(mark)
+                    }
+                    tombstones[tombstoneKey] = nil
+                    continue
+                }
+                let latestDeletion = marks.map { $0.deletedMs }.max() ?? 0
+                if latestDeletion >= row.clientUpdatedMs {
+                    // 로컬 삭제가 더 최신 → 2단계에서 서버에 삭제를 보냄
+                    continue
+                }
+                // 원격 수정이 더 최신 → 묘비 버리고 원격 삽입
+                var applied = false
+                if let local = byKey[rowKey] {
+                    applied = update(row, local)
+                } else if let created = create(row) {
+                    context.insert(created)
+                    byKey[rowKey] = created
+                    applied = true
+                }
+                if applied {
+                    for mark in marks {
+                        context.delete(mark)
+                    }
+                    tombstones[tombstoneKey] = nil
+                }
+                continue
+            }
+
+            if row.deleted {
+                guard let local = byKey[rowKey] else { continue }
+                if local.needsSync && local.modifiedMs > row.clientUpdatedMs {
+                    // 로컬 수정이 더 최신 → 유지(3단계에서 다시 올라감)
+                    continue
+                }
+                context.delete(local)
+                byKey[rowKey] = nil
+                continue
+            }
+
+            if let local = byKey[rowKey] {
+                if !local.needsSync || row.clientUpdatedMs > local.modifiedMs {
+                    _ = update(row, local)
+                }
+            } else if let created = create(row) {
+                context.insert(created)
+                byKey[rowKey] = created
+            }
+        }
+    }
+
+    // MARK: 2. 묘비 push
+
+    private static func keyColumn(for table: String) -> String? {
+        switch table {
+        case SyncTable.transactions, SyncTable.categories, SyncTable.paymentSources, SyncTable.savingsAccounts:
+            return "id"
+        case SyncTable.monthlyConfigs:
+            return "year_month"
+        default:
+            return nil
+        }
+    }
+
+    /// `PATCH /rest/v1/<table>?household_id=eq.H&id=in.(…)` 본문 {deleted: true, client_updated_ms}. 성공한 묘비는 지웁니다.
+    /// 반환값: 서버에 보낸 id 수
+    @discardableResult
+    private func pushTombstones(householdID: String) async throws -> Int {
+        let all = try context.fetch(FetchDescriptor<PendingDeletion>())
+        guard !all.isEmpty else { return 0 }
+
+        var groups: [String: TombstoneGroup] = [:]
+        var seen = Set<String>()
+        var garbage: [PendingDeletion] = []
+        for tombstone in all {
+            guard let column = Self.keyColumn(for: tombstone.tableName) else {
+                garbage.append(tombstone)
+                continue
+            }
+            let recordID = tombstone.recordID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let isValid: Bool
+            if tombstone.tableName == SyncTable.monthlyConfigs {
+                isValid = SyncMapper.isValidYearMonth(recordID)
+            } else {
+                isValid = UUID(uuidString: recordID) != nil
+            }
+            guard isValid else {
+                garbage.append(tombstone)
+                continue
+            }
+            let groupKey = tombstone.tableName + "|" + String(tombstone.deletedMs)
+            if seen.contains(groupKey + "|" + recordID) { continue }
+            seen.insert(groupKey + "|" + recordID)
+            if groups[groupKey] == nil {
+                groups[groupKey] = TombstoneGroup(table: tombstone.tableName, column: column, ms: tombstone.deletedMs, ids: [])
+            }
+            groups[groupKey]?.ids.append(recordID)
+        }
+
+        // 보낼 수 없는(잘못된) 묘비는 지웁니다.
+        if !garbage.isEmpty {
+            for tombstone in garbage {
+                context.delete(tombstone)
+            }
+            try context.save()
+        }
+
+        // 값만 복사해 두고 await 뒤에는 모델을 다시 읽습니다.
+        let orderedGroups = groups.values.sorted { lhs, rhs in
+            lhs.table == rhs.table ? lhs.ms < rhs.ms : lhs.table < rhs.table
+        }
+        let encoder = JSONEncoder()
+        var sentCount = 0
+        for group in orderedGroups {
+            let body = try encoder.encode(TombstonePatchBody(clientUpdatedMs: group.ms))
+            for idChunk in chunked(group.ids, size: Self.tombstoneBatchSize) {
+                let query = [
+                    URLQueryItem(name: "household_id", value: "eq." + householdID),
+                    URLQueryItem(name: group.column, value: "in.(" + idChunk.joined(separator: ",") + ")")
+                ]
+                try await rest.patch(table: group.table, query: query, body: body)
+                sentCount += idChunk.count
+
+                let sent = Set(idChunk)
+                let fresh = try context.fetch(FetchDescriptor<PendingDeletion>())
+                for tombstone in fresh
+                where tombstone.tableName == group.table
+                    && tombstone.deletedMs == group.ms
+                    && sent.contains(tombstone.recordID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) {
+                    context.delete(tombstone)
+                }
+                try context.save()
+            }
+        }
+        return sentCount
+    }
+
+    // MARK: 3. dirty upsert
+
+    /// upsert 결과 집계
+    private struct PushCount {
+        /// 서버에 보낸 행 수
+        var sent = 0
+        /// 올릴 수 없어 dirty로 남긴 행 수
+        var skipped = 0
+    }
+
+    /// 다섯 테이블의 dirty 행을 올립니다.
+    private func pushAllDirty(householdID: String) async throws -> PushCount {
+        let sourcesCount = try await pushDirty(
+            table: SyncTable.paymentSources,
+            onConflict: "household_id,id",
+            key: { (item: PaymentSource) -> String in item.id.uuidString },
+            makeRow: { SyncMapper.paymentSourceDTO(from: $0, householdID: householdID) }
+        )
+        let categoriesCount = try await pushDirty(
+            table: SyncTable.categories,
+            onConflict: "household_id,id",
+            key: { (item: CategoryDefinition) -> String in item.id.uuidString },
+            makeRow: { SyncMapper.categoryDTO(from: $0, householdID: householdID) }
+        )
+        let configsCount = try await pushDirty(
+            table: SyncTable.monthlyConfigs,
+            onConflict: "household_id,year_month",
+            key: { (item: MonthlyConfig) -> String in item.yearMonth },
+            makeRow: { SyncMapper.monthlyConfigDTO(from: $0, householdID: householdID) }
+        )
+        let accountsCount = try await pushDirty(
+            table: SyncTable.savingsAccounts,
+            onConflict: "household_id,id",
+            key: { (item: SavingsAccount) -> String in item.id.uuidString },
+            makeRow: { SyncMapper.savingsAccountDTO(from: $0, householdID: householdID) }
+        )
+        let transactionsCount = try await pushDirty(
+            table: SyncTable.transactions,
+            onConflict: "household_id,id",
+            key: { (item: Transaction) -> String in item.id.uuidString },
+            makeRow: { SyncMapper.transactionDTO(from: $0, householdID: householdID) }
+        )
+        return PushCount(
+            sent: sourcesCount.sent + categoriesCount.sent + configsCount.sent + accountsCount.sent + transactionsCount.sent,
+            skipped: sourcesCount.skipped + categoriesCount.skipped + configsCount.skipped + accountsCount.skipped + transactionsCount.skipped
+        )
+    }
+
+    /// 한 테이블의 dirty 행을 200건씩 upsert. 성공하면 스냅샷 이후 modifiedMs가 그대로인 행만 needsSync = false.
+    /// 반환값: 보낸 행 수와 올릴 수 없어 dirty로 남긴 행 수
+    private func pushDirty<Model: PersistentModel & SyncTrackable, Row: SyncRowDTO>(
+        table: String,
+        onConflict: String,
+        key: (Model) -> String,
+        makeRow: (Model) -> Row?
+    ) async throws -> PushCount {
+        let locals = try context.fetch(FetchDescriptor<Model>())
+        var uploads: [String: PendingUpload<Row>] = [:]
+        var order: [String] = []
+        var skipped = 0
+        for item in locals where item.needsSync {
+            let itemKey = key(item).lowercased()
+            guard let row = makeRow(item) else {
+                skipped += 1
+                continue
+            }
+            if let existing = uploads[itemKey] {
+                // 같은 키가 로컬에 둘 이상이면(비정상) 최신 것만 올립니다. 한 요청에 같은 키가 두 번 있으면 서버 오류.
+                if item.modifiedMs > existing.ms {
+                    uploads[itemKey] = PendingUpload(key: itemKey, ms: item.modifiedMs, row: row)
+                }
+                skipped += 1
+            } else {
+                uploads[itemKey] = PendingUpload(key: itemKey, ms: item.modifiedMs, row: row)
+                order.append(itemKey)
+            }
+        }
+        guard !order.isEmpty else { return PushCount(sent: 0, skipped: skipped) }
+
+        let encoder = JSONEncoder()
+        var sent = 0
+        for keyChunk in chunked(order, size: Self.uploadBatchSize) {
+            let items = keyChunk.compactMap { uploads[$0] }
+            if items.isEmpty { continue }
+            let body = try encoder.encode(items.map { $0.row })
+            try await rest.upsert(table: table, rows: body, onConflict: onConflict)
+            sent += items.count
+
+            // await 동안 사용자가 고쳤을 수 있으므로 다시 읽고, 수정 시각이 그대로인 행만 정리합니다.
+            var snapshot: [String: Int] = [:]
+            for item in items {
+                snapshot[item.key] = item.ms
+            }
+            let fresh = try context.fetch(FetchDescriptor<Model>())
+            for item in fresh where item.needsSync {
+                if let sentMs = snapshot[key(item).lowercased()], sentMs == item.modifiedMs {
+                    item.needsSync = false
+                }
+            }
+            try context.save()
+        }
+        return PushCount(sent: sent, skipped: skipped)
+    }
+
+    // MARK: 4. dirty 개수
+
+    private func dirtyRecordCount() -> Int {
+        dirtyCount(Transaction.self)
+            + dirtyCount(CategoryDefinition.self)
+            + dirtyCount(PaymentSource.self)
+            + dirtyCount(MonthlyConfig.self)
+            + dirtyCount(SavingsAccount.self)
+    }
+
+    private func dirtyCount<Model: PersistentModel & SyncTrackable>(_ type: Model.Type) -> Int {
+        let items = (try? context.fetch(FetchDescriptor<Model>())) ?? []
+        return items.filter { $0.needsSync }.count
+    }
+
+    private func tombstoneCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<PendingDeletion>())) ?? 0
+    }
+
+    // MARK: - 가계부
+
+    /// my_household를 다시 읽습니다. 오류는 status에만 반영하고 던지지 않습니다.
+    func refreshHousehold() async {
+        guard SupabaseConfig.isConfigured else {
+            status = .notConfigured
+            return
+        }
+        guard auth.isSignedIn else {
+            household = nil
+            status = .needsLogin
+            return
+        }
+        do {
+            let info = try await fetchHousehold()
+            household = info
+            if status == .syncing { return }
+            if info == nil {
+                status = .needsHousehold
+            } else if status == .needsHousehold || status == .needsLogin {
+                status = .idle
+            }
+        } catch {
+            if status != .syncing {
+                status = mappedStatus(for: error)
+            }
+        }
+    }
+
+    /// 동기화 중 조용히 가계부 정보만 갱신 (오류 무시)
+    private func loadHousehold() async {
+        if let info = try? await fetchHousehold() {
+            household = info
+        }
+    }
+
+    private func fetchHousehold() async throws -> HouseholdInfo? {
+        let data = try await rest.rpcRaw("my_household")
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        return try SupabaseREST.decode(HouseholdInfo.self, from: data)
+    }
+
+    /// 새 가계부를 만들고 동기화합니다. 연결 기록이 없으면 이 기기 데이터를 올리고,
+    /// 다른 가계부에 연결돼 있었으면 기기 데이터를 지우고 새 가계부를 받습니다(performSync의 전환 처리).
+    /// - Throws: SupabaseError (already_member 등은 한국어 설명)
+    func createHousehold(name: String) async throws {
+        try ensureSignedIn()
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let data = try await rest.rpcRaw("create_household", params: CreateHouseholdParams(name: trimmed))
+        if !SupabaseREST.isNullJSON(data) {
+            household = try? SupabaseREST.decode(HouseholdInfo.self, from: data)
+        }
+        await syncNow()
+        if household == nil {
+            await refreshHousehold()
+        }
+    }
+
+    /// 초대 코드 발급(7일, 이전 코드는 무효). 발급 뒤 가계부 정보도 갱신합니다.
+    func createInviteCode() async throws -> String {
+        try ensureSignedIn()
+        let data = try await rest.rpcRaw("create_invite_code")
+        var code = ""
+        if let parsed = (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) as? String {
+            code = parsed
+        } else if let text = String(data: data, encoding: .utf8) {
+            code = text.trimmingCharacters(in: CharacterSet(charactersIn: "\" \n\r\t"))
+        }
+        guard !code.isEmpty, code != "null" else {
+            throw SupabaseError.invalidResponse
+        }
+        await refreshHousehold()
+        return code
+    }
+
+    /// 초대 코드로 참여하고 동기화합니다. 연결 기록이 없으면 이 기기 데이터를 합치고,
+    /// 이미 다른 가계부에 연결돼 있었으면(서버가 소속을 옮김) 기기 데이터를 지우고 새 가계부를 받습니다.
+    /// - Throws: SupabaseError (invalid_code → "초대 코드가 올바르지 않아요." 등)
+    func joinHousehold(code: String) async throws {
+        try ensureSignedIn()
+        let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalized.isEmpty else {
+            throw SupabaseError.server(status: 400, code: nil, message: "invalid_code")
+        }
+        let data = try await rest.rpcRaw("join_household", params: JoinHouseholdParams(code: normalized))
+        if !SupabaseREST.isNullJSON(data) {
+            household = try? SupabaseREST.decode(HouseholdInfo.self, from: data)
+        }
+        await syncNow()
+        if household == nil {
+            await refreshHousehold()
+        }
+    }
+
+    /// 가계부에서 나갑니다. (docs/SYNC_CONTRACT.md §2 계정 전환)
+    /// 올리지 못한 변경이 있으면 먼저 한 번 동기화를 시도합니다. 그래도 남아 있고 force == false면
+    /// 나가지 않고 `.pendingRemains`를 돌려줍니다(로그아웃과 같은 방식: 화면에서 확인 후 force: true로 다시 호출).
+    /// 나간 뒤에는 기기의 동기화 대상 데이터·연결 기록·cursor를 지웁니다. 서버 데이터는 다른 구성원을 위해 그대로 남습니다.
+    func leaveHousehold(force: Bool = false) async throws -> LeaveOutcome {
+        try ensureSignedIn()
+        if !force, isLinkedToHousehold, pendingUploadCount > 0 {
+            await syncNow()
+            let remaining = pendingUploadCount
+            if remaining > 0 && isLinkedToHousehold {
+                return .pendingRemains(count: remaining, offline: status == .offline)
+            }
+        }
+        _ = try await rest.rpcRaw("leave_household")
+        debounceTask?.cancel()
+        debounceTask = nil
+        // 진행 중인 동기화가 끝난 뒤에 지웁니다.
+        await waitForRunningSync()
+        if isLinkedToHousehold {
+            wipeLocalHouseholdData()
+        } else {
+            // 이 기기는 아직 그 가계부와 동기화한 적이 없음 → 기기 데이터는 어디에도 올라가지 않았으므로 남깁니다.
+            household = nil
+            storedCursor = nil
+        }
+        status = .needsHousehold
+        return .left
+    }
+
+    private func ensureSignedIn() throws {
+        guard SupabaseConfig.isConfigured else { throw SupabaseError.notConfigured }
+        guard auth.isSignedIn else { throw SupabaseError.notSignedIn }
+    }
+
+    // MARK: - 오류 → 상태
+
+    private func mappedStatus(for error: Error) -> SyncStatus {
+        if let supabaseError = error as? SupabaseError {
+            switch supabaseError {
+            case .offline:
+                return .offline
+            case .notSignedIn:
+                return .needsLogin
+            case .notConfigured:
+                return .notConfigured
+            case .cancelled:
+                return .idle
+            default:
+                return .error(supabaseError.errorDescription ?? "동기화 중 오류가 났어요.")
+            }
+        }
+        return .error(error.localizedDescription)
+    }
+}

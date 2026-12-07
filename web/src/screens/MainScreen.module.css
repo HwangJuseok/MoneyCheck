@@ -1,0 +1,98 @@
+/* Phone (<768px): full-width single column like the iPhone app.
+   Tablet (768–1023px): same column, centered at 560px.
+   Desktop (>=1024px): left column (top bar, dashboard, chips, calendar) + right panel. */
+
+.screen {
+  height: 100dvh;
+  width: 100%;
+  margin: 0 auto;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  position: relative;
+  overflow: hidden;
+}
+
+.main {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .screen[data-layout='single'] {
+    max-width: 560px;
+  }
+}
+
+.screen[data-layout='desktop'] {
+  display: grid;
+  grid-template-columns: minmax(440px, 560px) minmax(380px, 1fr);
+  gap: 28px;
+  max-width: 1320px;
+  padding: 16px 28px 24px;
+}
+
+.screen[data-layout='desktop'] .main {
+  padding-bottom: 0;
+  overflow-y: auto;
+}
+
+.side {
+  position: relative;
+  min-height: 0;
+}
+
+.banner {
+  margin: 0 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.banner[data-kind='error'] {
+  color: var(--danger);
+}
+
+.banner[data-kind='offline'] {
+  color: var(--text);
+}
+
+.bannerText {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.retry {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.demoBadge {
+  position: fixed;
+  left: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 20;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+  opacity: 0.9;
+  pointer-events: auto;
+}

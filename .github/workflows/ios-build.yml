@@ -1,0 +1,45 @@
+name: iOS build check
+
+# 코드 서명 없이 시뮬레이터용으로 컴파일만 확인합니다.
+on:
+  push:
+    paths:
+      - "MoneyCheck/**"
+      - "MoneyCheck.xcodeproj/**"
+      - ".github/workflows/ios-build.yml"
+  pull_request:
+    paths:
+      - "MoneyCheck/**"
+      - "MoneyCheck.xcodeproj/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build (iOS Simulator, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project MoneyCheck.xcodeproj \
+            -target MoneyCheck \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build.log
+
+      - name: Summarize errors
+        if: failure()
+        run: grep -E "error:|warning: .*(will be an error|Swift 6)" build.log | sort -u | head -200 || true
