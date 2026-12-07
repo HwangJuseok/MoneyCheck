@@ -19,16 +19,10 @@
 
 .logo {
   align-self: center;
+  display: block;
   width: 72px;
   height: 72px;
   border-radius: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36px;
-  font-weight: 800;
-  color: #fff;
-  background: var(--accent);
   box-shadow: var(--shadow);
 }
 

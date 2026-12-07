@@ -32,9 +32,7 @@ export function LoginScreen() {
   return (
     <div className={styles.center}>
       <div className={styles.card}>
-        <div className={styles.logo} aria-hidden="true">
-          ₩
-        </div>
+        <img className={styles.logo} src="/logo.svg" alt="" aria-hidden="true" width={72} height={72} />
         <h1 className={styles.appName}>MoneyCheck</h1>
         <p className={styles.lead}>
           달력으로 보는 우리 집 가계부.

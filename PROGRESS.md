@@ -34,6 +34,8 @@
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
-1. 사용자가 SETUP.md대로 Supabase 프로젝트·Google 로그인·Vercel 설정 → 키 입력 위치: MoneyCheck/Services/SupabaseConfig.swift, Vercel 환경 변수
+- (완료) Supabase 프로젝트·SQL·Google 로그인 설정 확인(권한 차단 정상, google 활성화), web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합
+- (완료) Vercel 배포: https://mnck.vercel.app (로그인 화면·아이콘·보안 헤더·환경 변수 반영 확인)
+1. Supabase Site URL·Redirect URLs에 Vercel 주소 추가 → 로그인 확인. 아이폰은 SupabaseConfig.swift에 값 넣고 Mac에서 빌드(키 넣은 파일은 커밋 금지)
 2. 실기기 확인: SwiftData 마이그레이션(업데이트 전 수동 백업), 아이폰 Google 로그인, 아이폰↔웹 동기화, 반복 내역, 계정 전환, 웹 OCR 첫 다운로드
 3. Supabase 공개 키를 저장소에 커밋할지 결정
