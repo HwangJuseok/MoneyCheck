@@ -8,6 +8,13 @@
 //    savings id: fromBackupJson generates a fresh one, so those fall through to the name + kind check.)
 //  - transactions: upsert by id; category keys and payment source ids follow the remaps.
 //  - monthly configs: upsert by year-month (existing months not in the backup are kept).
+//  Groups (docs/GROUPS_PLAN.md §4, same as iOS mergeBackup), only when the file has a paymentGroups key:
+//  - groups: same id → update; same name → reuse the existing group (ids remapped); else insert.
+//  - sources' groupID is applied (remapped) to updated / inserted sources only when the file has the key;
+//    sources reused by name keep their group.
+//  - group budgets: rows with a budget upsert by (remapped group id, year-month).
+//  - household settings: keys that already exist here are skipped.
+//  The web always merges (restore while logged in), so there is no full-replace path.
 
 import {
   customKey,
@@ -15,7 +22,10 @@ import {
   parseCustomKey,
   type BackupData,
   type CategoryDef,
+  type GroupBudget,
+  type HouseholdSetting,
   type MonthlyConfig,
+  type PaymentGroup,
   type PaymentSource,
   type SavingsAccount,
   type Transaction,
@@ -27,6 +37,9 @@ export interface MergeLocal {
   paymentSources: readonly PaymentSource[]
   monthlyConfigs: readonly MonthlyConfig[]
   savingsAccounts: readonly SavingsAccount[]
+  paymentGroups?: readonly PaymentGroup[]
+  groupBudgets?: readonly GroupBudget[]
+  householdSettings?: readonly HouseholdSetting[]
 }
 
 export interface MergeSummary {
@@ -43,9 +56,13 @@ export interface MergeSummary {
   savingsAccounts: number
   skippedSavingsAccounts: number
   monthlyConfigs: number
+  paymentGroups: number
+  reusedPaymentGroups: number
+  groupBudgets: number
+  householdSettings: number
   /** Backup transactions skipped because the same id was deleted here. */
   skippedDeletedTransactions: number
-  /** Categories / payment sources / savings accounts / monthly configs skipped for the same reason. */
+  /** Categories / payment sources / groups / savings accounts / monthly configs skipped for the same reason. */
   skippedDeletedOther: number
 }
 
@@ -55,6 +72,9 @@ export interface MergePlan {
   paymentSources: PaymentSource[]
   savingsAccounts: SavingsAccount[]
   monthlyConfigs: MonthlyConfig[]
+  paymentGroups: PaymentGroup[]
+  groupBudgets: GroupBudget[]
+  householdSettings: HouseholdSetting[]
   summary: MergeSummary
 }
 
@@ -108,8 +128,70 @@ export function planBackupMerge(local: MergeLocal, backup: BackupData, options: 
     savingsAccounts: 0,
     skippedSavingsAccounts: 0,
     monthlyConfigs: 0,
+    paymentGroups: 0,
+    reusedPaymentGroups: 0,
+    groupBudgets: 0,
+    householdSettings: 0,
     skippedDeletedTransactions: 0,
     skippedDeletedOther: 0,
+  }
+
+  // ----- groups (only when the file has a paymentGroups key) -----
+  const hasGroups = Array.isArray(backup.paymentGroups)
+  const localGroups = local.paymentGroups ?? []
+  const groupRemap = new Map<string, string>()
+  const groupsById = new Map(localGroups.map((g) => [lower(g.id), g]))
+  const liveGroups = localGroups.filter((g) => !g.deleted)
+  let nextGroupOrder = maxOrder(localGroups) + 1
+  const groupUpserts = new Map<string, PaymentGroup>()
+  for (const b of backup.paymentGroups ?? []) {
+    const id = lower(b.id)
+    const sameId = groupUpserts.get(id) ?? groupsById.get(id)
+    if (sameId?.deleted) {
+      summary.skippedDeletedOther += 1
+      // Not revived; sources and budgets follow a live group with the same name, if any.
+      const sameName = liveGroups.find((g) => sameText(g.name, b.name))
+      if (sameName) groupRemap.set(id, lower(sameName.id))
+      continue
+    }
+    if (sameId) {
+      const next: PaymentGroup = {
+        ...sameId,
+        name: b.name,
+        colorHex: b.colorHex,
+        sortOrder: b.sortOrder,
+        defaultBudget: b.defaultBudget,
+        deleted: false,
+        clientUpdatedMs: ms,
+      }
+      const unchanged =
+        sameId.name === next.name &&
+        sameId.colorHex === next.colorHex &&
+        sameId.sortOrder === next.sortOrder &&
+        sameId.defaultBudget === next.defaultBudget
+      if (!unchanged) {
+        groupUpserts.set(id, next)
+        const index = liveGroups.indexOf(sameId)
+        if (index < 0) liveGroups.push(next)
+        else liveGroups.splice(index, 1, next)
+      }
+      continue
+    }
+    const sameName = liveGroups.find((g) => sameText(g.name, b.name))
+    if (sameName) {
+      groupRemap.set(id, lower(sameName.id))
+      summary.reusedPaymentGroups += 1
+      continue
+    }
+    const created: PaymentGroup = { ...b, id, sortOrder: nextGroupOrder, deleted: false, clientUpdatedMs: ms }
+    nextGroupOrder += 1
+    groupUpserts.set(id, created)
+    liveGroups.push(created)
+  }
+  const restoredGroupId = (raw: string | null | undefined): string | null => {
+    if (!raw) return null
+    const id = lower(raw)
+    return groupRemap.get(id) ?? id
   }
 
   // ----- payment sources -----
@@ -129,9 +211,14 @@ export function planBackupMerge(local: MergeLocal, backup: BackupData, options: 
       continue
     }
     if (sameId) {
+      const currentGroup = sameId.groupId ? lower(sameId.groupId) : null
       const next: PaymentSource = { ...sameId, name: b.name, colorHex: b.colorHex, sortOrder: b.sortOrder, deleted: false, clientUpdatedMs: ms }
+      if (hasGroups) next.groupId = restoredGroupId(b.groupId)
       const unchanged =
-        sameId.name === next.name && sameId.colorHex === next.colorHex && sameId.sortOrder === next.sortOrder
+        sameId.name === next.name &&
+        sameId.colorHex === next.colorHex &&
+        sameId.sortOrder === next.sortOrder &&
+        currentGroup === (next.groupId ? lower(next.groupId) : null)
       if (!unchanged) sourceUpserts.set(id, next)
       continue
     }
@@ -141,7 +228,14 @@ export function planBackupMerge(local: MergeLocal, backup: BackupData, options: 
       summary.reusedPaymentSources += 1
       continue
     }
-    const created: PaymentSource = { ...b, id, sortOrder: nextSourceOrder, deleted: false, clientUpdatedMs: ms }
+    const created: PaymentSource = {
+      ...b,
+      id,
+      sortOrder: nextSourceOrder,
+      groupId: hasGroups ? restoredGroupId(b.groupId) : null,
+      deleted: false,
+      clientUpdatedMs: ms,
+    }
     nextSourceOrder += 1
     sourceUpserts.set(id, created)
     liveSources.push(created)
@@ -283,12 +377,42 @@ export function planBackupMerge(local: MergeLocal, backup: BackupData, options: 
     configUpserts.set(b.yearMonth, { ...b, deleted: false, clientUpdatedMs: ms })
   }
 
+  // ----- group budgets (rows with a budget; null rows mean "use the default" and change nothing) -----
+  const budgetUpserts = new Map<string, GroupBudget>()
+  if (hasGroups) {
+    const localBudgets = local.groupBudgets ?? []
+    for (const b of backup.groupBudgets ?? []) {
+      if (b.budget == null) continue
+      const groupId = restoredGroupId(b.groupId)
+      if (!groupId) continue
+      // A group deleted here stays deleted: its budgets are not restored.
+      if (groupsById.get(groupId)?.deleted) continue
+      const key = `${groupId}|${b.yearMonth}`
+      const current = localBudgets.find((r) => lower(r.groupId) === groupId && r.yearMonth === b.yearMonth)
+      if (current && !current.deleted && current.budget === b.budget) continue
+      budgetUpserts.set(key, { groupId, yearMonth: b.yearMonth, budget: b.budget, deleted: false, clientUpdatedMs: ms })
+    }
+  }
+
+  // ----- household settings (existing keys win) -----
+  const settingUpserts = new Map<string, HouseholdSetting>()
+  if (backup.householdSettings) {
+    const existingKeys = new Set((local.householdSettings ?? []).map((s) => s.key))
+    for (const b of backup.householdSettings) {
+      if (existingKeys.has(b.key) || settingUpserts.has(b.key)) continue
+      settingUpserts.set(b.key, { key: b.key, value: b.value, deleted: false, clientUpdatedMs: ms })
+    }
+  }
+
   const plan: MergePlan = {
     transactions: [...txUpserts.values()],
     categories: [...categoryUpserts.values()],
     paymentSources: [...sourceUpserts.values()],
     savingsAccounts: [...savingsUpserts.values()],
     monthlyConfigs: [...configUpserts.values()],
+    paymentGroups: [...groupUpserts.values()],
+    groupBudgets: [...budgetUpserts.values()],
+    householdSettings: [...settingUpserts.values()],
     summary,
   }
   summary.transactions = plan.transactions.length
@@ -296,6 +420,9 @@ export function planBackupMerge(local: MergeLocal, backup: BackupData, options: 
   summary.paymentSources = plan.paymentSources.length
   summary.savingsAccounts = plan.savingsAccounts.length
   summary.monthlyConfigs = plan.monthlyConfigs.length
+  summary.paymentGroups = plan.paymentGroups.length
+  summary.groupBudgets = plan.groupBudgets.length
+  summary.householdSettings = plan.householdSettings.length
   return plan
 }
 

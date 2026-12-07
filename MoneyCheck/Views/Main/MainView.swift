@@ -13,6 +13,7 @@ public struct MainView: View {
     @State private var isShowingGraph = false
     @State private var isShowingSearch = false
     @State private var isShowingSettings = false
+    @State private var isShowingGroupManagement = false
     @State private var transactionToEdit: Transaction?
 
     public init(viewModel: BudgetViewModel) {
@@ -31,7 +32,12 @@ public struct MainView: View {
                     VStack(spacing: 8) {
                         topAppBar
                         DashboardView(viewModel: viewModel)
-                        if !viewModel.paymentSources.isEmpty {
+                        if !viewModel.paymentGroups.isEmpty {
+                            GroupTabBar(viewModel: viewModel) {
+                                isShowingGroupManagement = true
+                            }
+                        }
+                        if showsFilterBar {
                             PaymentSourceFilterBar(viewModel: viewModel)
                         }
                         CustomCalendarView(viewModel: viewModel)
@@ -65,6 +71,11 @@ public struct MainView: View {
             }
             .sheet(isPresented: $isShowingSettings) {
                 SettingView(viewModel: viewModel)
+            }
+            .sheet(isPresented: $isShowingGroupManagement) {
+                NavigationStack {
+                    PaymentGroupManagementView(viewModel: viewModel, showsCloseButton: true)
+                }
             }
         }
         .id(themeManager.theme)
@@ -179,7 +190,7 @@ public struct MainView: View {
             }
 
             if selectedTransactions.isEmpty {
-                Text(viewModel.isHidingAllSources ? "선택한 결제수단이 없어요" : "등록된 내역이 없습니다.")
+                Text(emptyMessage)
                     .font(.subheadline)
                     .foregroundColor(.gray)
                     .frame(maxWidth: .infinity, minHeight: 72)
@@ -238,7 +249,23 @@ public struct MainView: View {
         .padding(.bottom, 14)
     }
 
-    /// 선택한 날짜의 내역 (결제수단 필터 적용)
+    /// 분류 칩 바 표시: [전체] 탭은 분류가 있을 때만, 그룹 탭은 항상(분류가 없으면 안내 문구)
+    private var showsFilterBar: Bool {
+        viewModel.selectedPaymentGroup != nil || !viewModel.paymentSources.isEmpty
+    }
+
+    /// 선택한 날짜 목록이 비었을 때의 문구 (docs/SYNC_CONTRACT.md §4 그룹 탭 빈 문구)
+    private var emptyMessage: String {
+        if viewModel.isSelectedGroupEmpty {
+            return "이 그룹에 분류가 없어요"
+        }
+        if viewModel.isHidingAllSources {
+            return "선택한 분류가 없어요"
+        }
+        return "등록된 내역이 없습니다."
+    }
+
+    /// 선택한 날짜의 내역 (지금 탭의 분류 필터 적용)
     private var selectedTransactions: [Transaction] {
         viewModel.transactions(on: viewModel.selectedDate, scope: .filtered)
             .sorted { $0.date < $1.date }

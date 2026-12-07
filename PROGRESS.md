@@ -30,7 +30,7 @@
 - 웹 반복 생성 낮은 수정 시각 규칙(iOS와 일치) 완료. 최종: 웹 테스트 185, 서버 테스트 18, 빌드·린트 통과(직접 확인)
 
 ## 진행 중
-- 없음 (전체 작업 완료, 2026-12-07)
+- 그룹 기능 + 시작 화면: 구현 완료(웹 270 테스트 통과, 서버 26, 아이폰 정적 검토). **대기: 사용자가 Supabase에 supabase/migrations/0002_groups.sql 실행** → 표 확인 → main 커밋·푸시 → iOS 빌드·배포 확인
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)

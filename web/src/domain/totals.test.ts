@@ -192,3 +192,42 @@ describe('totals', () => {
     expect(budgetStatus(makeDate(2026, 12, 7), deleted, []).budget).toBe(1_000_000)
   })
 })
+
+describe('budgetStatus options (GROUPS_PLAN §4)', () => {
+  const rows = [
+    makeTx({ occurredOn: '2026-11-25', amount: 100_000 }),
+    makeTx({ occurredOn: '2026-12-01', amount: 20_000 }),
+    makeTx({ occurredOn: '2026-12-24', amount: 30_000, type: '고정 지출' }),
+    makeTx({ occurredOn: '2026-12-31', amount: 4_000 }),
+    makeTx({ occurredOn: '2027-01-01', amount: 1 }),
+    makeTx({ occurredOn: '2026-12-10', amount: 999, type: '수입' }),
+    makeTx({ occurredOn: '2026-12-11', amount: 7, deleted: true }),
+  ]
+
+  it('no options = salary basis with the month config budget', () => {
+    expect(budgetStatus(makeDate(2026, 12, 7), [], rows, {})).toEqual(budgetStatus(makeDate(2026, 12, 7), [], rows))
+    expect(budgetStatus(makeDate(2026, 12, 7), [], rows, { basis: 'salary' })).toEqual(budgetStatus(makeDate(2026, 12, 7), [], rows))
+  })
+
+  it('calendar basis: 1st to last day of the month of the date, ignoring the salary day', () => {
+    const configs: MonthlyConfig[] = [{ yearMonth: '2026-12', salaryDay: 10, budget: 200_000, deleted: false, clientUpdatedMs: 0 }]
+    const s = budgetStatus(makeDate(2026, 12, 7), configs, rows, { basis: 'calendar' })
+    expect(s).toEqual({
+      budget: 200_000,
+      spent: 54_000,
+      progress: 0.27,
+      remaining: 146_000,
+      startKey: '2026-12-01',
+      endKey: '2026-12-31',
+    })
+    const feb = budgetStatus(makeDate(2028, 2, 29), [], [], { basis: 'calendar' })
+    expect([feb.startKey, feb.endKey]).toEqual(['2028-02-01', '2028-02-29'])
+  })
+
+  it('budget option replaces the month budget (group budget); 0 → progress 0', () => {
+    const s = budgetStatus(makeDate(2026, 12, 7), [], rows, { basis: 'calendar', budget: 108_000 })
+    expect(s).toMatchObject({ budget: 108_000, spent: 54_000, progress: 0.5, remaining: 54_000 })
+    const zero = budgetStatus(makeDate(2026, 12, 7), [], rows, { budget: 0 })
+    expect(zero).toMatchObject({ budget: 0, spent: 150_000, progress: 0, remaining: -150_000, startKey: '2026-11-25' })
+  })
+})

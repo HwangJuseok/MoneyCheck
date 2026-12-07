@@ -5,6 +5,7 @@ import { Calendar } from '../components/Calendar'
 import { Dashboard } from '../components/Dashboard'
 import { DayList } from '../components/DayList'
 import { Fabs } from '../components/Fabs'
+import { GroupTabs } from '../components/GroupTabs'
 import { PaymentSourceChips } from '../components/PaymentSourceChips'
 import { RightPanel } from '../components/RightPanel'
 import { TopBar } from '../components/TopBar'
@@ -96,6 +97,7 @@ export function MainScreen() {
         />
         <StatusBanner />
         <Dashboard />
+        <GroupTabs />
         <PaymentSourceChips />
         <Calendar />
         {!desktop && <DayList />}

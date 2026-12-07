@@ -54,4 +54,7 @@ public enum SyncTable {
     public static let paymentSources = "payment_sources"
     public static let monthlyConfigs = "monthly_configs"
     public static let savingsAccounts = "savings_accounts"
+    public static let paymentGroups = "payment_groups"
+    public static let groupBudgets = "group_budgets"
+    public static let householdSettings = "household_settings"
 }

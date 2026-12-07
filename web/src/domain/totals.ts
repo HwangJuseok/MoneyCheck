@@ -1,5 +1,5 @@
-import { budgetPeriod, dayKey, yearMonth } from './dates'
-import type { MonthlyConfig, PaymentSource, Transaction } from './types'
+import { budgetPeriod, dayKey, daysInMonth, makeDate, yearMonth } from './dates'
+import type { BudgetPeriodBasis, MonthlyConfig, PaymentSource, Transaction } from './types'
 import { isExpenseType } from './types'
 
 /** Filter key for transactions without a (live) payment source. */
@@ -233,25 +233,43 @@ export interface BudgetStatus {
   endKey: string
 }
 
-/** Expenses within the salary-day period containing `date`, against that month's budget. */
+/**
+ * Expenses within the budget period containing `date`, against that month's budget. The period is the
+ * salary-day period ('salary', default) or the calendar month of `date` ('calendar'). `options.budget`
+ * replaces the monthly config budget (group budgets).
+ */
 export function budgetStatus(
   date: Date,
   monthlyConfigs: readonly MonthlyConfig[],
   transactions: readonly Transaction[],
+  options: {
+    /** Period basis (household setting). Default 'salary'. */
+    basis?: BudgetPeriodBasis
+    /** Replaces the month config's budget (group tab: the group's budget of the month). */
+    budget?: number
+  } = {},
 ): BudgetStatus {
   const info = monthlyBudgetInfo(date, monthlyConfigs)
-  const period = budgetPeriod(date, info.salaryDay)
+  const period = options.basis === 'calendar' ? calendarMonthPeriod(date) : budgetPeriod(date, info.salaryDay)
+  const budget = options.budget ?? info.budget
   let spent = 0
   for (const tx of live(transactions)) {
     if (!isExpenseType(tx.type)) continue
     if (tx.occurredOn >= period.startKey && tx.occurredOn <= period.endKey) spent += tx.amount
   }
   return {
-    budget: info.budget,
+    budget,
     spent,
-    progress: info.budget > 0 ? spent / info.budget : 0,
-    remaining: info.budget - spent,
+    progress: budget > 0 ? spent / budget : 0,
+    remaining: budget - spent,
     startKey: period.startKey,
     endKey: period.endKey,
   }
+}
+
+/** 1st ~ last day keys of the calendar month of `date`. */
+function calendarMonthPeriod(date: Date): { startKey: string; endKey: string } {
+  const y = date.getFullYear()
+  const m = date.getMonth() + 1
+  return { startKey: dayKey(makeDate(y, m, 1)), endKey: dayKey(makeDate(y, m, daysInMonth(y, m))) }
 }

@@ -2,10 +2,16 @@
 
 import {
   APP_THEMES,
+  budgetPeriod,
+  daysInMonth,
   formatNumber,
+  koreanMonthDay,
+  makeDate,
   parseDayKey,
   type AppTheme,
   type BackupSettings,
+  type BudgetPeriodBasis,
+  type PaymentGroup,
   type PaymentSource,
   type Transaction,
 } from '../../domain'
@@ -16,6 +22,7 @@ export const SETTINGS_PAGES = [
   'font',
   'calendar',
   'categories',
+  'groups',
   'paymentSources',
   'recurring',
   'savings',
@@ -28,7 +35,8 @@ export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   font: '글자 스타일',
   calendar: '캘린더 설정',
   categories: '카테고리 관리',
-  paymentSources: '결제수단 관리',
+  groups: '그룹 관리',
+  paymentSources: '분류 관리',
   recurring: '반복 관리',
   savings: '저축 관리',
   account: '계정 및 가족 공유',
@@ -50,7 +58,7 @@ export function parseAmountInput(text: string): number {
   return digits ? Number(digits) : 0
 }
 
-/** Quick-add names (contract §2) that no live payment source uses yet. */
+/** Quick-add names (contract §2) that no live payment source (분류) uses yet. */
 export const QUICK_ADD_NAMES = ['신용카드', '체크카드', '현금'] as const
 
 export function missingQuickAddNames(sources: readonly PaymentSource[]): string[] {
@@ -140,10 +148,82 @@ export function backupContentsLine(counts: {
   categories: number
   paymentSources: number
   savingsAccounts: number
+  paymentGroups?: number
 }): string {
   const parts = [`내역 ${formatNumber(counts.transactions)}건`]
   if (counts.categories) parts.push(`카테고리 ${counts.categories}개`)
-  if (counts.paymentSources) parts.push(`결제수단 ${counts.paymentSources}개`)
+  if (counts.paymentGroups) parts.push(`그룹 ${counts.paymentGroups}개`)
+  if (counts.paymentSources) parts.push(`분류 ${counts.paymentSources}개`)
   if (counts.savingsAccounts) parts.push(`저축 계좌 ${counts.savingsAccounts}개`)
   return parts.join(' · ')
+}
+
+// ---------------------------------------------------------------------------
+// Groups (그룹) / 분류 (docs/GROUPS_PLAN.md)
+
+/** Lowercase id of the live group a source belongs to, or null ("그룹 없음": none, missing or deleted group). */
+export function liveGroupIdOf(source: PaymentSource, groups: readonly PaymentGroup[]): string | null {
+  const id = source.groupId?.toLowerCase()
+  if (!id) return null
+  return groups.some((g) => !g.deleted && g.id.toLowerCase() === id) ? id : null
+}
+
+export interface SourceSection {
+  /** null = "그룹 없음". */
+  group: PaymentGroup | null
+  sources: PaymentSource[]
+}
+
+/**
+ * Sections of the 분류 page: one per live group (in `sortedGroups` order, even when empty), then "그룹 없음"
+ * (only when it has sources). `orderedSources` must already be in display order.
+ */
+export function sourceSections(
+  orderedSources: readonly PaymentSource[],
+  orderedGroups: readonly PaymentGroup[],
+): SourceSection[] {
+  const sections: SourceSection[] = orderedGroups.map((group) => ({ group, sources: [] }))
+  const byId = new Map(sections.map((section) => [section.group!.id.toLowerCase(), section]))
+  const ungrouped: PaymentSource[] = []
+  for (const source of orderedSources) {
+    const groupId = liveGroupIdOf(source, orderedGroups)
+    const section = groupId ? byId.get(groupId) : undefined
+    if (section) section.sources.push(source)
+    else ungrouped.push(source)
+  }
+  if (ungrouped.length > 0) sections.push({ group: null, sources: ungrouped })
+  return sections
+}
+
+/**
+ * Global display order (ids) after moving `sectionIds[index]` by `delta` inside its section: the other
+ * section items keep their slots, so the result can go straight to reorderPaymentSources.
+ */
+export function reorderWithinSection(
+  orderedIds: readonly string[],
+  sectionIds: readonly string[],
+  index: number,
+  delta: number,
+): string[] {
+  const moved = moveItem(sectionIds, index, delta)
+  const inSection = new Set(sectionIds)
+  let next = 0
+  return orderedIds.map((id) => (inSection.has(id) ? moved[next++] : id))
+}
+
+/** Budget period of `date` for the basis: salary-day period or the 1st ~ last day of the month. */
+export function budgetPeriodRange(date: Date, basis: BudgetPeriodBasis, salaryDay: number): { start: Date; end: Date } {
+  if (basis === 'calendar') {
+    const y = date.getFullYear()
+    const m = date.getMonth() + 1
+    return { start: makeDate(y, m, 1), end: makeDate(y, m, daysInMonth(y, m)) }
+  }
+  const period = budgetPeriod(date, salaryDay)
+  return { start: period.start, end: period.end }
+}
+
+/** "11월 25일 ~ 12월 24일" */
+export function budgetPeriodText(date: Date, basis: BudgetPeriodBasis, salaryDay: number): string {
+  const { start, end } = budgetPeriodRange(date, basis, salaryDay)
+  return `${koreanMonthDay(start)} ~ ${koreanMonthDay(end)}`
 }

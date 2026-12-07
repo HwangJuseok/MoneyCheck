@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>MoneyCheck – 가계부</title>
-    <meta name="description" content="가족과 함께 쓰는 가계부 MoneyCheck. 달력에서 수입과 지출을 기록하고 결제수단별로 모아 보세요." />
+    <meta name="description" content="가족과 함께 쓰는 가계부 MoneyCheck. 달력에서 수입과 지출을 기록하고 그룹과 분류별로 모아 보세요." />
     <meta name="theme-color" content="#F7F2E6" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
@@ -14,6 +14,127 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MoneyCheck" />
+    <!-- 아이폰 홈 화면 앱 실행 화면 (scripts/make-splash.mjs로 생성). 밝은 화면 먼저, 어두운 화면(prefers-color-scheme: dark)은 뒤에 -->
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/splash-320x568@2x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/splash-375x667@2x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-414x736@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-375x812@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-360x780@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/splash-414x896@2x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-414x896@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-390x844@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-428x926@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-393x852@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-430x932@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-402x874@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-440x956@3x-light.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-320x568@2x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-375x667@2x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-414x736@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-375x812@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-360x780@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-414x896@2x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-414x896@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-390x844@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-428x926@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-393x852@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-430x932@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-402x874@3x-dark.png" />
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/splash-440x956@3x-dark.png" />
+    <!--
+      홈 화면 앱(standalone)으로 열렸을 때 첫 화면(#launch-splash)을 위 실행 화면과 똑같이 그립니다.
+      React가 뜨기 전부터 보이고, 데이터가 준비되면 src/hooks/useLaunchSplash.ts가 서서히 지웁니다.
+      색·크기는 scripts/make-splash.mjs, src/screens/Splash.module.css와 같아야 합니다.
+      일반 브라우저에서는 data-launch가 없어 아무것도 보이지 않고 이미지도 받지 않습니다.
+    -->
+    <script>
+      ;(function () {
+        try {
+          var standalone =
+            window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+          if (!standalone) return
+          // iOS 실행 이미지와 똑같이 OS 라이트/다크를 따릅니다(앱 테마는 실행 화면이 사라진 뒤 적용).
+          var dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          document.documentElement.setAttribute('data-launch', dark ? 'dark' : 'light')
+          new Image().src = '/logo.svg'
+          new Image().src = dark ? '/splash/wordmark-dark.png' : '/splash/wordmark-light.png'
+        } catch (e) {
+          /* 실행 화면 없이 그대로 시작 */
+        }
+      })()
+    </script>
+    <style>
+      #launch-splash {
+        display: none;
+      }
+      [data-launch] #launch-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #f7f2e6;
+        transition: opacity 250ms ease-out;
+      }
+      [data-launch='dark'] #launch-splash {
+        background: #2b2e33;
+      }
+      #launch-splash.is-leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #launch-splash .ls-logo {
+        width: 26vw;
+        height: 26vw;
+        background: url('/logo.svg') center / 100% 100% no-repeat;
+      }
+      #launch-splash .ls-word {
+        width: 100%;
+        height: 9vw;
+        margin-top: 5vw;
+        background: url('/splash/wordmark-light.png') center / auto 100% no-repeat;
+      }
+      [data-launch='dark'] #launch-splash .ls-word {
+        background-image: url('/splash/wordmark-dark.png');
+      }
+      /* 오래 걸릴 때만(1.2초 뒤) 글자 아래에 작은 로딩 표시 */
+      #launch-splash .ls-spinner {
+        position: absolute;
+        top: calc(50% + 29vw);
+        left: 50%;
+        width: 22px;
+        height: 22px;
+        margin-left: -11px;
+        border-radius: 50%;
+        border: 2.5px solid rgba(60, 60, 67, 0.18);
+        border-top-color: rgba(60, 60, 67, 0.55);
+        opacity: 0;
+        animation:
+          ls-fade-in 200ms ease-out 1200ms forwards,
+          ls-spin 0.9s linear infinite;
+      }
+      [data-launch='dark'] #launch-splash .ls-spinner {
+        border-color: rgba(235, 235, 245, 0.18);
+        border-top-color: rgba(235, 235, 245, 0.6);
+      }
+      @keyframes ls-fade-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes ls-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-launch] #launch-splash {
+          transition: none;
+        }
+      }
+    </style>
 
     <!-- 카카오톡·문자·SNS 링크 미리보기 (이미지는 scripts/make-og.mjs로 생성) -->
     <meta property="og:type" content="website" />
@@ -31,6 +152,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="launch-splash" aria-hidden="true">
+      <div class="ls-logo"></div>
+      <div class="ls-word"></div>
+      <div class="ls-spinner"></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

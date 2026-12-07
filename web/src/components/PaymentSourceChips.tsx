@@ -1,6 +1,13 @@
-import { UNASSIGNED_KEY } from '../domain'
+import { ALL_GROUP_KEY, UNASSIGNED_KEY } from '../domain'
 import { actions } from '../data/appStore'
-import { useEffectiveHiddenKeySet, useHasUnassigned, usePaymentSources } from '../data/selectors'
+import {
+  useEffectiveHiddenKeySet,
+  useHasUnassigned,
+  usePaymentSources,
+  useSelectedGroupKey,
+  useTabSources,
+} from '../data/selectors'
+import { openGroupSettings } from './groupSettings'
 import styles from './PaymentSourceChips.module.css'
 
 interface ChipProps {
@@ -28,19 +35,34 @@ function Chip({ title, active, activeColor, dotColor, onClick }: ChipProps) {
   )
 }
 
-/** Payment-source filter chips (iOS PaymentSourceFilterBar, contract §4). Hidden when there are no sources. */
+/**
+ * Payment-source (분류) filter chips of the current group tab (iOS PaymentSourceFilterBar, contract §4).
+ * "전체" tab: every source + "미지정"; group tab: only that group's sources. Hidden when there are no
+ * sources at all; a group tab without sources shows a one-line hint that opens group management.
+ */
 export function PaymentSourceChips() {
-  const sources = usePaymentSources()
-  // Compared against the current chips only: stale keys of deleted sources do not count. "전체" is on only
-  // when nothing is hidden; tapping it hides every chip, or shows all when anything is hidden.
+  const allSources = usePaymentSources()
+  const sources = useTabSources()
+  const groupKey = useSelectedGroupKey()
+  // H ∩ tabKeys: keys of other tabs and stale keys do not count. "전체" is on only when none of this tab's
+  // chips is hidden; tapping it hides this tab's chips, or shows them when any is hidden.
   const hidden = useEffectiveHiddenKeySet()
   const hasUnassigned = useHasUnassigned()
-  if (sources.length === 0) return null
+  const isAllTab = groupKey === ALL_GROUP_KEY
+  if (allSources.length === 0) return null
+
+  if (sources.length === 0) {
+    return (
+      <button type="button" className={styles.emptyHint} onClick={openGroupSettings}>
+        이 그룹에 분류가 없어요 · <span className={styles.link}>그룹 관리에서 추가해요</span>
+      </button>
+    )
+  }
 
   const accent = 'var(--accent)'
 
   return (
-    <nav className={styles.bar} aria-label="결제수단 필터">
+    <nav className={styles.bar} aria-label="분류 필터">
       <Chip title="전체" active={hidden.size === 0} activeColor={accent} onClick={() => actions().toggleAllSources()} />
       {sources.map((source) => {
         const key = source.id.toLowerCase()
@@ -55,7 +77,7 @@ export function PaymentSourceChips() {
           />
         )
       })}
-      {hasUnassigned && (
+      {isAllTab && hasUnassigned && (
         <Chip
           title="미지정"
           activeColor={accent}

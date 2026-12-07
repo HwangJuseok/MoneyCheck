@@ -5,19 +5,25 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { Session } from '@supabase/supabase-js'
 import {
   addMonths,
+  ALL_GROUP_KEY,
+  BUDGET_PERIOD_BASIS_KEY,
   DEFAULT_BUDGET,
   DEFAULT_SALARY_DAY,
-  effectiveHiddenKeys,
-  filterChipKeys,
+  effectiveGroupKey,
   newId,
   nextPaletteColor,
   planRecurring,
   pruneHiddenKeys,
-  toggleAllHiddenKeys,
+  tabChipKeys,
+  toggleAllInTab,
   toggleHiddenKey,
+  type BudgetPeriodBasis,
   type CategoryDef,
   type CategoryKind,
+  type GroupBudget,
+  type HouseholdSetting,
   type MonthlyConfig,
+  type PaymentGroup,
   type PaymentSource,
   type SavingsAccount,
   type SavingsKind,
@@ -26,7 +32,18 @@ import {
 } from '../domain'
 import { householdErrorMessage, type Household } from './household'
 import { KEY_OF, mergeSnapshot, replaceByKey, type ItemOf, type ListKey } from './merge'
-import { HIDDEN_KEYS_STORAGE_KEY, loadHiddenKeys, loadPrefs, PREF_KEYS, saveHiddenKeys, savePref, type Prefs } from './prefs'
+import {
+  HIDDEN_KEYS_STORAGE_KEY,
+  loadHiddenKeys,
+  loadPrefs,
+  loadSelectedGroupKey,
+  PREF_KEYS,
+  saveHiddenKeys,
+  savePref,
+  saveSelectedGroupKey,
+  SELECTED_GROUP_KEY_STORAGE_KEY,
+  type Prefs,
+} from './prefs'
 import { emptySnapshot, nextStampMs, type DataSnapshot, type IdTable, type PullResult, type Repo } from './repo'
 import { readJson, removeKeysWithPrefix, writeJson, type KeyValueStorage } from './storage'
 
@@ -85,6 +102,15 @@ export interface CategoryInput {
 export interface PaymentSourceInput {
   name: string
   colorHex?: string
+  /** Group (lowercase uuid) or null = no group. Changing it moves the source to the end (sortOrder = max + 1). */
+  groupId?: string | null
+}
+
+export interface PaymentGroupInput {
+  name: string
+  colorHex?: string
+  /** Default monthly budget, 0 = not set. */
+  defaultBudget?: number
 }
 
 export interface SavingsInput {
@@ -106,6 +132,11 @@ export interface AppState extends DataSnapshot {
 
   prefs: Prefs
   hiddenPaymentSourceKeys: string[]
+  /**
+   * Stored group tab ("all" or a lowercase group uuid). May name a group not loaded yet / deleted: read
+   * it through effectiveGroupKey (useSelectedGroupKey) for display.
+   */
+  selectedGroupKey: string
   currentDate: Date
   selectedDate: Date
   sheet: Sheet | null
@@ -147,6 +178,17 @@ export interface AppActions {
   deletePaymentSource(id: string): Promise<boolean>
   reorderPaymentSources(orderedIds: readonly string[]): Promise<boolean>
 
+  // groups (그룹)
+  addPaymentGroup(input: PaymentGroupInput): Promise<PaymentGroup | null>
+  updatePaymentGroup(id: string, patch: Partial<PaymentGroupInput & { sortOrder: number }>): Promise<boolean>
+  /** Soft delete. Sources keep their group_id (read as "no group"). The tab falls back to "all". */
+  deletePaymentGroup(id: string): Promise<boolean>
+  reorderPaymentGroups(orderedIds: readonly string[]): Promise<boolean>
+  /** Month budget of a group; null clears the override (row kept with budget null, never deleted). */
+  setGroupMonthBudget(groupId: string, yearMonth: string, budget: number | null): Promise<boolean>
+  /** Household-wide budget period basis (household_settings 'budget_period_basis'). */
+  setBudgetPeriodBasis(basis: BudgetPeriodBasis): Promise<boolean>
+
   // savings
   addSavingsAccount(input: SavingsInput): Promise<SavingsAccount | null>
   updateSavingsAccount(id: string, patch: Partial<SavingsInput>): Promise<boolean>
@@ -165,9 +207,14 @@ export interface AppActions {
   selectDay(date: Date): void
   moveMonth(delta: number): void
   goToday(): void
-  /** Chip tap: shows / hides one key. Hiding the last visible chip keeps everything hidden (contract §4). */
+  /** Group tab tap: "all" or a group id. Persisted per device; an unknown group selects "all". */
+  selectGroupTab(key: string): void
+  /**
+   * Chip tap: adds / removes only that key in the one hidden set (other tabs' keys are kept). Hiding the
+   * last visible chip keeps everything hidden (contract §4).
+   */
   toggleSourceKey(key: string): void
-  /** "전체" chip tap: nothing hidden → hide every chip; otherwise → show all. */
+  /** "전체" chip tap in the current tab: none of the tab's chips hidden → hide them all; otherwise show them. */
   toggleAllSources(): void
   showAllSources(): void
   openSheet(sheet: Sheet): void
@@ -198,7 +245,7 @@ export interface StoreDeps {
 // ---------------------------------------------------------------------------
 // Cache (fast first paint)
 
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 const LAST_HOUSEHOLD_KEY = 'mc.cache.lastHousehold'
 const cacheKey = (hid: string) => `mc.cache.v${CACHE_VERSION}.${hid}`
 const CACHE_PREFIX = 'mc.cache.'
@@ -206,13 +253,14 @@ const CACHE_PREFIX = 'mc.cache.'
 /**
  * Removes the 가계부 data this browser keeps for the signed-in account (user decision: logging out /
  * leaving removes it from the device): every "mc.cache." key (snapshots + last household) and the
- * payment-source filter / last used source, which belong to that 가계부. Device prefs (theme, font,
+ * payment-source filter / group tab / last used source, which belong to that 가계부. Device prefs (theme, font,
  * calendar start weekday, yearly total) stay.
  */
 export function clearAccountData(storage: KeyValueStorage): void {
   removeKeysWithPrefix(storage, CACHE_PREFIX)
   try {
     storage.removeItem(HIDDEN_KEYS_STORAGE_KEY)
+    storage.removeItem(SELECTED_GROUP_KEY_STORAGE_KEY)
     storage.removeItem(PREF_KEYS.lastPaymentSourceID)
   } catch {
     // best effort
@@ -238,6 +286,20 @@ function maxSortOrder(items: readonly { sortOrder: number; deleted: boolean }[])
   return items.filter((i) => !i.deleted).reduce((max, i) => Math.max(max, i.sortOrder), -1)
 }
 
+/** Data lists of a cached snapshot (lists missing in the cache → empty). */
+function cachedLists(snap: Partial<DataSnapshot>): DataSnapshot {
+  return {
+    transactions: snap.transactions ?? [],
+    categories: snap.categories ?? [],
+    paymentSources: snap.paymentSources ?? [],
+    monthlyConfigs: snap.monthlyConfigs ?? [],
+    savingsAccounts: snap.savingsAccounts ?? [],
+    paymentGroups: snap.paymentGroups ?? [],
+    groupBudgets: snap.groupBudgets ?? [],
+    householdSettings: snap.householdSettings ?? [],
+  }
+}
+
 export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
   const { repo, storage, mode } = deps
   const now = deps.now ?? Date.now
@@ -261,6 +323,9 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       paymentSources: new Set(),
       monthlyConfigs: new Set(),
       savingsAccounts: new Set(),
+      paymentGroups: new Set(),
+      groupBudgets: new Set(),
+      householdSettings: new Set(),
     }
 
     const hid = (): string | null => get().household?.id ?? null
@@ -271,11 +336,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       const cached: CachedSnapshot = {
         version: CACHE_VERSION,
         serverTimeMs: s.lastServerTimeMs,
-        transactions: s.transactions,
-        categories: s.categories,
-        paymentSources: s.paymentSources,
-        monthlyConfigs: s.monthlyConfigs,
-        savingsAccounts: s.savingsAccounts,
+        ...snapshotOf(s),
       }
       writeJson(storage, cacheKey(s.household.id), cached)
     }
@@ -312,10 +373,26 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       if (next !== s.hiddenPaymentSourceKeys) setHiddenKeys(next)
     }
 
-    /** Removes the previous account / household's device data (cache, filter, last used source). */
+    const setSelectedGroupKey = (key: string) => {
+      set({ selectedGroupKey: key })
+      saveSelectedGroupKey(storage, key)
+    }
+
+    /** Falls back to the "all" tab when the selected group was deleted / is gone, once data came from the server. */
+    const resetStaleGroupTab = () => {
+      const s = get()
+      if (s.lastServerTimeMs == null || s.selectedGroupKey === ALL_GROUP_KEY) return
+      if (effectiveGroupKey(s.selectedGroupKey, s.paymentGroups) === ALL_GROUP_KEY) setSelectedGroupKey(ALL_GROUP_KEY)
+    }
+
+    /** Removes the previous account / household's device data (cache, filter, group tab, last used source). */
     const dropAccountData = () => {
       clearAccountData(storage)
-      set({ hiddenPaymentSourceKeys: [], prefs: { ...get().prefs, lastPaymentSourceID: null } })
+      set({
+        hiddenPaymentSourceKeys: [],
+        selectedGroupKey: ALL_GROUP_KEY,
+        prefs: { ...get().prefs, lastPaymentSourceID: null },
+      })
     }
 
     /** Light pull shortly after successful writes (debounced): returns server rows that beat ours (LWW). */
@@ -377,6 +454,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
         set(mergeSnapshot(snapshotOf(get()), { [key]: saved }) as Partial<AppStore>)
         if (get().status === 'offline' || get().status === 'error') set({ status: 'ready', error: null })
         if (key === 'paymentSources') pruneStaleHiddenKeys()
+        if (key === 'paymentGroups') resetStaleGroupTab()
         saveCache()
         schedulePostWritePull()
         return true
@@ -397,7 +475,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       }
     }
 
-    async function softDelete<K extends 'transactions' | 'categories' | 'paymentSources' | 'savingsAccounts'>(
+    async function softDelete<K extends 'transactions' | 'categories' | 'paymentSources' | 'savingsAccounts' | 'paymentGroups'>(
       key: K,
       table: IdTable,
       id: string,
@@ -417,25 +495,20 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
     const applyPull = (result: PullResult, full: boolean) => {
       const merged = full
         ? // Full pull = the server's live rows, plus in-flight local writes when they are newer.
-          mergeSnapshot(
-            {
-              transactions: result.transactions,
-              categories: result.categories,
-              paymentSources: result.paymentSources,
-              monthlyConfigs: result.monthlyConfigs,
-              savingsAccounts: result.savingsAccounts,
-            },
-            {
-              transactions: [...pending.transactions],
-              categories: [...pending.categories],
-              paymentSources: [...pending.paymentSources],
-              monthlyConfigs: [...pending.monthlyConfigs],
-              savingsAccounts: [...pending.savingsAccounts],
-            },
-          )
-        : mergeSnapshot(snapshotOf(get()), result)
+          mergeSnapshot(snapshotOf(result), {
+            transactions: [...pending.transactions],
+            categories: [...pending.categories],
+            paymentSources: [...pending.paymentSources],
+            monthlyConfigs: [...pending.monthlyConfigs],
+            savingsAccounts: [...pending.savingsAccounts],
+            paymentGroups: [...pending.paymentGroups],
+            groupBudgets: [...pending.groupBudgets],
+            householdSettings: [...pending.householdSettings],
+          })
+        : mergeSnapshot(snapshotOf(get()), snapshotOf(result))
       set({ ...merged, lastServerTimeMs: result.serverTimeMs, status: 'ready', error: null })
       pruneStaleHiddenKeys()
+      resetStaleGroupTab()
       saveCache()
     }
 
@@ -451,6 +524,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       lastServerTimeMs: null,
       prefs: loadPrefs(storage),
       hiddenPaymentSourceKeys: loadHiddenKeys(storage),
+      selectedGroupKey: loadSelectedGroupKey(storage),
       currentDate: initialToday,
       selectedDate: initialToday,
       sheet: null,
@@ -481,15 +555,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
             if (cached && cached.userId === nextUser) {
               set({ household: cached.household })
               const snap = readJson<CachedSnapshot>(storage, cacheKey(cached.household.id))
-              if (snap && snap.version === CACHE_VERSION) {
-                set({
-                  transactions: snap.transactions ?? [],
-                  categories: snap.categories ?? [],
-                  paymentSources: snap.paymentSources ?? [],
-                  monthlyConfigs: snap.monthlyConfigs ?? [],
-                  savingsAccounts: snap.savingsAccounts ?? [],
-                })
-              }
+              if (snap && snap.version === CACHE_VERSION) set(cachedLists(snap))
             }
           }
         }
@@ -571,6 +637,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
             lastServerTimeMs: null,
             sheet: null,
             hiddenPaymentSourceKeys: [],
+            selectedGroupKey: ALL_GROUP_KEY,
             prefs: { ...get().prefs, lastPaymentSourceID: null },
           })
           return true
@@ -601,15 +668,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
         if (!householdId) return
         if (get().transactions.length === 0) {
           const snap = readJson<CachedSnapshot>(storage, cacheKey(householdId))
-          if (snap && snap.version === CACHE_VERSION) {
-            set({
-              transactions: snap.transactions ?? [],
-              categories: snap.categories ?? [],
-              paymentSources: snap.paymentSources ?? [],
-              monthlyConfigs: snap.monthlyConfigs ?? [],
-              savingsAccounts: snap.savingsAccounts ?? [],
-            })
-          }
+          if (snap && snap.version === CACHE_VERSION) set(cachedLists(snap))
         }
         try {
           const result = await repo.pullChanges(null)
@@ -651,6 +710,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       applyRemote(changes) {
         set(mergeSnapshot(snapshotOf(get()), changes) as Partial<AppStore>)
         if (changes.paymentSources?.length) pruneStaleHiddenKeys()
+        if (changes.paymentGroups?.length) resetStaleGroupTab()
         saveCache()
       },
 
@@ -781,6 +841,7 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
           name: input.name.trim(),
           colorHex: input.colorHex ?? nextPaletteColor(live.length),
           sortOrder: maxSortOrder(get().paymentSources) + 1,
+          groupId: input.groupId ? input.groupId.toLowerCase() : null,
           deleted: false,
           clientUpdatedMs: now(),
         }
@@ -791,11 +852,18 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       async updatePaymentSource(id, patch) {
         const current = get().paymentSources.find((p) => p.id === id.toLowerCase())
         if (!current || current.deleted) return false
+        const currentGroup = current.groupId ? current.groupId.toLowerCase() : null
+        const groupId = patch.groupId === undefined ? currentGroup : patch.groupId ? patch.groupId.toLowerCase() : null
+        // Moving into / out of a group puts the source at the end (GROUPS_PLAN §4), unless an order is given.
+        const sortOrder =
+          patch.sortOrder ?? (groupId !== currentGroup ? maxSortOrder(get().paymentSources) + 1 : current.sortOrder)
         const next: PaymentSource = {
           ...current,
           ...patch,
           name: patch.name !== undefined ? patch.name.trim() : current.name,
           colorHex: patch.colorHex ?? current.colorHex,
+          groupId,
+          sortOrder,
           clientUpdatedMs: now(),
         }
         return commit('paymentSources', [next], repo.upsertPaymentSources)
@@ -820,6 +888,73 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
           if (p && !p.deleted && p.sortOrder !== index) changed.push({ ...p, sortOrder: index, clientUpdatedMs: ms })
         })
         return commit('paymentSources', changed, repo.upsertPaymentSources)
+      },
+
+      // ----- groups -----
+
+      async addPaymentGroup(input) {
+        const live = get().paymentGroups.filter((g) => !g.deleted)
+        const item: PaymentGroup = {
+          id: newId(),
+          name: input.name.trim(),
+          colorHex: input.colorHex ?? nextPaletteColor(live.length),
+          sortOrder: maxSortOrder(get().paymentGroups) + 1,
+          defaultBudget: Math.max(0, input.defaultBudget ?? 0),
+          deleted: false,
+          clientUpdatedMs: now(),
+        }
+        const ok = await commit('paymentGroups', [item], repo.upsertPaymentGroups)
+        return ok ? (get().paymentGroups.find((g) => g.id === item.id) ?? item) : null
+      },
+
+      async updatePaymentGroup(id, patch) {
+        const current = get().paymentGroups.find((g) => g.id === id.toLowerCase())
+        if (!current || current.deleted) return false
+        const next: PaymentGroup = {
+          ...current,
+          ...patch,
+          name: patch.name !== undefined ? patch.name.trim() : current.name,
+          colorHex: patch.colorHex ?? current.colorHex,
+          defaultBudget: patch.defaultBudget !== undefined ? Math.max(0, patch.defaultBudget) : current.defaultBudget,
+          clientUpdatedMs: now(),
+        }
+        return commit('paymentGroups', [next], repo.upsertPaymentGroups)
+      },
+
+      async deletePaymentGroup(id) {
+        const ok = await softDelete('paymentGroups', 'payment_groups', id)
+        if (ok && get().selectedGroupKey === id.toLowerCase()) setSelectedGroupKey(ALL_GROUP_KEY)
+        return ok
+      },
+
+      async reorderPaymentGroups(orderedIds) {
+        const ms = now()
+        const byId = new Map(get().paymentGroups.map((g) => [g.id, g]))
+        const changed: PaymentGroup[] = []
+        orderedIds.forEach((id, index) => {
+          const g = byId.get(id.toLowerCase())
+          if (g && !g.deleted && g.sortOrder !== index) changed.push({ ...g, sortOrder: index, clientUpdatedMs: ms })
+        })
+        return commit('paymentGroups', changed, repo.upsertPaymentGroups)
+      },
+
+      async setGroupMonthBudget(groupId, yearMonth, budget) {
+        const key = groupId.toLowerCase()
+        const current = get().groupBudgets.find((b) => b.groupId === key && b.yearMonth === yearMonth)
+        const next: GroupBudget = {
+          groupId: key,
+          yearMonth,
+          budget: budget == null || !Number.isFinite(budget) ? null : Math.max(0, budget),
+          deleted: false,
+          clientUpdatedMs: now(),
+        }
+        if (current && !current.deleted && current.budget === next.budget) return true
+        return commit('groupBudgets', [next], repo.upsertGroupBudgets)
+      },
+
+      async setBudgetPeriodBasis(basis) {
+        const next: HouseholdSetting = { key: BUDGET_PERIOD_BASIS_KEY, value: basis, deleted: false, clientUpdatedMs: now() }
+        return commit('householdSettings', [next], repo.upsertHouseholdSettings)
       },
 
       // ----- savings -----
@@ -870,8 +1005,9 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       // ----- bulk import -----
 
       async importRows(rows) {
-        // Referenced rows first so a transaction never points at a source / category that failed to save.
+        // Referenced rows first (groups → sources → …) so a row never points at one that failed to save.
         let ok = true
+        if (rows.paymentGroups?.length) ok = (await commit('paymentGroups', rows.paymentGroups, repo.upsertPaymentGroups)) && ok
         if (rows.paymentSources?.length) ok = (await commit('paymentSources', rows.paymentSources, repo.upsertPaymentSources)) && ok
         if (rows.categories?.length) ok = (await commit('categories', rows.categories, repo.upsertCategories)) && ok
         if (rows.savingsAccounts?.length) ok = (await commit('savingsAccounts', rows.savingsAccounts, repo.upsertSavingsAccounts)) && ok
@@ -879,6 +1015,11 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
         if (rows.transactions?.length) {
           ok = (await commit('transactions', rows.transactions, repo.upsertTransactions)) && ok
           await get().runRecurring()
+        }
+        // Same order as the iOS push (GROUPS_PLAN §5): group budgets and household settings last.
+        if (rows.groupBudgets?.length) ok = (await commit('groupBudgets', rows.groupBudgets, repo.upsertGroupBudgets)) && ok
+        if (rows.householdSettings?.length) {
+          ok = (await commit('householdSettings', rows.householdSettings, repo.upsertHouseholdSettings)) && ok
         }
         return ok
       },
@@ -903,17 +1044,18 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
         const t = today()
         set({ currentDate: t, selectedDate: t })
       },
+      selectGroupTab(key) {
+        setSelectedGroupKey(effectiveGroupKey(key, get().paymentGroups))
+      },
       toggleSourceKey(key) {
-        const s = get()
-        // Toggle what the chips show (effective keys), so stale keys never make a tap a no-op.
-        const shown = effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources)
-        setHiddenKeys([...toggleHiddenKey(shown, key.toLowerCase())])
+        // Only this key changes in the one hidden set: keys of other tabs (and of chips not shown now) stay.
+        // A chip's key is in the set exactly when the chip shows as hidden, so a tap is never a no-op.
+        setHiddenKeys([...toggleHiddenKey(new Set(get().hiddenPaymentSourceKeys), key.toLowerCase())])
       },
       toggleAllSources() {
         const s = get()
-        const chipKeys = filterChipKeys(s.transactions, s.paymentSources)
-        const shown = effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources)
-        setHiddenKeys([...toggleAllHiddenKeys(shown, chipKeys)])
+        const tabKeys = tabChipKeys(s.transactions, s.paymentSources, s.paymentGroups, s.selectedGroupKey)
+        setHiddenKeys(toggleAllInTab(s.hiddenPaymentSourceKeys, tabKeys))
       },
       showAllSources() {
         setHiddenKeys([])
@@ -948,5 +1090,8 @@ export function snapshotOf(s: DataSnapshot): DataSnapshot {
     paymentSources: s.paymentSources,
     monthlyConfigs: s.monthlyConfigs,
     savingsAccounts: s.savingsAccounts,
+    paymentGroups: s.paymentGroups,
+    groupBudgets: s.groupBudgets,
+    householdSettings: s.householdSettings,
   }
 }

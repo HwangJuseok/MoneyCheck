@@ -69,7 +69,7 @@ export function SettingsRecurringPage({ onBack }: { onBack: () => void }) {
                             {source.name}
                           </span>
                         ) : (
-                          '결제수단 미지정'
+                          '분류 미지정'
                         )}
                         {tx.memo ? ` · ${tx.memo}` : ''}
                       </span>

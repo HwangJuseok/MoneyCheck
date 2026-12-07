@@ -1,9 +1,22 @@
 import { useMemo } from 'react'
-import { dayTransactions, koreanDateAndWeekday } from '../domain'
+import { ALL_GROUP_KEY, dayTransactions, koreanDateAndWeekday } from '../domain'
 import { actions, useApp } from '../data/appStore'
-import { useAllSourcesHidden, useCategoryResolver, usePaymentSourceMap, useScopedTransactions } from '../data/selectors'
+import {
+  useAllSourcesHidden,
+  useCategoryResolver,
+  usePaymentSourceMap,
+  useScopedTransactions,
+  useSelectedGroupKey,
+  useTabSources,
+} from '../data/selectors'
 import styles from './DayList.module.css'
 import { TransactionRow } from './TransactionRow'
+
+function emptyText(emptyGroup: boolean, allHidden: boolean): string {
+  if (emptyGroup) return '이 그룹에 분류가 없어요'
+  if (allHidden) return '선택한 분류가 없어요'
+  return '등록된 내역이 없어요.'
+}
 
 /** Selected-day transactions (iOS MainView.selectedDateTransactions), payment-source filtered. */
 export function DayList({ showHeader = true }: { showHeader?: boolean }) {
@@ -12,6 +25,10 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
   const resolve = useCategoryResolver()
   const sources = usePaymentSourceMap()
   const allHidden = useAllSourcesHidden()
+  // A group tab without sources has nothing in scope (GROUPS_PLAN §4 empty texts).
+  const groupKey = useSelectedGroupKey()
+  const tabSources = useTabSources()
+  const emptyGroup = groupKey !== ALL_GROUP_KEY && tabSources.length === 0
   const items = useMemo(() => dayTransactions(scoped, selectedDate), [scoped, selectedDate])
 
   return (
@@ -28,7 +45,7 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
       )}
 
       {items.length === 0 ? (
-        <p className={styles.empty}>{allHidden ? '선택한 결제수단이 없어요' : '등록된 내역이 없어요.'}</p>
+        <p className={styles.empty}>{emptyText(emptyGroup, allHidden)}</p>
       ) : (
         <ul className={styles.list}>
           {items.map((tx) => (

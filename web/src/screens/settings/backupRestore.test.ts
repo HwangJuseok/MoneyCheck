@@ -77,4 +77,34 @@ describe('backup restore merge through the store (importRows)', () => {
     expect(store.getState().transactions).toHaveLength(1)
     expect(store.getState().transactions[0]).toMatchObject({ isAppliedRecurring: true, recurringSeriesId: series })
   })
+
+  it('restores groups, group budgets and household settings with the source links', async () => {
+    const { repo, store, now } = setup({})
+    await store.getState().enterDemo(household)
+    const groupId = '66666666-0000-4000-8000-000000000001'
+    const json = toBackupJson({
+      transactions: [],
+      categories: [],
+      savingsAccounts: [],
+      paymentSources: [{ ...dad, groupId }],
+      monthlyConfigs: [],
+      paymentGroups: [{ id: groupId, name: '주석', colorHex: '#10B981', sortOrder: 0, defaultBudget: 200_000, deleted: false, clientUpdatedMs: 1 }],
+      groupBudgets: [{ groupId, yearMonth: '2026-12', budget: 300_000, deleted: false, clientUpdatedMs: 1 }],
+      householdSettings: [{ key: 'budget_period_basis', value: 'calendar', deleted: false, clientUpdatedMs: 1 }],
+    })
+    const plan = planBackupMerge(snapshotOf(store.getState()), fromBackupJson(json, { householdId: HID, nowMs: now() }), {
+      householdId: HID,
+      nowMs: now(),
+    })
+    expect(await store.getState().importRows(plan)).toBe(true)
+    const state = store.getState()
+    expect(state.paymentGroups.map((g) => g.name)).toEqual(['주석'])
+    expect(state.paymentSources[0].groupId).toBe(groupId)
+    expect(state.groupBudgets).toMatchObject([{ groupId, yearMonth: '2026-12', budget: 300_000 }])
+    expect(state.householdSettings).toMatchObject([{ key: 'budget_period_basis', value: 'calendar' }])
+    const server = await repo.pullChanges(null)
+    expect(server?.paymentGroups).toHaveLength(1)
+    expect(server?.groupBudgets).toHaveLength(1)
+    expect(server?.householdSettings).toHaveLength(1)
+  })
 })

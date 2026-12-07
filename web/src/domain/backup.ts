@@ -3,7 +3,16 @@
 
 import { dayKey, daysInMonth, makeDate } from './dates'
 import { nextPaletteColor } from './palette'
-import type { CategoryDef, MonthlyConfig, PaymentSource, SavingsAccount, Transaction } from './types'
+import type {
+  CategoryDef,
+  GroupBudget,
+  HouseholdSetting,
+  MonthlyConfig,
+  PaymentGroup,
+  PaymentSource,
+  SavingsAccount,
+  Transaction,
+} from './types'
 import { isCategoryKind, isSavingsKind, isTransactionType } from './types'
 import { newId } from './uuid'
 
@@ -25,6 +34,10 @@ export interface BackupState {
   savingsAccounts: readonly SavingsAccount[]
   paymentSources: readonly PaymentSource[]
   monthlyConfigs: readonly MonthlyConfig[]
+  /** Given → the file gets paymentGroups / groupBudgets keys (and paymentSources[].groupID for live groups). */
+  paymentGroups?: readonly PaymentGroup[]
+  groupBudgets?: readonly GroupBudget[]
+  householdSettings?: readonly HouseholdSetting[]
   settings?: BackupSettings | null
 }
 
@@ -35,6 +48,15 @@ export interface BackupData {
   paymentSources: PaymentSource[]
   /** null when the file has no monthlyConfigs key (old backups): leave existing configs alone. */
   monthlyConfigs: MonthlyConfig[] | null
+  /**
+   * null / absent when the file has no paymentGroups key (older files): leave groups and group budgets
+   * alone and ignore paymentSources[].groupId (docs/GROUPS_PLAN.md §4).
+   */
+  paymentGroups?: PaymentGroup[] | null
+  /** Rows of the file (lowercase group ids of the file; null budgets are read as null). */
+  groupBudgets?: GroupBudget[]
+  /** null / absent when the file has no householdSettings key. */
+  householdSettings?: HouseholdSetting[] | null
   settings: BackupSettings | null
 }
 
@@ -82,6 +104,26 @@ interface BackupPaymentSourceJson {
   name: string
   colorHex: string
   sortOrder: number
+  groupID?: string | null
+}
+
+interface BackupPaymentGroupJson {
+  id: string
+  name: string
+  colorHex: string
+  sortOrder: number
+  defaultBudget: number
+}
+
+interface BackupGroupBudgetJson {
+  groupID: string
+  yearMonth: string
+  budget: number
+}
+
+interface BackupHouseholdSettingJson {
+  key: string
+  value: string
 }
 
 interface BackupMonthlyConfigJson {
@@ -97,6 +139,9 @@ interface BackupPayloadJson {
   settings?: BackupSettings
   monthlyConfigs?: BackupMonthlyConfigJson[]
   paymentSources?: BackupPaymentSourceJson[]
+  paymentGroups?: BackupPaymentGroupJson[]
+  groupBudgets?: BackupGroupBudgetJson[]
+  householdSettings?: BackupHouseholdSettingJson[]
 }
 
 /** ISO 8601 without milliseconds, UTC ("2026-09-17T03:00:00Z"). */
@@ -112,6 +157,8 @@ function noonOf(year: number, month: number, day: number): Date {
 
 /** Serializes live (non-deleted) data to an iOS-compatible backup JSON string. */
 export function toBackupJson(state: BackupState): string {
+  const liveGroups = state.paymentGroups?.filter((g) => !g.deleted)
+  const liveGroupIds = new Set((liveGroups ?? []).map((g) => g.id.toLowerCase()))
   const payload: BackupPayloadJson = {
     transactions: state.transactions
       .filter((t) => !t.deleted)
@@ -147,7 +194,32 @@ export function toBackupJson(state: BackupState): string {
       }),
     paymentSources: state.paymentSources
       .filter((p) => !p.deleted)
-      .map((p) => ({ id: p.id.toLowerCase(), name: p.name, colorHex: p.colorHex, sortOrder: p.sortOrder })),
+      .map((p) => {
+        const json: BackupPaymentSourceJson = { id: p.id.toLowerCase(), name: p.name, colorHex: p.colorHex, sortOrder: p.sortOrder }
+        if (liveGroups) {
+          const groupId = p.groupId?.toLowerCase()
+          json.groupID = groupId && liveGroupIds.has(groupId) ? groupId : null
+        }
+        return json
+      }),
+  }
+  if (liveGroups) {
+    payload.paymentGroups = liveGroups.map((g) => ({
+      id: g.id.toLowerCase(),
+      name: g.name,
+      colorHex: g.colorHex,
+      sortOrder: g.sortOrder,
+      defaultBudget: g.defaultBudget,
+    }))
+    // Rows without a budget (null = "use the default") and rows of groups not in the file are left out.
+    payload.groupBudgets = (state.groupBudgets ?? [])
+      .filter((b) => !b.deleted && b.budget != null && liveGroupIds.has(b.groupId.toLowerCase()))
+      .map((b) => ({ groupID: b.groupId.toLowerCase(), yearMonth: b.yearMonth, budget: b.budget as number }))
+  }
+  if (state.householdSettings) {
+    payload.householdSettings = state.householdSettings
+      .filter((s) => !s.deleted)
+      .map((s) => ({ key: s.key, value: s.value }))
   }
   if (state.settings) {
     payload.settings = { ...state.settings }
@@ -334,6 +406,7 @@ export function fromBackupJson(text: string, options: FromBackupOptions = {}): B
         name,
         colorHex,
         sortOrder,
+        groupId: optUuid(item, 'groupID'),
         deleted: false,
         clientUpdatedMs: nowMs,
       })
@@ -361,12 +434,61 @@ export function fromBackupJson(text: string, options: FromBackupOptions = {}): B
     monthlyConfigs = [...byMonth.values()]
   }
 
+  let paymentGroups: PaymentGroup[] | null = null
+  if (Array.isArray(root.paymentGroups)) {
+    paymentGroups = []
+    for (const [i, item] of elements(root.paymentGroups, '$.paymentGroups').entries()) {
+      const path = `$.paymentGroups[${i}]`
+      const name = reqString(item, 'name', path)
+      const colorHex = typeof item.colorHex === 'string' && item.colorHex ? item.colorHex : nextPaletteColor(i)
+      const sortOrder = typeof item.sortOrder === 'number' && Number.isFinite(item.sortOrder) ? item.sortOrder : i
+      const budget = item.defaultBudget
+      const defaultBudget = typeof budget === 'number' && Number.isFinite(budget) && budget > 0 ? budget : 0
+      paymentGroups.push({
+        id: optUuid(item, 'id') ?? newId(),
+        name,
+        colorHex,
+        sortOrder,
+        defaultBudget,
+        deleted: false,
+        clientUpdatedMs: nowMs,
+      })
+    }
+  }
+
+  const groupBudgets = new Map<string, GroupBudget>()
+  if (Array.isArray(root.groupBudgets)) {
+    for (const item of elements(root.groupBudgets, '$.groupBudgets')) {
+      const groupId = optUuid(item, 'groupID')
+      const ym = item.yearMonth
+      const budget = item.budget
+      if (!groupId || typeof ym !== 'string' || !/^\d{4}-\d{2}$/.test(ym)) continue
+      const value = typeof budget === 'number' && Number.isFinite(budget) ? Math.max(0, budget) : null
+      groupBudgets.set(`${groupId}|${ym}`, { groupId, yearMonth: ym, budget: value, deleted: false, clientUpdatedMs: nowMs })
+    }
+  }
+
+  let householdSettings: HouseholdSetting[] | null = null
+  if (Array.isArray(root.householdSettings)) {
+    const byKey = new Map<string, HouseholdSetting>()
+    for (const item of elements(root.householdSettings, '$.householdSettings')) {
+      const key = item.key
+      if (typeof key !== 'string' || key.length < 1 || key.length > 64) continue
+      const value = typeof item.value === 'string' ? item.value : ''
+      byKey.set(key, { key, value, deleted: false, clientUpdatedMs: nowMs })
+    }
+    householdSettings = [...byKey.values()]
+  }
+
   return {
     transactions,
     categories,
     savingsAccounts,
     paymentSources,
     monthlyConfigs,
+    paymentGroups,
+    groupBudgets: [...groupBudgets.values()],
+    householdSettings,
     settings: parseSettings(root.settings),
   }
 }

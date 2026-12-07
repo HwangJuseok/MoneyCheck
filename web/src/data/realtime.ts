@@ -1,4 +1,4 @@
-// Realtime: postgres_changes on the 5 data tables + household_members of one household.
+// Realtime: postgres_changes on the 8 data tables (DATA_TABLES) + household_members of one household.
 // Incoming rows are LWW-applied to the store; after a channel error / reconnect and when the window
 // regains focus the store pulls changes since lastServerTimeMs - 10s.
 
@@ -6,7 +6,10 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/
 import type { StoreApi } from 'zustand/vanilla'
 import {
   categoryFromRow,
+  groupBudgetFromRow,
+  householdSettingFromRow,
   monthlyConfigFromRow,
+  paymentGroupFromRow,
   paymentSourceFromRow,
   savingsAccountFromRow,
   transactionFromRow,
@@ -31,6 +34,12 @@ export function rowToChanges(table: DataTable, row: Row): Partial<DataSnapshot> 
       return { monthlyConfigs: [monthlyConfigFromRow(row)] }
     case 'savings_accounts':
       return { savingsAccounts: [savingsAccountFromRow(row)] }
+    case 'payment_groups':
+      return { paymentGroups: [paymentGroupFromRow(row)] }
+    case 'group_budgets':
+      return { groupBudgets: [groupBudgetFromRow(row)] }
+    case 'household_settings':
+      return { householdSettings: [householdSettingFromRow(row)] }
   }
 }
 

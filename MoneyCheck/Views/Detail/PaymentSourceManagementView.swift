@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// 결제수단 관리 (추가 / 이름·색 변경 / 삭제 / 순서 변경)
+/// 분류(결제수단) 관리 (추가 / 이름·색·그룹 변경 / 삭제 / 그룹 안 순서 변경)
+/// 그룹이 있으면 그룹별 섹션(+ "그룹 없음")으로 보여 줍니다. (docs/GROUPS_PLAN.md §4)
 /// 설정 화면에서는 NavigationLink로, 내역 입력 화면에서는 NavigationStack으로 감싼 시트로 엽니다.
 struct PaymentSourceManagementView: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,8 +33,10 @@ struct PaymentSourceManagementView: View {
         List {
             if viewModel.paymentSources.isEmpty {
                 emptyStateSection
+            } else if viewModel.paymentGroups.isEmpty {
+                sourceSection(groupID: nil, title: nil, color: nil, showsFooter: true)
             } else {
-                sourceListSection
+                groupedSections
             }
 
             if !missingQuickAddNames.isEmpty {
@@ -44,7 +47,7 @@ struct PaymentSourceManagementView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.backgroundColor.ignoresSafeArea())
         .listStyle(.insetGrouped)
-        .navigationTitle("결제수단 관리")
+        .navigationTitle("분류 관리")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.backgroundColor, for: .navigationBar)
         .toolbar { toolbarContent }
@@ -54,16 +57,17 @@ struct PaymentSourceManagementView: View {
         .sheet(item: $editingSource) { source in
             PaymentSourceEditorView(viewModel: viewModel, source: source)
         }
-        .alert("결제수단을 삭제할까요?", isPresented: deleteAlertBinding, presenting: sourcePendingDelete) { source in
+        .alert("분류를 삭제할까요?", isPresented: deleteAlertBinding, presenting: sourcePendingDelete) { source in
             Button("삭제", role: .destructive) {
-                viewModel.deletePaymentSource(source)
                 sourcePendingDelete = nil
+                guard !source.isDeleted, source.modelContext != nil else { return }
+                viewModel.deletePaymentSource(source)
             }
             Button("취소", role: .cancel) {
                 sourcePendingDelete = nil
             }
         } message: { _ in
-            Text("이 결제수단을 삭제하면 해당 내역은 '미지정'으로 표시됩니다")
+            Text("이 분류를 삭제하면 해당 내역은 '미지정'으로 표시됩니다")
         }
         .onChange(of: viewModel.paymentSources.isEmpty) { _, isEmpty in
             if isEmpty {
@@ -92,7 +96,7 @@ struct PaymentSourceManagementView: View {
             } label: {
                 Image(systemName: "plus")
             }
-            .accessibilityLabel("결제수단 추가")
+            .accessibilityLabel("분류 추가")
         }
     }
 
@@ -109,23 +113,67 @@ struct PaymentSourceManagementView: View {
 
     // MARK: - Sections
 
-    private var sourceListSection: some View {
-        Section {
-            ForEach(viewModel.paymentSources) { source in
-                sourceRow(source)
-            }
-            .onDelete { offsets in
-                // 확인 후 삭제합니다. (한 번에 하나)
-                let sources = viewModel.paymentSources
-                if let index = offsets.first, index < sources.count {
-                    sourcePendingDelete = sources[index]
+    /// 그룹마다 한 섹션(분류가 없어도 표시) + 그룹 없는 분류가 있으면 "그룹 없음" 섹션.
+    /// 안내 footer는 맨 마지막 섹션에만 붙입니다.
+    @ViewBuilder
+    private var groupedSections: some View {
+        let hasUngrouped = !viewModel.paymentSources(inGroup: nil).isEmpty
+        let lastGroupID = viewModel.paymentGroups.last?.id
+        ForEach(viewModel.paymentGroups) { group in
+            sourceSection(
+                groupID: group.id,
+                title: group.name,
+                color: group.color,
+                showsFooter: !hasUngrouped && group.id == lastGroupID
+            )
+        }
+        if hasUngrouped {
+            sourceSection(groupID: nil, title: "그룹 없음", color: nil, showsFooter: true)
+        }
+    }
+
+    /// 한 그룹(nil = 그룹 없음)의 분류 섹션. 순서 변경은 섹션 안에서만 합니다.
+    private func sourceSection(groupID: UUID?, title: String?, color: Color?, showsFooter: Bool) -> some View {
+        let sources = viewModel.paymentSources(inGroup: groupID)
+        return Section {
+            if sources.isEmpty {
+                Text("이 그룹에 분류가 없어요")
+                    .font(.footnote)
+                    .foregroundColor(Theme.secondaryTextColor)
+                    .listRowBackground(Theme.cardBackgroundColor)
+            } else {
+                ForEach(sources) { source in
+                    sourceRow(source)
+                }
+                .onDelete { offsets in
+                    // 확인 후 삭제합니다. (한 번에 하나)
+                    if let index = offsets.first, index < sources.count {
+                        sourcePendingDelete = sources[index]
+                    }
+                }
+                .onMove { source, destination in
+                    viewModel.movePaymentSources(inGroup: groupID, fromOffsets: source, toOffset: destination)
                 }
             }
-            .onMove { source, destination in
-                viewModel.movePaymentSources(fromOffsets: source, toOffset: destination)
+        } header: {
+            if let title {
+                sectionHeader(title: title, color: color)
             }
         } footer: {
-            Text("누르면 이름과 색을 바꿀 수 있어요. '편집'에서 순서를 바꿀 수 있습니다.")
+            if showsFooter {
+                Text("누르면 이름, 색, 그룹을 바꿀 수 있어요. '편집'에서 그룹 안 순서를 바꿀 수 있습니다.")
+            }
+        }
+    }
+
+    private func sectionHeader(title: String, color: Color?) -> some View {
+        HStack(spacing: 6) {
+            if let color {
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+            }
+            Text(title)
         }
     }
 
@@ -162,10 +210,10 @@ struct PaymentSourceManagementView: View {
     private var emptyStateSection: some View {
         Section {
             VStack(spacing: 10) {
-                Image(systemName: "creditcard")
+                Image(systemName: "tag")
                     .font(.system(size: 40))
                     .foregroundColor(Theme.secondaryTextColor)
-                Text("등록된 결제수단이 없어요")
+                Text("등록된 분류가 없어요")
                     .font(.headline)
                     .foregroundColor(.primary)
                 Text("아래 버튼으로 빠르게 추가하거나\n오른쪽 위 + 버튼으로 직접 추가해 보세요.")
@@ -203,7 +251,7 @@ struct PaymentSourceManagementView: View {
     }
 }
 
-/// 결제수단 추가/수정 시트
+/// 분류 추가/수정 시트 (이름, 색, 그룹)
 struct PaymentSourceEditorView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BudgetViewModel
@@ -212,13 +260,22 @@ struct PaymentSourceEditorView: View {
 
     @State private var name: String
     @State private var colorHex: String
+    /// 소속 그룹 id (nil = 그룹 없음)
+    @State private var groupID: UUID?
     @State private var showingDeleteConfirm = false
+    @State private var showingNewGroup = false
+    @State private var newGroupName = ""
 
-    init(viewModel: BudgetViewModel, source: PaymentSource?) {
+    init(viewModel: BudgetViewModel, source: PaymentSource?, initialGroupID: UUID? = nil) {
         self.viewModel = viewModel
         self.source = source
         _name = State(initialValue: source?.name ?? "")
         _colorHex = State(initialValue: source?.colorHex ?? ColorPalette.next(forCount: viewModel.paymentSources.count))
+        if let source, !source.isDeleted, source.modelContext != nil {
+            _groupID = State(initialValue: viewModel.liveGroupID(for: source))
+        } else {
+            _groupID = State(initialValue: initialGroupID)
+        }
     }
 
     private var trimmedName: String {
@@ -233,9 +290,10 @@ struct PaymentSourceEditorView: View {
                         Circle()
                             .fill(Color(hex: colorHex))
                             .frame(width: 16, height: 16)
-                        TextField("결제수단 이름 (예: 신용카드)", text: $name)
+                        TextField("분류 이름 (예: 예주 데이트)", text: $name)
                     }
                 }
+                groupSection
                 Section("색상") {
                     PaletteColorPicker(selectedHex: $colorHex)
                 }
@@ -244,13 +302,13 @@ struct PaymentSourceEditorView: View {
                         Button(role: .destructive) {
                             showingDeleteConfirm = true
                         } label: {
-                            Text("결제수단 삭제")
+                            Text("분류 삭제")
                                 .frame(maxWidth: .infinity)
                         }
                     }
                 }
             }
-            .navigationTitle(source == nil ? "결제수단 추가" : "결제수단 수정")
+            .navigationTitle(source == nil ? "분류 추가" : "분류 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -261,25 +319,64 @@ struct PaymentSourceEditorView: View {
                         .disabled(trimmedName.isEmpty)
                 }
             }
-            .alert("결제수단을 삭제할까요?", isPresented: $showingDeleteConfirm) {
+            .alert("분류를 삭제할까요?", isPresented: $showingDeleteConfirm) {
                 Button("삭제", role: .destructive) { deleteSource() }
                 Button("취소", role: .cancel) {}
             } message: {
-                Text("이 결제수단을 삭제하면 해당 내역은 '미지정'으로 표시됩니다")
+                Text("이 분류를 삭제하면 해당 내역은 '미지정'으로 표시됩니다")
+            }
+            .alert("새 그룹 만들기", isPresented: $showingNewGroup) {
+                TextField("그룹 이름", text: $newGroupName)
+                Button("만들기") { createGroup() }
+                Button("취소", role: .cancel) {
+                    newGroupName = ""
+                }
+            } message: {
+                Text("만든 그룹에 이 분류를 넣어요")
             }
         }
+    }
+
+    private var groupSection: some View {
+        Section {
+            Picker("그룹", selection: $groupID) {
+                Text("그룹 없음").tag(UUID?.none)
+                ForEach(viewModel.paymentGroups) { group in
+                    Text(group.name).tag(Optional(group.id))
+                }
+            }
+            Button {
+                newGroupName = ""
+                showingNewGroup = true
+            } label: {
+                Label("새 그룹 만들기", systemImage: "plus")
+            }
+        }
+    }
+
+    private func createGroup() {
+        let finalName = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        newGroupName = ""
+        guard !finalName.isEmpty else { return }
+        let group = viewModel.addPaymentGroup(name: finalName)
+        groupID = group.id
     }
 
     private func save() {
         let finalName = trimmedName
         guard !finalName.isEmpty else { return }
+        // 고른 그룹이 그사이 지워졌으면 "그룹 없음"
+        let targetGroupID = viewModel.paymentGroup(id: groupID)?.id
         if let source {
             // 편집 중 동기화로 지워졌으면 쓰지 않습니다. (삭제된 모델에 쓰면 크래시)
             if !source.isDeleted, source.modelContext != nil {
                 viewModel.updatePaymentSource(source, name: finalName, colorHex: colorHex)
+                if viewModel.liveGroupID(for: source) != targetGroupID {
+                    viewModel.setGroup(targetGroupID, for: source)
+                }
             }
         } else {
-            _ = viewModel.addPaymentSource(name: finalName, colorHex: colorHex)
+            _ = viewModel.addPaymentSource(name: finalName, colorHex: colorHex, groupID: targetGroupID)
         }
         dismiss()
     }
@@ -292,7 +389,7 @@ struct PaymentSourceEditorView: View {
     }
 }
 
-/// 24색 팔레트 선택 그리드 (결제수단·카테고리 공용, 한 줄에 6색)
+/// 24색 팔레트 선택 그리드 (분류·그룹·카테고리 공용, 한 줄에 6색)
 struct PaletteColorPicker: View {
     @Binding var selectedHex: String
 

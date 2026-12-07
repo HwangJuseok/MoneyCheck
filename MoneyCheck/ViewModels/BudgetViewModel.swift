@@ -40,6 +40,28 @@ private struct BackupPaymentSource: Codable {
     let name: String
     let colorHex: String?
     let sortOrder: Int?
+    // 이전 버전 백업 파일에는 없을 수 있으므로 Optional. 파일에 paymentGroups 키가 있을 때만 적용합니다.
+    let groupID: UUID?
+}
+
+private struct BackupPaymentGroup: Codable {
+    let id: UUID
+    let name: String
+    let colorHex: String?
+    let sortOrder: Int?
+    let defaultBudget: Double?
+}
+
+private struct BackupGroupBudget: Codable {
+    let groupID: UUID
+    let yearMonth: String
+    /// 내보낼 때는 null 행을 쓰지 않습니다. 읽을 때 null이면 건너뜁니다.
+    let budget: Double?
+}
+
+private struct BackupHouseholdSetting: Codable {
+    let key: String
+    let value: String
 }
 
 private struct BackupSettings: Codable {
@@ -65,6 +87,9 @@ private struct BackupPayload: Codable {
     // 이전 버전 백업 파일에는 없을 수 있으므로 Optional
     let monthlyConfigs: [BackupMonthlyConfig]?
     let paymentSources: [BackupPaymentSource]?
+    let paymentGroups: [BackupPaymentGroup]?
+    let groupBudgets: [BackupGroupBudget]?
+    let householdSettings: [BackupHouseholdSetting]?
 }
 
 /// 여러 건을 한 번에 저장할 때 사용하는 입력값
@@ -138,6 +163,24 @@ public enum TransactionScope {
     case filtered
 }
 
+/// 예산 기간 기준 (가계부 공유 설정 `budget_period_basis`). 전체 예산·그룹 예산 공통.
+/// - salary: 월급날 기준 정산 기간 (기본)
+/// - calendar: 대상 날짜 달의 1일 ~ 말일
+nonisolated public enum BudgetPeriodBasis: String, CaseIterable, Identifiable {
+    case salary
+    case calendar
+
+    public var id: String { rawValue }
+
+    /// 화면 표시용
+    public var label: String {
+        switch self {
+        case .salary: return "월급날 기준"
+        case .calendar: return "달력 한 달"
+        }
+    }
+}
+
 @Observable
 public final class BudgetViewModel {
     private var modelContext: ModelContext
@@ -154,19 +197,35 @@ public final class BudgetViewModel {
     public static let syncHouseholdIDDefaultsKey = "mc.sync.householdID"
     /// 결제수단 미지정 필터 키
     public static let unassignedPaymentSourceKey = "unassigned"
+    /// 기기별 선택 탭 ("all" 또는 소문자 그룹 uuid)
+    public static let selectedGroupKeyDefaultsKey = "mc.selectedGroupKey"
+    /// [전체] 탭 키
+    public static let allGroupKey = "all"
+    /// 가계부 공유 설정 키: 예산 기간 기준
+    public static let budgetPeriodBasisSettingKey = "budget_period_basis"
 
     // InMemory or Real database sync properties
     public var transactions: [Transaction] = []
     public var monthlyConfigs: [MonthlyConfig] = []
     /// 사용자 카테고리 (sortOrder, 이름순)
     public var categories: [CategoryDefinition] = []
-    /// 결제수단 (sortOrder, 이름순)
+    /// 결제수단(분류) (sortOrder, 이름순). 화면 표시 순서는 displayOrderedPaymentSources
     public var paymentSources: [PaymentSource] = []
     public var savingsAccounts: [SavingsAccount] = []
     public var userSettings: UserSettings?
+    /// 그룹 (sortOrder, 이름순)
+    public var paymentGroups: [PaymentGroup] = []
+    /// 그룹 달별 예산 지정 (budget == nil이면 지정 없음)
+    public var groupBudgets: [GroupBudget] = []
+    /// 가계부 공유 설정 (key-value)
+    public var householdSettings: [HouseholdSetting] = []
 
     /// 결제수단 필터에서 숨긴 키 집합 (소문자 uuid 또는 "unassigned"). 비어 있으면 전부 표시.
+    /// 기기에 하나만 있으며 탭과 무관합니다(탭은 어떤 칩이 보이는지만 정함).
     public private(set) var hiddenPaymentSourceKeys: Set<String> = []
+
+    /// 저장된 선택 탭 값 그대로 (없는 그룹일 수 있음). 화면에서는 selectedGroupKey를 쓰세요.
+    private var storedSelectedGroupKey: String = "all"
 
     /// 로컬 데이터가 VM을 통해 바뀐 뒤 호출됩니다. (SyncService가 디바운스 동기화에 사용)
     @ObservationIgnored public var onLocalChange: (() -> Void)?
@@ -191,6 +250,7 @@ public final class BudgetViewModel {
     public init(modelContext: ModelContext) {
         self.modelContext = modelContext
         self.hiddenPaymentSourceKeys = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenPaymentSourceKeysDefaultsKey) ?? [])
+        self.storedSelectedGroupKey = UserDefaults.standard.string(forKey: Self.selectedGroupKeyDefaultsKey)?.lowercased() ?? Self.allGroupKey
         #if DEBUG
         UUID.v5SelfCheck()
         #endif
@@ -220,7 +280,12 @@ public final class BudgetViewModel {
             self.savingsAccounts = try modelContext.fetch(FetchDescriptor<SavingsAccount>())
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-            // 지금 칩에 없는(지운 결제수단, 미지정 칩이 사라진 경우 등) 숨김 키를 정리합니다.
+            // Fetch Groups / Group Budgets / Household Settings
+            self.paymentGroups = try modelContext.fetch(FetchDescriptor<PaymentGroup>()).sorted { Self.paymentGroupOrder($0, $1) }
+            self.groupBudgets = try modelContext.fetch(FetchDescriptor<GroupBudget>())
+            self.householdSettings = try modelContext.fetch(FetchDescriptor<HouseholdSetting>())
+
+            // 어느 탭의 칩에도 없는(지운 결제수단, 미지정 칩이 사라진 경우 등) 숨김 키를 정리합니다.
             pruneHiddenPaymentSourceKeys()
 
             // Fetch User Settings
@@ -254,6 +319,13 @@ public final class BudgetViewModel {
         return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
     }
 
+    private static func paymentGroupOrder(_ lhs: PaymentGroup, _ rhs: PaymentGroup) -> Bool {
+        if lhs.sortOrder != rhs.sortOrder {
+            return lhs.sortOrder < rhs.sortOrder
+        }
+        return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+    }
+
     /// 모든 동기화 대상 레코드를 서버에 올려야 하는 상태로 표시합니다.
     /// (연결된 가계부가 없던 기기가 가계부에 연결될 때 SyncService가 사용. 다른 가계부로 전환할 때는 wipeSyncedData())
     /// modifiedMs는 바꾸지 않습니다. 자동으로 만들어진 기본 월별 설정(needsSync == false, modifiedMs == 0)은 제외합니다.
@@ -270,6 +342,12 @@ public final class BudgetViewModel {
         for item in allConfigs where item.needsSync || item.modifiedMs > 0 {
             item.needsSync = true
         }
+        let allGroups = (try? modelContext.fetch(FetchDescriptor<PaymentGroup>())) ?? []
+        for item in allGroups { item.needsSync = true }
+        let allGroupBudgets = (try? modelContext.fetch(FetchDescriptor<GroupBudget>())) ?? []
+        for item in allGroupBudgets { item.needsSync = true }
+        let allHouseholdSettings = (try? modelContext.fetch(FetchDescriptor<HouseholdSetting>())) ?? []
+        for item in allHouseholdSettings { item.needsSync = true }
         do {
             try modelContext.save()
         } catch {
@@ -277,7 +355,8 @@ public final class BudgetViewModel {
         }
     }
 
-    /// 이 기기의 동기화 대상 데이터(내역·카테고리·결제수단·월별 설정·저축·묘비)를 모두 지웁니다.
+    /// 이 기기의 동기화 대상 데이터(내역·카테고리·결제수단·월별 설정·저축·그룹·그룹 예산·가계부 설정·묘비)를 모두 지웁니다.
+    /// 선택 탭(mc.selectedGroupKey)도 지웁니다.
     /// 로그아웃·가계부 나가기·다른 가계부로 전환할 때 SyncService가 사용합니다. (docs/SYNC_CONTRACT.md §2 계정 전환)
     /// 서버에는 아무것도 알리지 않습니다: 묘비를 남기지 않고 onLocalChange도 부르지 않습니다.
     /// 기기 설정(UserSettings: 테마 등)은 그대로 둡니다.
@@ -287,15 +366,19 @@ public final class BudgetViewModel {
         deleteAllRecords(of: PaymentSource.self)
         deleteAllRecords(of: MonthlyConfig.self)
         deleteAllRecords(of: SavingsAccount.self)
+        deleteAllRecords(of: PaymentGroup.self)
+        deleteAllRecords(of: GroupBudget.self)
+        deleteAllRecords(of: HouseholdSetting.self)
         deleteAllRecords(of: PendingDeletion.self)
         do {
             try modelContext.save()
         } catch {
             print("Error wiping synced data: \(error)")
         }
-        // 지운 결제수단을 가리키는 기기 로컬 값도 정리합니다.
+        // 지운 결제수단·그룹을 가리키는 기기 로컬 값도 정리합니다.
         setHiddenPaymentSourceKeys([])
         UserDefaults.standard.removeObject(forKey: Self.lastPaymentSourceIDDefaultsKey)
+        selectGroupTab(Self.allGroupKey)
         fetchData()
     }
 
@@ -428,28 +511,37 @@ public final class BudgetViewModel {
         }
     }
 
-    /// 현재 칩으로 표시되는 모든 필터 키 (결제수단 순서 + 미지정 내역이 있으면 "unassigned")
-    public var paymentSourceFilterKeys: [String] {
-        var keys = paymentSources.map { $0.filterKey }
+    /// 모든 탭의 칩 키 (allKeys): 살아 있는 결제수단 전부(표시 순서) + 미지정 내역이 있으면 "unassigned".
+    /// 숨김 키 정리(prune)는 이 집합 기준으로만 합니다.
+    private var allPaymentSourceFilterKeys: [String] {
+        var keys = displayOrderedPaymentSources.map { $0.filterKey }
         if hasUnassignedTransactions {
             keys.append(Self.unassignedPaymentSourceKey)
         }
         return keys
     }
 
-    /// 실제로 적용하는 숨김 키 집합.
+    /// 지금 탭의 칩 키 (tabKeys).
+    /// - [전체] 탭: 결제수단 전부(표시 순서) + 미지정 내역이 있으면 "unassigned"
+    /// - 그룹 탭: 그 그룹 분류의 키만 ("unassigned" 없음)
+    public var paymentSourceFilterKeys: [String] {
+        guard selectedPaymentGroup != nil else { return allPaymentSourceFilterKeys }
+        return tabPaymentSources.map { $0.filterKey }
+    }
+
+    /// 지금 탭에서 실제로 적용하는 숨김 키 집합 (H ∩ tabKeys).
     /// - 결제수단이 하나도 없으면(칩 바가 없음) 아무것도 숨기지 않습니다.
-    /// - 지금 칩에 없는 키(지운 결제수단 등)는 무시합니다.
-    /// - 지금 칩이 모두 숨김이면 모두 숨김 그대로입니다 (아무 내역도 보이지 않음).
-    private var effectiveHiddenPaymentSourceKeys: Set<String> {
+    /// - 지금 탭의 칩에 없는 키(다른 탭의 키, 지운 결제수단 등)는 무시합니다(집합에서는 지우지 않음).
+    /// - 지금 탭의 칩이 모두 숨김이면 모두 숨김 그대로입니다 (아무 내역도 보이지 않음).
+    public var effectiveHiddenPaymentSourceKeys: Set<String> {
         guard !hiddenPaymentSourceKeys.isEmpty, !paymentSources.isEmpty else { return [] }
         return hiddenPaymentSourceKeys.intersection(paymentSourceFilterKeys)
     }
 
-    /// 지금 칩에 없는 숨김 키만 지웁니다. 모두 숨김 상태는 그대로 둡니다. (fetchData에서 호출)
+    /// 어느 탭의 칩에도 없는(allKeys 밖) 숨김 키만 지웁니다. 모두 숨김 상태는 그대로 둡니다. (fetchData에서 호출)
     private func pruneHiddenPaymentSourceKeys() {
         guard !hiddenPaymentSourceKeys.isEmpty else { return }
-        let pruned = hiddenPaymentSourceKeys.intersection(paymentSourceFilterKeys)
+        let pruned = hiddenPaymentSourceKeys.intersection(allPaymentSourceFilterKeys)
         if pruned != hiddenPaymentSourceKeys {
             setHiddenPaymentSourceKeys(pruned)
         }
@@ -459,12 +551,13 @@ public final class BudgetViewModel {
         !effectiveHiddenPaymentSourceKeys.contains(key)
     }
 
-    /// 지금 칩으로 표시되는 키 중 숨긴 것이 없는지 ("전체" 칩 활성 표시용). 지운 결제수단의 오래된 키는 세지 않습니다.
+    /// 지금 탭의 칩 키 중 숨긴 것이 없는지 ("전체" 칩 활성 표시용, H ∩ tabKeys가 비었을 때).
     public var isShowingAllSources: Bool {
         effectiveHiddenPaymentSourceKeys.isEmpty
     }
 
-    /// 칩이 있고 그 칩이 모두 숨김인지 ("전체" 끔). 이때 달력, 대시보드, 선택한 날짜 목록에 아무것도 보이지 않습니다.
+    /// 지금 탭에 칩이 있고 그 칩이 모두 숨김인지 ("전체" 끔). 이때 달력, 대시보드, 선택한 날짜 목록에 아무것도 보이지 않습니다.
+    /// 그룹 탭에 분류가 하나도 없으면 false (그때는 isSelectedGroupEmpty).
     public var isHidingAllSources: Bool {
         let chipKeys = paymentSourceFilterKeys
         guard !paymentSources.isEmpty, !chipKeys.isEmpty else { return false }
@@ -472,9 +565,9 @@ public final class BudgetViewModel {
         return chipKeys.allSatisfy { hidden.contains($0) }
     }
 
-    /// 칩 토글. 마지막으로 보이던 칩을 꺼도 모두 숨김 그대로 둡니다.
+    /// 칩 토글: 숨김 집합에서 그 키만 넣거나 뺍니다(다른 탭의 키는 그대로). 마지막으로 보이던 칩을 꺼도 모두 숨김 그대로 둡니다.
     public func toggleSourceVisibility(_ key: String) {
-        var hidden = effectiveHiddenPaymentSourceKeys
+        var hidden = hiddenPaymentSourceKeys.intersection(allPaymentSourceFilterKeys)
         if hidden.contains(key) {
             hidden.remove(key)
         } else {
@@ -483,18 +576,22 @@ public final class BudgetViewModel {
         setHiddenPaymentSourceKeys(hidden)
     }
 
-    /// "전체" 칩: 숨긴 칩이 없으면 지금 칩을 모두 숨기고, 하나라도 숨겼으면(모두 숨김 포함) 전부 표시합니다.
+    /// "전체" 칩: H ∩ tabKeys가 비었으면 H ∪ tabKeys(지금 탭 칩 모두 숨김), 아니면 H − tabKeys(지금 탭 칩 모두 표시).
+    /// 다른 탭의 숨김 키는 그대로 둡니다. [전체] 탭에서는 기존 동작과 같습니다.
     public func toggleAllSources() {
-        if isShowingAllSources {
-            setHiddenPaymentSourceKeys(Set(paymentSourceFilterKeys))
+        let tabKeys = Set(paymentSourceFilterKeys)
+        let hidden = hiddenPaymentSourceKeys.intersection(allPaymentSourceFilterKeys)
+        if hidden.isDisjoint(with: tabKeys) {
+            setHiddenPaymentSourceKeys(hidden.union(tabKeys))
         } else {
-            setHiddenPaymentSourceKeys([])
+            setHiddenPaymentSourceKeys(hidden.subtracting(tabKeys))
         }
     }
 
-    /// 숨김 집합을 비웁니다 (전부 표시).
+    /// 지금 탭의 칩을 모두 표시합니다 (H − tabKeys). [전체] 탭에서는 숨김 집합을 비웁니다.
     public func showAllSources() {
-        setHiddenPaymentSourceKeys([])
+        let tabKeys = Set(paymentSourceFilterKeys)
+        setHiddenPaymentSourceKeys(hiddenPaymentSourceKeys.intersection(allPaymentSourceFilterKeys).subtracting(tabKeys))
     }
 
     private func setHiddenPaymentSourceKeys(_ keys: Set<String>) {
@@ -512,9 +609,20 @@ public final class BudgetViewModel {
         return isVisible(transaction)
     }
 
-    /// 숨긴 키가 없으면 nil (전부 표시). 실제 적용 집합(effectiveHiddenPaymentSourceKeys)을 씁니다.
+    /// 화면 범위 필터. nil이면 전부 표시.
+    /// - [전체] 탭: 숨긴 키가 없으면 nil. 실제 적용 집합(effectiveHiddenPaymentSourceKeys)을 씁니다.
+    /// - 그룹 탭: 내역의 필터 키가 그 탭의 칩 키(그룹 분류)에 있고 숨김 집합에 없는 것만 (미지정 내역은 보이지 않음).
     private func makeVisibilityFilter() -> ((Transaction) -> Bool)? {
         let hidden = effectiveHiddenPaymentSourceKeys
+        if selectedPaymentGroup != nil {
+            let tabSourceIDs = Set(tabPaymentSources.map { $0.id })
+            return { transaction in
+                guard let id = transaction.paymentSourceID, tabSourceIDs.contains(id) else {
+                    return false
+                }
+                return !hidden.contains(id.uuidString.lowercased())
+            }
+        }
         guard !hidden.isEmpty else { return nil }
         let existingIDs = Set(paymentSources.map { $0.id })
         let unassignedHidden = hidden.contains(Self.unassignedPaymentSourceKey)
@@ -531,16 +639,17 @@ public final class BudgetViewModel {
         return transactions.filter(isVisible)
     }
 
-    /// 새 내역의 기본 결제수단: 필터에서 보이는 결제수단이 정확히 1개면 그것,
-    /// 아니면 마지막 사용값(존재할 때), 없으면 미지정(nil)
+    /// 새 내역의 기본 결제수단: 지금 탭에서 보이는 결제수단이 정확히 1개(미지정 제외)면 그것,
+    /// 아니면 마지막 사용값(존재하고, 그룹 탭이면 그 탭 소속일 때만), 없으면 미지정(nil)
     public var defaultPaymentSourceID: UUID? {
-        let visibleSources = paymentSources.filter { isSourceVisible($0.filterKey) }
+        let candidates = tabPaymentSources
+        let visibleSources = candidates.filter { isSourceVisible($0.filterKey) }
         if visibleSources.count == 1 {
             return visibleSources[0].id
         }
         if let stored = UserDefaults.standard.string(forKey: Self.lastPaymentSourceIDDefaultsKey),
            let id = UUID(uuidString: stored),
-           paymentSources.contains(where: { $0.id == id }) {
+           candidates.contains(where: { $0.id == id }) {
             return id
         }
         return nil
@@ -563,6 +672,104 @@ public final class BudgetViewModel {
     /// 내역의 결제수단. 미지정이거나 삭제된 결제수단이면 nil
     public func paymentSource(for transaction: Transaction) -> PaymentSource? {
         paymentSource(id: transaction.paymentSourceID)
+    }
+
+    // MARK: - Groups & Tabs (docs/GROUPS_PLAN.md §4)
+
+    /// 그룹 키 (소문자 uuid)
+    public static func groupKey(for id: UUID) -> String {
+        id.uuidString.lowercased()
+    }
+
+    /// 선택 탭: "all" 또는 살아 있는 그룹의 소문자 uuid. 저장된 그룹이 없어졌으면 "all".
+    public var selectedGroupKey: String {
+        selectedPaymentGroup.map { Self.groupKey(for: $0.id) } ?? Self.allGroupKey
+    }
+
+    /// 선택한 그룹 탭의 그룹. [전체] 탭이거나 저장된 그룹이 없어졌으면 nil
+    public var selectedPaymentGroup: PaymentGroup? {
+        let key = storedSelectedGroupKey
+        guard key != Self.allGroupKey else { return nil }
+        return paymentGroups.first { Self.groupKey(for: $0.id) == key }
+    }
+
+    /// 탭을 고릅니다. "all"이거나 없는 그룹이면 [전체] 탭(저장 값 삭제). 기기 로컬(mc.selectedGroupKey)에만 저장합니다.
+    public func selectGroupTab(_ key: String) {
+        let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if normalized != Self.allGroupKey,
+           paymentGroups.contains(where: { Self.groupKey(for: $0.id) == normalized }) {
+            storedSelectedGroupKey = normalized
+            UserDefaults.standard.set(normalized, forKey: Self.selectedGroupKeyDefaultsKey)
+        } else {
+            storedSelectedGroupKey = Self.allGroupKey
+            UserDefaults.standard.removeObject(forKey: Self.selectedGroupKeyDefaultsKey)
+        }
+    }
+
+    public func paymentGroup(id: UUID?) -> PaymentGroup? {
+        guard let id else { return nil }
+        return paymentGroups.first { $0.id == id }
+    }
+
+    /// 분류의 소속 그룹 id. 그룹이 없거나 없는/삭제된 그룹 id면 nil ("그룹 없음")
+    public func liveGroupID(for source: PaymentSource) -> UUID? {
+        guard let id = source.groupID, paymentGroups.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    /// 분류 표시 순서: (소속 그룹 순서, sortOrder, 이름), 그룹 없는 분류는 뒤. 그룹이 하나도 없으면 paymentSources 그대로.
+    public var displayOrderedPaymentSources: [PaymentSource] {
+        guard !paymentGroups.isEmpty else { return paymentSources }
+        var rank: [UUID: Int] = [:]
+        for (index, group) in paymentGroups.enumerated() where rank[group.id] == nil {
+            rank[group.id] = index
+        }
+        let noGroupRank = paymentGroups.count
+        // paymentSources는 이미 (sortOrder, 이름)순이므로 같은 그룹 안에서는 원래 위치로 안정 정렬합니다.
+        var ranked: [(rank: Int, offset: Int, source: PaymentSource)] = []
+        ranked.reserveCapacity(paymentSources.count)
+        for (offset, source) in paymentSources.enumerated() {
+            let groupRank = source.groupID.flatMap { rank[$0] } ?? noGroupRank
+            ranked.append((rank: groupRank, offset: offset, source: source))
+        }
+        return ranked.sorted { lhs, rhs in
+            lhs.rank != rhs.rank ? lhs.rank < rhs.rank : lhs.offset < rhs.offset
+        }.map { $0.source }
+    }
+
+    /// 한 그룹에 속한 분류 (표시 순서). groupID == nil이면 "그룹 없음" 분류(없는/삭제된 그룹 id 포함)
+    public func paymentSources(inGroup groupID: UUID?) -> [PaymentSource] {
+        displayOrderedPaymentSources.filter { liveGroupID(for: $0) == groupID }
+    }
+
+    /// 지금 탭의 분류: [전체] 탭이면 전부(표시 순서), 그룹 탭이면 그 그룹 분류
+    public var tabPaymentSources: [PaymentSource] {
+        guard let group = selectedPaymentGroup else { return displayOrderedPaymentSources }
+        return paymentSources(inGroup: group.id)
+    }
+
+    /// 그룹 탭을 골랐는데 그 그룹에 분류가 하나도 없는지 ("이 그룹에 분류가 없어요")
+    public var isSelectedGroupEmpty: Bool {
+        selectedPaymentGroup != nil && tabPaymentSources.isEmpty
+    }
+
+    /// 그룹의 그 달 예산 지정값 (지정 없음이면 nil)
+    public func groupBudgetOverride(groupID: UUID, yearMonth: String) -> Double? {
+        groupBudgets.first(where: { $0.groupID == groupID && $0.yearMonth == yearMonth && $0.budget != nil })?.budget
+    }
+
+    /// 그룹의 그 달 예산 = 달별 지정 ?? 기본 월 예산 (0 = 미설정)
+    public func groupMonthBudget(groupID: UUID, yearMonth: String) -> Double {
+        if let value = groupBudgetOverride(groupID: groupID, yearMonth: yearMonth) {
+            return value
+        }
+        return paymentGroup(id: groupID)?.defaultBudget ?? 0
+    }
+
+    /// 예산 기간 기준 (가계부 공유). 설정이 없거나 모르는 값이면 월급날 기준.
+    public var budgetPeriodBasis: BudgetPeriodBasis {
+        let value = householdSettings.first(where: { $0.settingKey == Self.budgetPeriodBasisSettingKey })?.settingValue
+        return value == BudgetPeriodBasis.calendar.rawValue ? .calendar : .salary
     }
 
     // MARK: - Category Resolution
@@ -690,12 +897,13 @@ public final class BudgetViewModel {
     // MARK: - Payment Source CRUD
 
     @discardableResult
-    public func addPaymentSource(name: String, colorHex: String? = nil) -> PaymentSource {
+    public func addPaymentSource(name: String, colorHex: String? = nil, groupID: UUID? = nil) -> PaymentSource {
         let nextOrder = (paymentSources.map { $0.sortOrder }.max() ?? -1) + 1
         let source = PaymentSource(
             name: name,
             colorHex: colorHex ?? ColorPalette.next(forCount: paymentSources.count),
-            sortOrder: nextOrder
+            sortOrder: nextOrder,
+            groupID: groupID
         )
         source.markDirty()
         modelContext.insert(source)
@@ -733,6 +941,128 @@ public final class BudgetViewModel {
             item.markDirty()
         }
         commitLocalChange("reordering payment sources")
+    }
+
+    /// 한 그룹(nil = 그룹 없음) 안의 분류 순서를 바꿉니다. 오프셋은 paymentSources(inGroup:) 목록 기준입니다.
+    /// 표시 순서는 (그룹 순서, sortOrder, 이름)이라 다른 그룹 분류와 sortOrder가 겹쳐도 됩니다.
+    public func movePaymentSources(inGroup groupID: UUID?, fromOffsets source: IndexSet, toOffset destination: Int) {
+        var list = paymentSources(inGroup: groupID)
+        list.move(fromOffsets: source, toOffset: destination)
+        var changed = false
+        for (index, item) in list.enumerated() where item.sortOrder != index {
+            item.sortOrder = index
+            item.markDirty()
+            changed = true
+        }
+        guard changed else { return }
+        commitLocalChange("reordering payment sources in group")
+    }
+
+    /// 분류를 그룹에 넣거나(groupID) 뺍니다(nil). 바뀌면 sortOrder = 전체 최대 + 1 (그 그룹의 맨 뒤).
+    public func setGroup(_ groupID: UUID?, for source: PaymentSource) {
+        guard source.groupID != groupID else { return }
+        let nextOrder = (paymentSources.map { $0.sortOrder }.max() ?? -1) + 1
+        source.groupID = groupID
+        source.sortOrder = nextOrder
+        source.markDirty()
+        commitLocalChange("updating payment source group")
+    }
+
+    // MARK: - Payment Group CRUD
+
+    @discardableResult
+    public func addPaymentGroup(name: String, colorHex: String? = nil, defaultBudget: Double = 0) -> PaymentGroup {
+        let nextOrder = (paymentGroups.map { $0.sortOrder }.max() ?? -1) + 1
+        let group = PaymentGroup(
+            name: name,
+            colorHex: colorHex ?? ColorPalette.next(forCount: paymentGroups.count),
+            sortOrder: nextOrder,
+            defaultBudget: Self.sanitizedBudget(defaultBudget)
+        )
+        group.markDirty()
+        modelContext.insert(group)
+        commitLocalChange("adding payment group")
+        return group
+    }
+
+    public func updatePaymentGroup(_ group: PaymentGroup, name: String, colorHex: String, defaultBudget: Double) {
+        group.name = name
+        group.colorHex = colorHex
+        group.defaultBudget = Self.sanitizedBudget(defaultBudget)
+        group.markDirty()
+        commitLocalChange("updating payment group")
+    }
+
+    /// 그룹을 지웁니다(묘비). 분류의 groupID와 그룹 달별 예산 행은 고치지 않으며 분류는 "그룹 없음"으로 해석됩니다.
+    /// 지금 선택한 탭이면 [전체] 탭으로 돌아갑니다.
+    public func deletePaymentGroup(_ group: PaymentGroup) {
+        let wasSelected = storedSelectedGroupKey == Self.groupKey(for: group.id)
+        recordDeletion(of: group.id, table: SyncTable.paymentGroups, modifiedMs: group.modifiedMs)
+        modelContext.delete(group)
+        if wasSelected {
+            selectGroupTab(Self.allGroupKey)
+        }
+        commitLocalChange("deleting payment group")
+    }
+
+    public func movePaymentGroups(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var list = paymentGroups
+        list.move(fromOffsets: source, toOffset: destination)
+        for (index, item) in list.enumerated() where item.sortOrder != index {
+            item.sortOrder = index
+            item.markDirty()
+        }
+        commitLocalChange("reordering payment groups")
+    }
+
+    /// 그룹의 달별 예산을 지정합니다. budget == nil이면 지정 해제(행은 지우지 않고 budget = nil).
+    /// 음수·무한대 값이나 잘못된 연월("yyyy-MM" 아님)은 무시합니다.
+    public func setGroupBudget(groupID: UUID, yearMonth: String, budget: Double?) {
+        guard SyncMapper.isValidYearMonth(yearMonth) else { return }
+        if let budget, !SyncMapper.isValidAmount(budget, allowNegative: false) {
+            return
+        }
+        let matches = groupBudgets.filter { $0.groupID == groupID && $0.yearMonth == yearMonth }
+        if matches.isEmpty {
+            // 지정 해제인데 행이 없으면 할 일이 없습니다.
+            guard let budget else { return }
+            let row = GroupBudget(groupID: groupID, yearMonth: yearMonth, budget: budget)
+            row.markDirty()
+            modelContext.insert(row)
+        } else {
+            var changed = false
+            for row in matches where row.budget != budget {
+                row.budget = budget
+                row.markDirty()
+                changed = true
+            }
+            guard changed else { return }
+        }
+        commitLocalChange("updating group budget")
+    }
+
+    /// 예산 기간 기준을 바꿉니다 (가계부 공유 설정, 모든 구성원에게 적용).
+    public func setBudgetPeriodBasis(_ basis: BudgetPeriodBasis) {
+        let matches = householdSettings.filter { $0.settingKey == Self.budgetPeriodBasisSettingKey }
+        if matches.isEmpty {
+            let setting = HouseholdSetting(settingKey: Self.budgetPeriodBasisSettingKey, settingValue: basis.rawValue)
+            setting.markDirty()
+            modelContext.insert(setting)
+        } else {
+            var changed = false
+            for setting in matches where setting.settingValue != basis.rawValue {
+                setting.settingValue = basis.rawValue
+                setting.markDirty()
+                changed = true
+            }
+            guard changed else { return }
+        }
+        commitLocalChange("updating budget period basis")
+    }
+
+    /// 예산 금액 정리: 음수·무한대·범위 밖이면 0(미설정)
+    private static func sanitizedBudget(_ value: Double) -> Double {
+        SyncMapper.isValidAmount(value, allowNegative: false) ? value : 0
     }
 
     // MARK: - Savings Account CRUD
@@ -1040,6 +1370,15 @@ public final class BudgetViewModel {
         let savedCategories = ((try? modelContext.fetch(FetchDescriptor<CategoryDefinition>())) ?? []).sorted { Self.categoryOrder($0, $1) }
         let savedAccounts = (try? modelContext.fetch(FetchDescriptor<SavingsAccount>())) ?? []
         let savedSources = ((try? modelContext.fetch(FetchDescriptor<PaymentSource>())) ?? []).sorted { Self.paymentSourceOrder($0, $1) }
+        let savedGroups = ((try? modelContext.fetch(FetchDescriptor<PaymentGroup>())) ?? []).sorted { Self.paymentGroupOrder($0, $1) }
+        let savedGroupBudgets = (try? modelContext.fetch(FetchDescriptor<GroupBudget>())) ?? []
+        let savedHouseholdSettings = (try? modelContext.fetch(FetchDescriptor<HouseholdSetting>())) ?? []
+        // 그룹 달별 예산은 지정 없음(null) 행을 내보내지 않습니다.
+        var exportedGroupBudgets: [BackupGroupBudget] = []
+        for row in savedGroupBudgets {
+            guard let budget = row.budget else { continue }
+            exportedGroupBudgets.append(BackupGroupBudget(groupID: row.groupID, yearMonth: row.yearMonth, budget: budget))
+        }
         let payload = BackupPayload(
             transactions: transactions.map {
                 BackupTransaction(
@@ -1068,7 +1407,14 @@ public final class BudgetViewModel {
                 BackupMonthlyConfig(yearMonth: $0.yearMonth, salaryDay: $0.salaryDay, budget: $0.budget)
             },
             paymentSources: savedSources.map {
-                BackupPaymentSource(id: $0.id, name: $0.name, colorHex: $0.colorHex, sortOrder: $0.sortOrder)
+                BackupPaymentSource(id: $0.id, name: $0.name, colorHex: $0.colorHex, sortOrder: $0.sortOrder, groupID: $0.groupID)
+            },
+            paymentGroups: savedGroups.map {
+                BackupPaymentGroup(id: $0.id, name: $0.name, colorHex: $0.colorHex, sortOrder: $0.sortOrder, defaultBudget: $0.defaultBudget)
+            },
+            groupBudgets: exportedGroupBudgets,
+            householdSettings: savedHouseholdSettings.map {
+                BackupHouseholdSetting(key: $0.settingKey, value: $0.settingValue)
             }
         )
         let encoder = JSONEncoder()
@@ -1140,20 +1486,71 @@ public final class BudgetViewModel {
         let savedAccounts = (try? modelContext.fetch(FetchDescriptor<SavingsAccount>())) ?? []
         for account in savedAccounts { modelContext.delete(account) }
 
+        // 그룹·그룹 달별 예산은 백업에 paymentGroups 키가 있을 때만 교체합니다(이전 버전 백업이면 기존 그룹 유지).
+        let hasGroupsInBackup = payload.paymentGroups != nil
+        if let backupGroups = payload.paymentGroups {
+            let savedGroups = (try? modelContext.fetch(FetchDescriptor<PaymentGroup>())) ?? []
+            for group in savedGroups { modelContext.delete(group) }
+            let savedGroupBudgets = (try? modelContext.fetch(FetchDescriptor<GroupBudget>())) ?? []
+            for row in savedGroupBudgets { modelContext.delete(row) }
+
+            var insertedGroupIDs = Set<UUID>()
+            for (index, backup) in backupGroups.enumerated() {
+                guard !insertedGroupIDs.contains(backup.id) else { continue }
+                insertedGroupIDs.insert(backup.id)
+                let group = PaymentGroup(
+                    id: backup.id,
+                    name: backup.name,
+                    colorHex: backup.colorHex ?? ColorPalette.next(forCount: index),
+                    sortOrder: backup.sortOrder ?? index,
+                    defaultBudget: Self.sanitizedBudget(backup.defaultBudget ?? 0)
+                )
+                group.markDirty()
+                modelContext.insert(group)
+            }
+
+            var insertedBudgetKeys = Set<String>()
+            for backup in payload.groupBudgets ?? [] {
+                guard let budget = backup.budget,
+                      SyncMapper.isValidAmount(budget, allowNegative: false),
+                      SyncMapper.isValidYearMonth(backup.yearMonth) else {
+                    continue
+                }
+                let key = Self.groupKey(for: backup.groupID) + "|" + backup.yearMonth
+                guard !insertedBudgetKeys.contains(key) else { continue }
+                insertedBudgetKeys.insert(key)
+                let row = GroupBudget(groupID: backup.groupID, yearMonth: backup.yearMonth, budget: budget)
+                row.markDirty()
+                modelContext.insert(row)
+            }
+        }
+
         // 결제수단은 백업에 목록이 있을 때만 교체합니다(이전 버전 백업이면 기존 결제수단 유지).
+        // 분류의 groupID는 백업에 paymentGroups 키가 있을 때만 적용하고, 없으면 같은 id 분류의 기존 소속을 유지합니다.
         if let backupSources = payload.paymentSources {
             let savedSources = (try? modelContext.fetch(FetchDescriptor<PaymentSource>())) ?? []
-            for source in savedSources { modelContext.delete(source) }
+            var previousGroupIDs: [UUID: UUID] = [:]
+            for source in savedSources {
+                if let groupID = source.groupID {
+                    previousGroupIDs[source.id] = groupID
+                }
+                modelContext.delete(source)
+            }
             for (index, backup) in backupSources.enumerated() {
                 let source = PaymentSource(
                     id: backup.id,
                     name: backup.name,
                     colorHex: backup.colorHex ?? ColorPalette.next(forCount: index),
-                    sortOrder: backup.sortOrder ?? index
+                    sortOrder: backup.sortOrder ?? index,
+                    groupID: hasGroupsInBackup ? backup.groupID : previousGroupIDs[backup.id]
                 )
                 source.markDirty()
                 modelContext.insert(source)
             }
+        }
+
+        if let backupSettings = payload.householdSettings {
+            restoreHouseholdSettings(backupSettings)
         }
 
         for (index, backup) in payload.categories.enumerated() {
@@ -1200,6 +1597,41 @@ public final class BudgetViewModel {
 
     /// 병합 복원: 삭제 없이 id 기준 upsert. 카테고리·저축·결제수단은 이름(+종류)이 같은 항목이 있으면 건너뜁니다.
     private func mergeBackup(_ payload: BackupPayload) {
+        // 그룹: 같은 id면 갱신, 같은 이름이면 재사용(id 치환), 아니면 추가
+        var groupRemap: [UUID: UUID] = [:]
+        var knownGroups = (try? modelContext.fetch(FetchDescriptor<PaymentGroup>())) ?? []
+        var groupCount = knownGroups.count
+        var nextGroupOrder = (knownGroups.map { $0.sortOrder }.max() ?? -1) + 1
+        for backup in payload.paymentGroups ?? [] {
+            if let sameID = knownGroups.first(where: { $0.id == backup.id }) {
+                sameID.name = backup.name
+                if let hex = backup.colorHex { sameID.colorHex = hex }
+                if let order = backup.sortOrder { sameID.sortOrder = order }
+                if let budget = backup.defaultBudget { sameID.defaultBudget = Self.sanitizedBudget(budget) }
+                sameID.markDirty()
+            } else if let sameName = knownGroups.first(where: { $0.name == backup.name }) {
+                groupRemap[backup.id] = sameName.id
+            } else {
+                let group = PaymentGroup(
+                    id: backup.id,
+                    name: backup.name,
+                    colorHex: backup.colorHex ?? ColorPalette.next(forCount: groupCount),
+                    sortOrder: nextGroupOrder,
+                    defaultBudget: Self.sanitizedBudget(backup.defaultBudget ?? 0)
+                )
+                group.markDirty()
+                modelContext.insert(group)
+                knownGroups.append(group)
+                groupCount += 1
+                nextGroupOrder += 1
+            }
+        }
+        // 분류의 groupID는 파일에 paymentGroups 키가 있을 때만 적용합니다.
+        let hasGroupsInBackup = payload.paymentGroups != nil
+        func restoredGroupID(_ id: UUID?) -> UUID? {
+            id.map { groupRemap[$0] ?? $0 }
+        }
+
         // 결제수단
         var paymentSourceRemap: [UUID: UUID] = [:]
         let localSources = (try? modelContext.fetch(FetchDescriptor<PaymentSource>())) ?? []
@@ -1210,6 +1642,7 @@ public final class BudgetViewModel {
                 sameID.name = backup.name
                 if let hex = backup.colorHex { sameID.colorHex = hex }
                 if let order = backup.sortOrder { sameID.sortOrder = order }
+                if hasGroupsInBackup { sameID.groupID = restoredGroupID(backup.groupID) }
                 sameID.markDirty()
             } else if let sameName = localSources.first(where: { $0.name == backup.name }) {
                 paymentSourceRemap[backup.id] = sameName.id
@@ -1218,7 +1651,8 @@ public final class BudgetViewModel {
                     id: backup.id,
                     name: backup.name,
                     colorHex: backup.colorHex ?? ColorPalette.next(forCount: sourceCount),
-                    sortOrder: nextSourceOrder
+                    sortOrder: nextSourceOrder,
+                    groupID: hasGroupsInBackup ? restoredGroupID(backup.groupID) : nil
                 )
                 source.markDirty()
                 modelContext.insert(source)
@@ -1322,6 +1756,53 @@ public final class BudgetViewModel {
 
         if let backupConfigs = payload.monthlyConfigs {
             restoreMonthlyConfigs(backupConfigs, merge: true)
+        }
+
+        // 그룹 달별 예산: (치환한 groupID, yearMonth) 기준 upsert. null 값은 건너뜁니다.
+        let localGroupBudgets = (try? modelContext.fetch(FetchDescriptor<GroupBudget>())) ?? []
+        var groupBudgetsByKey: [String: GroupBudget] = [:]
+        for row in localGroupBudgets {
+            let key = Self.groupKey(for: row.groupID) + "|" + row.yearMonth
+            if groupBudgetsByKey[key] == nil {
+                groupBudgetsByKey[key] = row
+            }
+        }
+        for backup in payload.groupBudgets ?? [] {
+            guard let budget = backup.budget,
+                  SyncMapper.isValidAmount(budget, allowNegative: false),
+                  SyncMapper.isValidYearMonth(backup.yearMonth) else {
+                continue
+            }
+            let groupID = groupRemap[backup.groupID] ?? backup.groupID
+            let key = Self.groupKey(for: groupID) + "|" + backup.yearMonth
+            if let local = groupBudgetsByKey[key] {
+                if local.budget != budget {
+                    local.budget = budget
+                    local.markDirty()
+                }
+            } else {
+                let row = GroupBudget(groupID: groupID, yearMonth: backup.yearMonth, budget: budget)
+                row.markDirty()
+                modelContext.insert(row)
+                groupBudgetsByKey[key] = row
+            }
+        }
+
+        if let backupSettings = payload.householdSettings {
+            restoreHouseholdSettings(backupSettings)
+        }
+    }
+
+    /// 가계부 설정 복원: 이미 있는 key는 건너뛰고 없는 key만 추가합니다.
+    private func restoreHouseholdSettings(_ backupSettings: [BackupHouseholdSetting]) {
+        let localSettings = (try? modelContext.fetch(FetchDescriptor<HouseholdSetting>())) ?? []
+        var existingKeys = Set(localSettings.map { $0.settingKey })
+        for backup in backupSettings {
+            guard SyncMapper.isValidSettingKey(backup.key), !existingKeys.contains(backup.key) else { continue }
+            existingKeys.insert(backup.key)
+            let setting = HouseholdSetting(settingKey: backup.key, settingValue: backup.value)
+            setting.markDirty()
+            modelContext.insert(setting)
         }
     }
 
@@ -1429,18 +1910,33 @@ public final class BudgetViewModel {
         return income - expense
     }
 
-    /// 월급날(기준일)과 예산을 바탕으로 한 예산 사용 현황.
-    /// 기준일 정산 주기(예: 8/25 ~ 9/24)에 발생한 지출 총합과 해당 월 예산을 비교합니다.
+    /// 예산 사용 현황.
+    /// - 기간: 예산 기간 기준(budgetPeriodBasis, 가계부 공유)이 월급날 기준이면 정산 주기(예: 8/25 ~ 9/24),
+    ///   달력 한 달이면 대상 날짜 달의 1일 ~ 말일.
+    /// - 예산액: scope == .filtered이고 그룹 탭이면 그 그룹의 그 달 예산(달별 지정 ?? 기본, 0 = 미설정),
+    ///   그 밖에는 월별 설정 예산(없으면 1,000,000).
+    /// - 사용액: 범위(scope, 그룹 탭 포함) 내역 중 기간 안의 지출·고정 지출 합.
     /// 읽기 전용이므로 뷰의 body에서 호출해도 됩니다.
     public func budgetStatus(for date: Date, scope: TransactionScope = .all) -> BudgetStatus {
         let info = existingMonthlyConfig(for: date)
-        let period = Date.budgetPeriod(for: date, salaryDayNumber: info.salaryDayNumber)
+        let period: (start: Date, end: Date)
+        switch budgetPeriodBasis {
+        case .salary:
+            period = Date.budgetPeriod(for: date, salaryDayNumber: info.salaryDayNumber)
+        case .calendar:
+            period = (start: date.startOfMonth.startOfDay, end: date.endOfMonth.endOfDay)
+        }
+
+        var budget = info.budget
+        if scope == .filtered, let group = selectedPaymentGroup {
+            budget = groupMonthBudget(groupID: group.id, yearMonth: date.yearMonthString)
+        }
 
         let spent = scopedTransactions(scope).filter {
             $0.date >= period.start && $0.date <= period.end && ($0.type == .expense || $0.type == .fixedExpense)
         }.reduce(0) { $0 + $1.amount }
 
-        return BudgetStatus(budget: info.budget, spent: spent)
+        return BudgetStatus(budget: budget, spent: spent)
     }
 
     // 예산 대비 현재 지출률 (읽기 전용)

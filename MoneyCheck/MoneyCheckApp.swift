@@ -21,7 +21,10 @@ struct MoneyCheckApp: App {
                 CategoryDefinition.self,
                 SavingsAccount.self,
                 PaymentSource.self,
-                PendingDeletion.self
+                PendingDeletion.self,
+                PaymentGroup.self,
+                GroupBudget.self,
+                HouseholdSetting.self
             )
             modelContainer = container
             let initialViewModel = BudgetViewModel(modelContext: container.mainContext)

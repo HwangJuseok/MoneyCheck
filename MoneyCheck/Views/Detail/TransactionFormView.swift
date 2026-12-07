@@ -8,14 +8,14 @@ public struct TransactionFormView: View {
     var viewModel: BudgetViewModel
     var transactionToEdit: Transaction?
     private let ocrItem: OcrTempItem?
-    /// OCR 편집 결과 콜백 (카테고리 키·결제수단은 OcrTempItem.categoryKey / paymentSourceID로 전달)
+    /// OCR 편집 결과 콜백 (카테고리 키·분류(결제수단)는 OcrTempItem.categoryKey / paymentSourceID로 전달)
     private let onOCRSave: ((OcrTempItem) -> Void)?
 
     @State private var amount: Double = 0.0
     @State private var selectedType: TransactionType = .expense
     /// 카테고리 키: 기본 카테고리 rawValue 또는 "custom:<uuid 소문자>"
     @State private var selectedCategoryKey: String = CategoryType.food.rawValue
-    /// 결제수단 id (nil = 미지정)
+    /// 분류(결제수단) id (nil = 미지정)
     @State private var selectedPaymentSourceID: UUID? = nil
     @State private var memo: String = ""
     @State private var isRecurring: Bool = false
@@ -107,7 +107,7 @@ public struct TransactionFormView: View {
         CategoryType(rawValue: selectedCategoryKey) ?? .etc
     }
 
-    /// 미지정 칩 선택 여부 (nil이거나 삭제된 결제수단 id)
+    /// 미지정 칩 선택 여부 (nil이거나 삭제된 분류 id)
     private var isUnassignedPaymentSourceSelected: Bool {
         viewModel.paymentSource(id: selectedPaymentSourceID) == nil
     }
@@ -323,7 +323,7 @@ public struct TransactionFormView: View {
     private var paymentSourceCard: some View {
         cardStyle {
             HStack {
-                Text("결제수단")
+                Text("분류")
                     .font(.caption)
                     .fontWeight(.bold)
                     .foregroundColor(.gray)
@@ -344,7 +344,7 @@ public struct TransactionFormView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(viewModel.paymentSources) { source in
+                    ForEach(viewModel.displayOrderedPaymentSources) { source in
                         paymentSourceChip(
                             title: source.name,
                             dotColor: source.color,
@@ -368,7 +368,7 @@ public struct TransactionFormView: View {
             }
 
             if viewModel.paymentSources.isEmpty {
-                Text("'관리'에서 신용카드, 체크카드, 현금 같은 결제수단을 추가할 수 있어요.")
+                Text("'관리'에서 신용카드, 체크카드, 현금 같은 분류를 추가할 수 있어요.")
                     .font(.caption2)
                     .foregroundColor(.gray)
             }

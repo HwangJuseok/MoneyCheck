@@ -315,6 +315,8 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
     var sortOrder: Int
     var deleted: Bool
     var clientUpdatedMs: Int
+    /// 소속 그룹 id (소문자 uuid). null이면 그룹 없음. 올릴 때는 항상 키를 씁니다(nil → null).
+    var groupID: String?
 
     var syncKey: String { id.lowercased() }
 
@@ -326,6 +328,7 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
         case sortOrder = "sort_order"
         case deleted
         case clientUpdatedMs = "client_updated_ms"
+        case groupID = "group_id"
     }
 
     init(
@@ -335,6 +338,78 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
         colorHex: String,
         sortOrder: Int,
         deleted: Bool,
+        clientUpdatedMs: Int,
+        groupID: String? = nil
+    ) {
+        self.householdID = householdID
+        self.id = id
+        self.name = name
+        self.colorHex = colorHex
+        self.sortOrder = sortOrder
+        self.deleted = deleted
+        self.clientUpdatedMs = clientUpdatedMs
+        self.groupID = groupID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        householdID = c.optionalString(forKey: .householdID) ?? ""
+        id = try c.decode(String.self, forKey: .id)
+        deleted = c.flexibleBool(forKey: .deleted) ?? false
+        clientUpdatedMs = c.flexibleInt(forKey: .clientUpdatedMs) ?? 0
+        name = c.optionalString(forKey: .name) ?? ""
+        colorHex = c.optionalString(forKey: .colorHex) ?? ""
+        sortOrder = c.flexibleInt(forKey: .sortOrder) ?? 0
+        groupID = c.optionalString(forKey: .groupID)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(householdID, forKey: .householdID)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(colorHex, forKey: .colorHex)
+        try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(deleted, forKey: .deleted)
+        try c.encode(clientUpdatedMs, forKey: .clientUpdatedMs)
+        try c.encodeOrNull(groupID, forKey: .groupID)
+    }
+}
+
+// MARK: - payment_groups
+
+nonisolated struct PaymentGroupDTO: SyncRowDTO {
+    var householdID: String
+    var id: String
+    var name: String
+    var colorHex: String
+    var sortOrder: Int
+    /// 그룹 기본 월 예산 (0 = 미설정)
+    var defaultBudget: Double
+    var deleted: Bool
+    var clientUpdatedMs: Int
+
+    var syncKey: String { id.lowercased() }
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case id
+        case name
+        case colorHex = "color_hex"
+        case sortOrder = "sort_order"
+        case defaultBudget = "default_budget"
+        case deleted
+        case clientUpdatedMs = "client_updated_ms"
+    }
+
+    init(
+        householdID: String,
+        id: String,
+        name: String,
+        colorHex: String,
+        sortOrder: Int,
+        defaultBudget: Double,
+        deleted: Bool,
         clientUpdatedMs: Int
     ) {
         self.householdID = householdID
@@ -342,6 +417,7 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
         self.name = name
         self.colorHex = colorHex
         self.sortOrder = sortOrder
+        self.defaultBudget = defaultBudget
         self.deleted = deleted
         self.clientUpdatedMs = clientUpdatedMs
     }
@@ -355,6 +431,7 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
         name = c.optionalString(forKey: .name) ?? ""
         colorHex = c.optionalString(forKey: .colorHex) ?? ""
         sortOrder = c.flexibleInt(forKey: .sortOrder) ?? 0
+        defaultBudget = c.flexibleDouble(forKey: .defaultBudget) ?? 0
     }
 
     func encode(to encoder: Encoder) throws {
@@ -364,6 +441,122 @@ nonisolated struct PaymentSourceDTO: SyncRowDTO {
         try c.encode(name, forKey: .name)
         try c.encode(colorHex, forKey: .colorHex)
         try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(defaultBudget, forKey: .defaultBudget)
+        try c.encode(deleted, forKey: .deleted)
+        try c.encode(clientUpdatedMs, forKey: .clientUpdatedMs)
+    }
+}
+
+// MARK: - group_budgets
+
+nonisolated struct GroupBudgetDTO: SyncRowDTO {
+    var householdID: String
+    /// 소문자 uuid
+    var groupID: String
+    /// 'yyyy-MM'
+    var yearMonth: String
+    /// null = 그 달 지정 없음
+    var budget: Double?
+    var deleted: Bool
+    var clientUpdatedMs: Int
+
+    /// "<group_id 소문자>|<year_month>"
+    var syncKey: String { groupID.lowercased() + "|" + yearMonth }
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case groupID = "group_id"
+        case yearMonth = "year_month"
+        case budget
+        case deleted
+        case clientUpdatedMs = "client_updated_ms"
+    }
+
+    init(
+        householdID: String,
+        groupID: String,
+        yearMonth: String,
+        budget: Double?,
+        deleted: Bool,
+        clientUpdatedMs: Int
+    ) {
+        self.householdID = householdID
+        self.groupID = groupID
+        self.yearMonth = yearMonth
+        self.budget = budget
+        self.deleted = deleted
+        self.clientUpdatedMs = clientUpdatedMs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        householdID = c.optionalString(forKey: .householdID) ?? ""
+        groupID = try c.decode(String.self, forKey: .groupID)
+        yearMonth = try c.decode(String.self, forKey: .yearMonth)
+        deleted = c.flexibleBool(forKey: .deleted) ?? false
+        clientUpdatedMs = c.flexibleInt(forKey: .clientUpdatedMs) ?? 0
+        budget = c.flexibleDouble(forKey: .budget)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(householdID, forKey: .householdID)
+        try c.encode(groupID, forKey: .groupID)
+        try c.encode(yearMonth, forKey: .yearMonth)
+        try c.encodeOrNull(budget, forKey: .budget)
+        try c.encode(deleted, forKey: .deleted)
+        try c.encode(clientUpdatedMs, forKey: .clientUpdatedMs)
+    }
+}
+
+// MARK: - household_settings
+
+nonisolated struct HouseholdSettingDTO: SyncRowDTO {
+    var householdID: String
+    /// 1~64자
+    var key: String
+    var value: String
+    var deleted: Bool
+    var clientUpdatedMs: Int
+
+    var syncKey: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case key
+        case value
+        case deleted
+        case clientUpdatedMs = "client_updated_ms"
+    }
+
+    init(
+        householdID: String,
+        key: String,
+        value: String,
+        deleted: Bool,
+        clientUpdatedMs: Int
+    ) {
+        self.householdID = householdID
+        self.key = key
+        self.value = value
+        self.deleted = deleted
+        self.clientUpdatedMs = clientUpdatedMs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        householdID = c.optionalString(forKey: .householdID) ?? ""
+        key = try c.decode(String.self, forKey: .key)
+        deleted = c.flexibleBool(forKey: .deleted) ?? false
+        clientUpdatedMs = c.flexibleInt(forKey: .clientUpdatedMs) ?? 0
+        value = c.optionalString(forKey: .value) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(householdID, forKey: .householdID)
+        try c.encode(key, forKey: .key)
+        try c.encode(value, forKey: .value)
         try c.encode(deleted, forKey: .deleted)
         try c.encode(clientUpdatedMs, forKey: .clientUpdatedMs)
     }
@@ -505,6 +698,10 @@ nonisolated struct PullResponse: Decodable {
     var paymentSources: [PaymentSourceDTO]
     var monthlyConfigs: [MonthlyConfigDTO]
     var savingsAccounts: [SavingsAccountDTO]
+    /// 아래 세 배열은 0002 마이그레이션 이전 서버면 없을 수 있음 → 빈 배열
+    var paymentGroups: [PaymentGroupDTO]
+    var groupBudgets: [GroupBudgetDTO]
+    var householdSettings: [HouseholdSettingDTO]
 
     enum CodingKeys: String, CodingKey {
         case householdID = "household_id"
@@ -514,6 +711,9 @@ nonisolated struct PullResponse: Decodable {
         case paymentSources = "payment_sources"
         case monthlyConfigs = "monthly_configs"
         case savingsAccounts = "savings_accounts"
+        case paymentGroups = "payment_groups"
+        case groupBudgets = "group_budgets"
+        case householdSettings = "household_settings"
     }
 
     init(from decoder: Decoder) throws {
@@ -533,6 +733,12 @@ nonisolated struct PullResponse: Decodable {
         monthlyConfigs = configRows?.elements ?? []
         let accountRows = try? c.decodeIfPresent(LossyArray<SavingsAccountDTO>.self, forKey: .savingsAccounts)
         savingsAccounts = accountRows?.elements ?? []
+        let groupRows = try? c.decodeIfPresent(LossyArray<PaymentGroupDTO>.self, forKey: .paymentGroups)
+        paymentGroups = groupRows?.elements ?? []
+        let groupBudgetRows = try? c.decodeIfPresent(LossyArray<GroupBudgetDTO>.self, forKey: .groupBudgets)
+        groupBudgets = groupBudgetRows?.elements ?? []
+        let settingRows = try? c.decodeIfPresent(LossyArray<HouseholdSettingDTO>.self, forKey: .householdSettings)
+        householdSettings = settingRows?.elements ?? []
     }
 }
 
@@ -917,7 +1123,9 @@ enum SyncMapper {
             colorHex: item.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : item.colorHex,
             sortOrder: item.sortOrder,
             deleted: false,
-            clientUpdatedMs: item.modifiedMs
+            clientUpdatedMs: item.modifiedMs,
+            // 없는/삭제된 그룹 id도 그대로 보냅니다(그룹 삭제 시 분류의 group_id는 고치지 않음).
+            groupID: item.groupID.map { lower($0) }
         )
     }
 
@@ -927,7 +1135,8 @@ enum SyncMapper {
             id: id,
             name: dto.name,
             colorHex: dto.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : dto.colorHex,
-            sortOrder: dto.sortOrder
+            sortOrder: dto.sortOrder,
+            groupID: uuid(dto.groupID)
         )
         item.needsSync = false
         item.modifiedMs = dto.clientUpdatedMs
@@ -939,6 +1148,132 @@ enum SyncMapper {
         item.name = dto.name
         item.colorHex = dto.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : dto.colorHex
         item.sortOrder = dto.sortOrder
+        item.groupID = uuid(dto.groupID)
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return true
+    }
+
+    // MARK: PaymentGroup
+
+    static func paymentGroupDTO(from item: PaymentGroup, householdID: String) -> PaymentGroupDTO? {
+        guard isValidAmount(item.defaultBudget, allowNegative: false) else { return nil }
+        return PaymentGroupDTO(
+            householdID: householdID,
+            id: lower(item.id),
+            name: item.name,
+            colorHex: item.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : item.colorHex,
+            sortOrder: item.sortOrder,
+            defaultBudget: item.defaultBudget,
+            deleted: false,
+            clientUpdatedMs: item.modifiedMs
+        )
+    }
+
+    /// 원격 기본 예산이 잘못된 값이면 0(미설정)으로 봅니다.
+    private static func sanitizedDefaultBudget(_ value: Double) -> Double {
+        isValidAmount(value, allowNegative: false) ? value : 0
+    }
+
+    static func makePaymentGroup(from dto: PaymentGroupDTO) -> PaymentGroup? {
+        guard let id = uuid(dto.id) else { return nil }
+        let item = PaymentGroup(
+            id: id,
+            name: dto.name,
+            colorHex: dto.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : dto.colorHex,
+            sortOrder: dto.sortOrder,
+            defaultBudget: sanitizedDefaultBudget(dto.defaultBudget)
+        )
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return item
+    }
+
+    @discardableResult
+    static func applyPaymentGroup(_ dto: PaymentGroupDTO, to item: PaymentGroup) -> Bool {
+        item.name = dto.name
+        item.colorHex = dto.colorHex.isEmpty ? ColorPalette.next(forCount: 10) : dto.colorHex
+        item.sortOrder = dto.sortOrder
+        item.defaultBudget = sanitizedDefaultBudget(dto.defaultBudget)
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return true
+    }
+
+    // MARK: GroupBudget
+
+    static func groupBudgetDTO(from item: GroupBudget, householdID: String) -> GroupBudgetDTO? {
+        guard isValidYearMonth(item.yearMonth) else { return nil }
+        if let budget = item.budget, !isValidAmount(budget, allowNegative: false) {
+            return nil
+        }
+        return GroupBudgetDTO(
+            householdID: householdID,
+            groupID: lower(item.groupID),
+            yearMonth: item.yearMonth,
+            budget: item.budget,
+            deleted: false,
+            clientUpdatedMs: item.modifiedMs
+        )
+    }
+
+    /// 원격 달별 예산 값이 유효한지 (null 허용)
+    private static func isValidGroupBudget(_ value: Double?) -> Bool {
+        guard let value else { return true }
+        return isValidAmount(value, allowNegative: false)
+    }
+
+    static func makeGroupBudget(from dto: GroupBudgetDTO) -> GroupBudget? {
+        guard let groupID = uuid(dto.groupID),
+              isValidYearMonth(dto.yearMonth),
+              isValidGroupBudget(dto.budget) else {
+            return nil
+        }
+        let item = GroupBudget(groupID: groupID, yearMonth: dto.yearMonth, budget: dto.budget)
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return item
+    }
+
+    /// 키(group_id, year_month)는 이미 같으므로 예산 값만 바꿉니다.
+    @discardableResult
+    static func applyGroupBudget(_ dto: GroupBudgetDTO, to item: GroupBudget) -> Bool {
+        guard isValidGroupBudget(dto.budget) else { return false }
+        item.budget = dto.budget
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return true
+    }
+
+    // MARK: HouseholdSetting
+
+    /// 서버 key check: 1~64자
+    static func isValidSettingKey(_ key: String) -> Bool {
+        (1...64).contains(key.count)
+    }
+
+    static func householdSettingDTO(from item: HouseholdSetting, householdID: String) -> HouseholdSettingDTO? {
+        guard isValidSettingKey(item.settingKey) else { return nil }
+        return HouseholdSettingDTO(
+            householdID: householdID,
+            key: item.settingKey,
+            value: item.settingValue,
+            deleted: false,
+            clientUpdatedMs: item.modifiedMs
+        )
+    }
+
+    static func makeHouseholdSetting(from dto: HouseholdSettingDTO) -> HouseholdSetting? {
+        guard isValidSettingKey(dto.key) else { return nil }
+        let item = HouseholdSetting(settingKey: dto.key, settingValue: dto.value)
+        item.needsSync = false
+        item.modifiedMs = dto.clientUpdatedMs
+        return item
+    }
+
+    @discardableResult
+    static func applyHouseholdSetting(_ dto: HouseholdSettingDTO, to item: HouseholdSetting) -> Bool {
+        item.settingValue = dto.value
         item.needsSync = false
         item.modifiedMs = dto.clientUpdatedMs
         return true

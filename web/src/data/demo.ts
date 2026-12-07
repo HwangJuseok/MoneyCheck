@@ -1,5 +1,5 @@
-// Sample data for demo mode (no Supabase): two payment sources, unassigned rows, a custom category,
-// recurring items, current and previous month.
+// Sample data for demo mode (no Supabase): two groups ("주석" with a default budget, "예주"), two payment
+// sources (one per group), unassigned rows, a custom category, recurring items, current and previous month.
 
 import {
   customKey,
@@ -8,6 +8,7 @@ import {
   makeDate,
   uuidV5,
   type CategoryDef,
+  type PaymentGroup,
   type PaymentSource,
   type SavingsAccount,
   type Transaction,
@@ -34,8 +35,42 @@ export const DEMO_HOUSEHOLD: Household = {
 const id = (name: string) => uuidV5(name, NS)
 
 export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
-  const dad: PaymentSource = { id: id('src-dad'), name: '신용카드', colorHex: '#FF6B6B', sortOrder: 0, deleted: false, clientUpdatedMs: 1 }
-  const mine: PaymentSource = { id: id('src-mine'), name: '체크카드', colorHex: '#2E86DE', sortOrder: 1, deleted: false, clientUpdatedMs: 1 }
+  const juseok: PaymentGroup = {
+    id: id('group-juseok'),
+    name: '주석',
+    colorHex: '#10B981',
+    sortOrder: 0,
+    defaultBudget: 600_000,
+    deleted: false,
+    clientUpdatedMs: 1,
+  }
+  const yeju: PaymentGroup = {
+    id: id('group-yeju'),
+    name: '예주',
+    colorHex: '#E84393',
+    sortOrder: 1,
+    defaultBudget: 0,
+    deleted: false,
+    clientUpdatedMs: 1,
+  }
+  const dad: PaymentSource = {
+    id: id('src-dad'),
+    name: '신용카드',
+    colorHex: '#FF6B6B',
+    sortOrder: 0,
+    groupId: juseok.id,
+    deleted: false,
+    clientUpdatedMs: 1,
+  }
+  const mine: PaymentSource = {
+    id: id('src-mine'),
+    name: '체크카드',
+    colorHex: '#2E86DE',
+    sortOrder: 1,
+    groupId: yeju.id,
+    deleted: false,
+    clientUpdatedMs: 1,
+  }
   const cafe: CategoryDef = {
     id: id('cat-cafe'),
     name: '카페',
@@ -133,5 +168,8 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
     paymentSources: [dad, mine],
     monthlyConfigs: [],
     savingsAccounts: savings,
+    paymentGroups: [juseok, yeju],
+    groupBudgets: [],
+    householdSettings: [],
   }
 }

@@ -10,16 +10,19 @@ public final class PaymentSource {
     /// "#RRGGBB"
     public var colorHex: String = "#8395A7"
     public var sortOrder: Int = 0
+    /// 소속 그룹 id. nil이거나 없는/삭제된 그룹 id면 "그룹 없음"
+    public var groupID: UUID? = nil
 
     // 동기화 메타데이터
     public var needsSync: Bool = true
     public var modifiedMs: Int = 0
 
-    public init(id: UUID = UUID(), name: String, colorHex: String, sortOrder: Int = 0) {
+    public init(id: UUID = UUID(), name: String, colorHex: String, sortOrder: Int = 0, groupID: UUID? = nil) {
         self.id = id
         self.name = name
         self.colorHex = colorHex
         self.sortOrder = sortOrder
+        self.groupID = groupID
     }
 
     /// 필터 키 (소문자 uuid 문자열)

@@ -76,6 +76,17 @@
    - **Authentication → Policies** (화면에 따라 **Database → Policies**): 데이터 표 5개에 각각 `_select`, `_insert`, `_update` 정책 3개, `households`·`household_members`에 `_select` 1개씩. delete 정책은 없는 것이 정상입니다.
    - **Database → Publications** → `supabase_realtime` 옆 테이블 수 클릭: 위 데이터 표 5개 + `household_members`가 켜져 있음.
 
+### 그룹 기능 업데이트(0002)
+
+그룹 기능이 들어간 웹·아이폰 새 버전을 배포하기 **전에 먼저** 해야 합니다(먼저 하지 않으면 새 버전에서 분류 저장이 실패합니다). 처음 설치하는 경우에도 위 `0001_init.sql` 다음에 이어서 실행하세요.
+
+1. Supabase → **SQL Editor** → **+** (New query).
+2. 이 저장소의 `supabase/migrations/0002_groups.sql` 파일 **전체**를 붙여넣고 **Run**. ("destructive operation" 확인 창이 뜨면 **Run this query**. 데이터는 지워지지 않습니다.)
+3. **Success. No rows returned**가 나오면 성공입니다. 여러 번 실행해도 안전합니다.
+4. 확인: **Table Editor**에 `payment_groups`, `group_budgets`, `household_settings` 표가 보이면 됩니다(`payment_sources` 표에는 `group_id` 열이 생깁니다).
+
+나중에 `0001_init.sql`을 다시 실행했다면 `0002_groups.sql`도 꼭 다시 실행하세요(0001이 동기화 함수를 예전 모양으로 되돌립니다).
+
 ---
 
 ## 4. Google Cloud: 로그인 클라이언트 만들기

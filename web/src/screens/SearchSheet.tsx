@@ -139,8 +139,8 @@ export function SearchContent() {
 
       {sources.length > 0 && (
         <section className={styles.section}>
-          <span className={styles.title}>결제수단 다중 선택</span>
-          <ChipRow label="결제수단 다중 선택" wrap>
+          <span className={styles.title}>분류 다중 선택</span>
+          <ChipRow label="분류 다중 선택" wrap>
             {sources.map((s) => {
               const key = s.id.toLowerCase()
               return (

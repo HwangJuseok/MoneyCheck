@@ -12,7 +12,7 @@ public struct SearchView: View {
     @State private var maxAmount: String = ""
     /// 선택한 카테고리 키 (기본 카테고리 rawValue 또는 "custom:<uuid 소문자>")
     @State private var selectedCategoryKeys: Set<String> = []
-    /// 선택한 결제수단 필터 키 (소문자 uuid 또는 "unassigned")
+    /// 선택한 분류(결제수단) 필터 키 (소문자 uuid 또는 "unassigned")
     @State private var selectedSourceKeys: Set<String> = []
 
     @State private var searchResults: [Transaction] = []
@@ -190,11 +190,11 @@ public struct SearchView: View {
 
     private var paymentSourceSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionTitle("결제수단 다중 선택")
+            sectionTitle("분류 다중 선택")
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(viewModel.paymentSources) { source in
+                    ForEach(viewModel.displayOrderedPaymentSources) { source in
                         sourceChip(
                             title: source.name,
                             key: source.filterKey,

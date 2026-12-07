@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CreditCard,
   Info,
+  Layers,
   LayoutGrid,
   Palette,
   Repeat,
@@ -40,6 +41,7 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
   const categoryCount = useApp((s) => s.categories.filter((c) => !c.deleted).length)
   const sourceCount = useApp((s) => s.paymentSources.filter((p) => !p.deleted).length)
+  const groupCount = useApp((s) => s.paymentGroups.filter((g) => !g.deleted).length)
   const recurringCount = useApp((s) => s.transactions.filter((t) => t.isRecurring && !t.isAppliedRecurring && !t.deleted).length)
   const savingsTotal = useApp((s) => s.savingsAccounts.reduce((sum, a) => (a.deleted ? sum : sum + a.amount), 0))
   const householdName = useApp((s) => s.household?.name ?? '')
@@ -66,8 +68,14 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
           onClick={() => onOpen('categories')}
         />
         <SettingsRow
+          icon={Layers}
+          title="그룹 관리"
+          value={groupCount ? `${groupCount}개` : undefined}
+          onClick={() => onOpen('groups')}
+        />
+        <SettingsRow
           icon={CreditCard}
-          title="결제수단 관리"
+          title="분류 관리"
           value={sourceCount ? `${sourceCount}개` : undefined}
           onClick={() => onOpen('paymentSources')}
         />

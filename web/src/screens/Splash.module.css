@@ -1,0 +1,53 @@
+/* Home-screen app loading screen. Same layout as the iOS launch image and #launch-splash in index.html
+   (logo 26vw, gap 5vw, wordmark 9vw high, centred on the whole screen); see scripts/make-splash.mjs. */
+.launch {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.logo {
+  display: block;
+  width: 26vw;
+  height: 26vw;
+}
+
+.word {
+  display: block;
+  width: auto;
+  height: 9vw;
+  margin-top: 5vw;
+}
+
+/* Only appears when loading takes a while. */
+.spinner {
+  position: absolute;
+  top: calc(50% + 29vw);
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  border: 2.5px solid var(--divider);
+  border-top-color: var(--text-secondary);
+  opacity: 0;
+  animation:
+    fade-in 200ms ease-out 1200ms forwards,
+    spin 0.9s linear infinite;
+}
+
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

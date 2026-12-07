@@ -1,7 +1,7 @@
 // Device-local preferences (contract §3: theme, font, calendar start weekday, yearly total,
-// payment-source filter and last used payment source are never synced).
+// payment-source filter, selected group tab and last used payment source are never synced).
 
-import { APP_THEMES, type AppTheme } from '../domain'
+import { ALL_GROUP_KEY, APP_THEMES, type AppTheme } from '../domain'
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
 export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light'] as const
@@ -50,6 +50,8 @@ export const PREF_KEYS = {
 } as const satisfies Record<keyof Prefs, string>
 
 export const HIDDEN_KEYS_STORAGE_KEY = 'mc.hiddenPaymentSourceKeys'
+/** Selected group tab: "all" or a lowercase group uuid (docs/GROUPS_PLAN.md §1). */
+export const SELECTED_GROUP_KEY_STORAGE_KEY = 'mc.selectedGroupKey'
 
 /** iOS AppFontStyle rawValue (from a backup file) → web font style. */
 export function fontStyleFromIOS(rawValue: string): FontStyle {
@@ -88,4 +90,22 @@ export function loadHiddenKeys(storage: KeyValueStorage): string[] {
 
 export function saveHiddenKeys(storage: KeyValueStorage, keys: readonly string[]): void {
   writeJson(storage, HIDDEN_KEYS_STORAGE_KEY, [...keys])
+}
+
+/** Stored group tab ("all" when missing). Whether the group still exists is checked by the store / selectors. */
+export function loadSelectedGroupKey(storage: KeyValueStorage): string {
+  try {
+    const value = storage.getItem(SELECTED_GROUP_KEY_STORAGE_KEY)?.trim().toLowerCase()
+    return value ? value : ALL_GROUP_KEY
+  } catch {
+    return ALL_GROUP_KEY
+  }
+}
+
+export function saveSelectedGroupKey(storage: KeyValueStorage, key: string): void {
+  try {
+    storage.setItem(SELECTED_GROUP_KEY_STORAGE_KEY, key.toLowerCase())
+  } catch {
+    // best effort
+  }
 }

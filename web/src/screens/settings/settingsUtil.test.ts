@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { PaymentSource } from '../../domain'
+import { makeDate, type PaymentGroup, type PaymentSource } from '../../domain'
 import { makeTx } from '../../domain/testUtils'
 import {
   backupContentsLine,
+  budgetPeriodText,
+  liveGroupIdOf,
   formatAmountInput,
   formatInviteExpiry,
   isInviteExpired,
@@ -15,6 +17,9 @@ import {
   recurringDayLabel,
   recurringTemplates,
   reorderUpdates,
+  reorderWithinSection,
+  SETTINGS_PAGE_TITLES,
+  sourceSections,
 } from './settingsUtil'
 
 const source = (name: string, deleted = false): PaymentSource => ({
@@ -29,6 +34,9 @@ const source = (name: string, deleted = false): PaymentSource => ({
 describe('settings helpers', () => {
   it('parses deep-link pages', () => {
     expect(parseSettingsPage('paymentSources')).toBe('paymentSources')
+    expect(parseSettingsPage('groups')).toBe('groups')
+    expect(SETTINGS_PAGE_TITLES.groups).toBe('그룹 관리')
+    expect(SETTINGS_PAGE_TITLES.paymentSources).toBe('분류 관리')
     expect(parseSettingsPage('nope')).toBeNull()
     expect(parseSettingsPage(undefined)).toBeNull()
   })
@@ -123,5 +131,58 @@ describe('settings helpers', () => {
     expect(backupContentsLine({ transactions: 1234, categories: 2, paymentSources: 0, savingsAccounts: 1 })).toBe(
       '내역 1,234건 · 카테고리 2개 · 저축 계좌 1개',
     )
+    expect(
+      backupContentsLine({ transactions: 3, categories: 0, paymentSources: 4, savingsAccounts: 0, paymentGroups: 2 }),
+    ).toBe('내역 3건 · 그룹 2개 · 분류 4개')
+  })
+})
+
+const group = (id: string, name: string, sortOrder: number, deleted = false): PaymentGroup => ({
+  id,
+  name,
+  colorHex: '#FF6B6B',
+  sortOrder,
+  defaultBudget: 0,
+  deleted,
+  clientUpdatedMs: 1,
+})
+const inGroup = (id: string, groupId: string | null): PaymentSource => ({ ...source(id), groupId })
+
+describe('group helpers', () => {
+  const g1 = group('g1', '주석', 0)
+  const g2 = group('g2', '예주', 1)
+  const gone = group('gx', '삭제됨', 2, true)
+
+  it('reads the live group of a source (missing / deleted group = none)', () => {
+    expect(liveGroupIdOf(inGroup('a', 'G1'), [g1])).toBe('g1')
+    expect(liveGroupIdOf(inGroup('a', 'gx'), [g1, gone])).toBeNull()
+    expect(liveGroupIdOf(inGroup('a', 'zz'), [g1])).toBeNull()
+    expect(liveGroupIdOf(source('a'), [g1])).toBeNull()
+  })
+
+  it('splits sources into group sections plus "그룹 없음"', () => {
+    const sources = [inGroup('a', 'g1'), inGroup('b', 'g1'), inGroup('c', 'gx'), source('d')]
+    const sections = sourceSections(sources, [g1, g2])
+    expect(sections.map((s) => [s.group?.name ?? null, s.sources.map((p) => p.id)])).toEqual([
+      ['주석', ['a', 'b']],
+      ['예주', []],
+      [null, ['c', 'd']],
+    ])
+    // No ungrouped sources → no "그룹 없음" section; no groups → one untitled section.
+    expect(sourceSections([inGroup('a', 'g1')], [g1]).length).toBe(1)
+    expect(sourceSections([source('a')], []).map((s) => s.group)).toEqual([null])
+  })
+
+  it('reorders within a section and keeps the other slots of the global order', () => {
+    const ordered = ['a', 'b', 'c', 'd', 'e']
+    expect(reorderWithinSection(ordered, ['b', 'd'], 1, -1)).toEqual(['a', 'd', 'c', 'b', 'e'])
+    expect(reorderWithinSection(ordered, ['a', 'b'], 0, 1)).toEqual(['b', 'a', 'c', 'd', 'e'])
+    expect(reorderWithinSection(ordered, ['a', 'b'], 0, -1)).toEqual(ordered)
+  })
+
+  it('formats the budget period for both bases', () => {
+    expect(budgetPeriodText(makeDate(2026, 12, 7), 'salary', 25)).toBe('11월 25일 ~ 12월 24일')
+    expect(budgetPeriodText(makeDate(2026, 12, 7), 'calendar', 25)).toBe('12월 1일 ~ 12월 31일')
+    expect(budgetPeriodText(makeDate(2027, 2, 10), 'calendar', 25)).toBe('2월 1일 ~ 2월 28일')
   })
 })

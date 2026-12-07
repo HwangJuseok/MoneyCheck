@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { startApp } from './data/bootstrap'
 import { useApp } from './data/appStore'
 import { Toasts } from './components/Toasts'
+import { useLaunchSplash, useStartupFailed } from './hooks/useLaunchSplash'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { preloadOcr } from './ocr/preload'
 import { LoginScreen } from './screens/LoginScreen'
@@ -27,6 +28,9 @@ function App() {
   useThemeEffect()
   useEffect(() => startApp(), [])
   const phase = usePhase()
+  // Home-screen app: keep the launch screen (index.html) up until the first screen is ready, then fade it out.
+  const startupFailed = useStartupFailed()
+  useLaunchSplash(phase !== 'splash' || startupFailed)
   // Signed in (or demo) → fetch the OCR recognition data in the background once (src/ocr/preload.ts).
   useEffect(() => {
     if (phase === 'main') preloadOcr()

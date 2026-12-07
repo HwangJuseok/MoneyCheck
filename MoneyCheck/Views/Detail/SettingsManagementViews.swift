@@ -21,6 +21,8 @@ struct SettingsHubView: View {
     @State private var budgetAmount = 0.0
     @State private var salaryDayDate = Date()
     @State private var showingBudgetSaved = false
+    /// 그룹별 보고 있는 달 예산 입력값 (쉼표 표시 문자열, 빈칸 = 지정 없음 → 기본 월 예산 사용)
+    @State private var groupBudgetTexts: [UUID: String] = [:]
 
     var body: some View {
         ScrollView {
@@ -42,6 +44,7 @@ struct SettingsHubView: View {
             let config = viewModel.getMonthlyConfig(for: viewModel.currentDate)
             budgetAmount = config.budget
             salaryDayDate = config.salaryDay
+            loadGroupBudgetTexts()
             updateNotificationSchedule()
         }
         .onChange(of: notificationsEnabled) { _, value in
@@ -74,7 +77,8 @@ struct SettingsHubView: View {
             settingsSectionTitle("관리")
             VStack(spacing: 1) {
             NavigationLink { CategoryManagementView(viewModel: viewModel) } label: { SettingsRow(title: "카테고리 관리", icon: "square.grid.2x2.fill") }
-            NavigationLink { PaymentSourceManagementView(viewModel: viewModel) } label: { SettingsRow(title: "결제수단 관리", icon: "creditcard.fill") }
+            NavigationLink { PaymentGroupManagementView(viewModel: viewModel) } label: { SettingsRow(title: "그룹 관리", icon: "square.stack.3d.up.fill") }
+            NavigationLink { PaymentSourceManagementView(viewModel: viewModel) } label: { SettingsRow(title: "분류 관리", icon: "creditcard.fill") }
             NavigationLink { RecurringManagementView(viewModel: viewModel) } label: { SettingsRow(title: "반복 관리", icon: "repeat") }
             NavigationLink { SavingsManagementView(viewModel: viewModel) } label: { SettingsRow(title: "저축 관리", icon: "banknote.fill") }
             NavigationLink { CalendarSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "캘린더 설정", icon: "calendar") }
@@ -99,8 +103,14 @@ struct SettingsHubView: View {
                 }
                 DatePicker("기준 월급날", selection: $salaryDayDate, displayedComponents: .date)
                     .environment(\.locale, Locale(identifier: "ko_KR"))
+                    .disabled(viewModel.budgetPeriodBasis == .calendar)
+                budgetBasisPicker
+                if !viewModel.paymentGroups.isEmpty {
+                    groupBudgetRows
+                }
                 Button("설정 저장") {
                     viewModel.updateMonthlyConfig(yearMonth: viewModel.currentDate.yearMonthString, budget: budgetAmount, salaryDay: salaryDayDate)
+                    saveGroupBudgets()
                     showingBudgetSaved = true
                 }
                 .foregroundColor(SettingsTheme.accent)
@@ -109,6 +119,114 @@ struct SettingsHubView: View {
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 22).fill(SettingsTheme.surface))
         }
+    }
+
+    /// 예산 기간 기준 (가계부 공유 설정, 고르면 바로 저장)
+    private var budgetBasisBinding: Binding<BudgetPeriodBasis> {
+        Binding(
+            get: { viewModel.budgetPeriodBasis },
+            set: { newValue in viewModel.setBudgetPeriodBasis(newValue) }
+        )
+    }
+
+    private var budgetBasisPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("예산 기간 기준").foregroundColor(.primary)
+            Picker("예산 기간 기준", selection: budgetBasisBinding) {
+                ForEach(BudgetPeriodBasis.allCases) { basis in
+                    Text(basis.label).tag(basis)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text("가족 모두에게 적용돼요")
+                .font(.caption)
+                .foregroundColor(SettingsTheme.secondary)
+        }
+        .padding(.top, 4)
+    }
+
+    /// 그룹별 보고 있는 달 예산. 빈칸이면 그룹 기본 월 예산을 씁니다. ("설정 저장"으로 저장)
+    private var groupBudgetRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("그룹 예산")
+                .foregroundColor(.primary)
+                .padding(.top, 4)
+            ForEach(viewModel.paymentGroups) { group in
+                groupBudgetRow(group)
+            }
+            Text("빈칸이면 그룹의 기본 월 예산을 써요")
+                .font(.caption)
+                .foregroundColor(SettingsTheme.secondary)
+        }
+    }
+
+    private func groupBudgetRow(_ group: PaymentGroup) -> some View {
+        let groupID = group.id
+        let hasOverride = !(groupBudgetTexts[groupID] ?? "").isEmpty
+        return HStack(spacing: 8) {
+            Circle()
+                .fill(group.color)
+                .frame(width: 10, height: 10)
+            Text(group.name)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+            Spacer()
+            TextField(defaultBudgetPlaceholder(group), text: groupBudgetBinding(groupID))
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 110)
+            Text("원").foregroundColor(SettingsTheme.secondary)
+            if hasOverride {
+                Button("기본값 사용") {
+                    useDefaultGroupBudget(groupID)
+                }
+                .font(.caption)
+                .foregroundColor(SettingsTheme.accent)
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func defaultBudgetPlaceholder(_ group: PaymentGroup) -> String {
+        group.defaultBudget > 0 ? Int(group.defaultBudget).formatted() : "미설정"
+    }
+
+    private func groupBudgetBinding(_ groupID: UUID) -> Binding<String> {
+        Binding(
+            get: { groupBudgetTexts[groupID] ?? "" },
+            set: { newValue in
+                let digits = newValue.filter(\.isNumber)
+                groupBudgetTexts[groupID] = Int(digits).map { $0.formatted() } ?? ""
+            }
+        )
+    }
+
+    /// 보고 있는 달의 그룹별 지정 예산을 입력칸에 채웁니다 (지정이 없으면 빈칸).
+    private func loadGroupBudgetTexts() {
+        let yearMonth = viewModel.currentDate.yearMonthString
+        var texts: [UUID: String] = [:]
+        for group in viewModel.paymentGroups {
+            if let value = viewModel.groupBudgetOverride(groupID: group.id, yearMonth: yearMonth) {
+                texts[group.id] = Int(value).formatted()
+            }
+        }
+        groupBudgetTexts = texts
+    }
+
+    /// 입력칸 값을 그 달 그룹 예산으로 저장합니다. 빈칸이면 지정 해제(기본 월 예산 사용).
+    private func saveGroupBudgets() {
+        let yearMonth = viewModel.currentDate.yearMonthString
+        for group in viewModel.paymentGroups where !group.isDeleted && group.modelContext != nil {
+            let digits = (groupBudgetTexts[group.id] ?? "").filter(\.isNumber)
+            let budget: Double? = digits.isEmpty ? nil : Double(digits)
+            viewModel.setGroupBudget(groupID: group.id, yearMonth: yearMonth, budget: budget)
+        }
+    }
+
+    /// "기본값 사용": 그 달 지정을 바로 해제합니다 (행은 지우지 않고 budget = nil).
+    private func useDefaultGroupBudget(_ groupID: UUID) {
+        groupBudgetTexts[groupID] = nil
+        viewModel.setGroupBudget(groupID: groupID, yearMonth: viewModel.currentDate.yearMonthString, budget: nil)
     }
 
     @ViewBuilder
@@ -844,7 +962,7 @@ struct RecurringEditorView: View {
     @State private var type: TransactionType = .expense
     /// 카테고리 키: 기본 카테고리 rawValue 또는 "custom:<uuid 소문자>"
     @State private var categoryKey: String = CategoryType.food.rawValue
-    /// 결제수단 id (nil = 미지정)
+    /// 분류(결제수단) id (nil = 미지정)
     @State private var paymentSourceID: UUID?
 
     init(viewModel: BudgetViewModel) {
@@ -912,9 +1030,9 @@ struct RecurringEditorView: View {
     }
 
     private var paymentSourcePicker: some View {
-        Picker("결제수단", selection: $paymentSourceID) {
+        Picker("분류", selection: $paymentSourceID) {
             Text("미지정").tag(UUID?.none)
-            ForEach(viewModel.paymentSources) { source in
+            ForEach(viewModel.displayOrderedPaymentSources) { source in
                 Text(source.name).tag(Optional(source.id))
             }
         }

@@ -83,3 +83,9 @@
 .caption[data-over] {
   color: var(--danger);
 }
+
+.captionLink {
+  font: inherit;
+  font-weight: 700;
+  color: var(--accent);
+}

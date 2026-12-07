@@ -87,6 +87,24 @@ describe('backup', () => {
     expect(data.settings).toMatchObject({ theme: 'Pink', calendarStartWeekday: 2, showYearlyTotal: false })
   })
 
+  it('old files have no group data: paymentGroups / householdSettings null, sources without group', () => {
+    const data = fromBackupJson(OLD_IOS_BACKUP, { householdId: 'H1', nowMs: NOW })
+    expect(data.paymentGroups).toBeNull()
+    expect(data.groupBudgets).toEqual([])
+    expect(data.householdSettings).toBeNull()
+    const withSources = fromBackupJson(
+      JSON.stringify({
+        transactions: [],
+        categories: [],
+        savingsAccounts: [],
+        paymentSources: [{ id: 'AAAAAAAA-0000-4000-8000-000000000001', name: '현금', colorHex: '#FECA57', sortOrder: 0 }],
+      }),
+      { nowMs: NOW },
+    )
+    expect(withSources.paymentGroups).toBeNull()
+    expect(withSources.paymentSources[0]).toMatchObject({ id: 'aaaaaaaa-0000-4000-8000-000000000001', groupId: null })
+  })
+
   it('reads a savings account id (lowercased) when present', () => {
     const data = fromBackupJson(
       JSON.stringify({
@@ -152,7 +170,7 @@ describe('backup', () => {
     const live = state.transactions.filter((t) => !t.deleted)
     expect(back.transactions).toEqual(live.map((t) => ({ ...t, clientUpdatedMs: NOW })))
     expect(back.categories).toEqual(state.categories.map((c) => ({ ...c, clientUpdatedMs: NOW })))
-    expect(back.paymentSources).toEqual(state.paymentSources.map((p) => ({ ...p, clientUpdatedMs: NOW })))
+    expect(back.paymentSources).toEqual(state.paymentSources.map((p) => ({ ...p, groupId: null, clientUpdatedMs: NOW })))
     expect(raw.savingsAccounts[0].id).toBe('s1')
     expect(back.savingsAccounts).toEqual(state.savingsAccounts.map((s) => ({ ...s, clientUpdatedMs: NOW })))
     // Feb has no 31st: stored as the last day, which budgetPeriod treats the same way.
@@ -160,5 +178,102 @@ describe('backup', () => {
       { yearMonth: '2026-02', salaryDay: 28, budget: 800000, deleted: false, clientUpdatedMs: NOW },
       { yearMonth: '2026-12', salaryDay: 10, budget: 2000000, deleted: false, clientUpdatedMs: NOW },
     ])
+  })
+})
+
+describe('backup with groups (GROUPS_PLAN §4)', () => {
+  const G1 = '99999999-0000-4000-8000-000000000001'
+  const G2 = '99999999-0000-4000-8000-000000000002'
+  const GD = '99999999-0000-4000-8000-0000000000dd'
+  const S1 = 'bbbbbbbb-0000-4000-8000-000000000001'
+  const S2 = 'bbbbbbbb-0000-4000-8000-000000000002'
+  const S3 = 'bbbbbbbb-0000-4000-8000-000000000003'
+
+  const state: BackupState = {
+    transactions: [],
+    categories: [],
+    savingsAccounts: [],
+    monthlyConfigs: [],
+    paymentSources: [
+      { id: S1, name: '주석카드', colorHex: '#FF6B6B', sortOrder: 0, groupId: G1, deleted: false, clientUpdatedMs: 1 },
+      { id: S2, name: '현금', colorHex: '#FECA57', sortOrder: 1, groupId: null, deleted: false, clientUpdatedMs: 1 },
+      { id: S3, name: '옛카드', colorHex: '#2E86DE', sortOrder: 2, groupId: GD, deleted: false, clientUpdatedMs: 1 },
+    ],
+    paymentGroups: [
+      { id: G1, name: '주석', colorHex: '#10B981', sortOrder: 0, defaultBudget: 500_000, deleted: false, clientUpdatedMs: 1 },
+      { id: G2, name: '예주', colorHex: '#E84393', sortOrder: 1, defaultBudget: 0, deleted: false, clientUpdatedMs: 1 },
+      { id: GD, name: '지운그룹', colorHex: '#000000', sortOrder: 2, defaultBudget: 1, deleted: true, clientUpdatedMs: 1 },
+    ],
+    groupBudgets: [
+      { groupId: G1, yearMonth: '2026-12', budget: 300_000, deleted: false, clientUpdatedMs: 1 },
+      { groupId: G1, yearMonth: '2026-11', budget: null, deleted: false, clientUpdatedMs: 1 },
+      { groupId: G2, yearMonth: '2026-12', budget: 0, deleted: false, clientUpdatedMs: 1 },
+      { groupId: GD, yearMonth: '2026-12', budget: 5, deleted: false, clientUpdatedMs: 1 },
+    ],
+    householdSettings: [
+      { key: 'budget_period_basis', value: 'calendar', deleted: false, clientUpdatedMs: 1 },
+      { key: 'gone', value: 'x', deleted: true, clientUpdatedMs: 1 },
+    ],
+    settings: null,
+  }
+
+  it('writes the new optional fields with iOS names', () => {
+    const raw = JSON.parse(toBackupJson(state))
+    expect(raw.paymentGroups).toEqual([
+      { id: G1, name: '주석', colorHex: '#10B981', sortOrder: 0, defaultBudget: 500_000 },
+      { id: G2, name: '예주', colorHex: '#E84393', sortOrder: 1, defaultBudget: 0 },
+    ])
+    // Null budgets and budgets of groups not in the file are left out.
+    expect(raw.groupBudgets).toEqual([
+      { groupID: G1, yearMonth: '2026-12', budget: 300_000 },
+      { groupID: G2, yearMonth: '2026-12', budget: 0 },
+    ])
+    expect(raw.householdSettings).toEqual([{ key: 'budget_period_basis', value: 'calendar' }])
+    // A source of a deleted group is written without a group.
+    expect(raw.paymentSources.map((p: { groupID: string | null }) => p.groupID)).toEqual([G1, null, null])
+  })
+
+  it('round trips groups, group budgets and settings', () => {
+    const back = fromBackupJson(toBackupJson(state), { householdId: 'h', nowMs: NOW })
+    expect(back.paymentGroups).toEqual(state.paymentGroups!.filter((g) => !g.deleted).map((g) => ({ ...g, clientUpdatedMs: NOW })))
+    expect(back.groupBudgets).toEqual([
+      { groupId: G1, yearMonth: '2026-12', budget: 300_000, deleted: false, clientUpdatedMs: NOW },
+      { groupId: G2, yearMonth: '2026-12', budget: 0, deleted: false, clientUpdatedMs: NOW },
+    ])
+    expect(back.householdSettings).toEqual([{ key: 'budget_period_basis', value: 'calendar', deleted: false, clientUpdatedMs: NOW }])
+    expect(back.paymentSources.map((p) => p.groupId)).toEqual([G1, null, null])
+  })
+
+  it('without group state the file keeps the old shape', () => {
+    const raw = JSON.parse(toBackupJson({ ...state, paymentGroups: undefined, groupBudgets: undefined, householdSettings: undefined }))
+    expect('paymentGroups' in raw).toBe(false)
+    expect('groupBudgets' in raw).toBe(false)
+    expect('householdSettings' in raw).toBe(false)
+    expect(raw.paymentSources.some((p: object) => 'groupID' in p)).toBe(false)
+    expect(fromBackupJson(JSON.stringify(raw)).paymentGroups).toBeNull()
+  })
+
+  it('reads uppercase iOS ids, dedupes and skips invalid rows', () => {
+    const data = fromBackupJson(
+      JSON.stringify({
+        transactions: [],
+        categories: [],
+        savingsAccounts: [],
+        paymentSources: [{ id: S1.toUpperCase(), name: '카드', colorHex: '#FF6B6B', sortOrder: 0, groupID: G1.toUpperCase() }],
+        paymentGroups: [{ id: G1.toUpperCase(), name: '주석', colorHex: '#10B981', sortOrder: 0, defaultBudget: -5 }],
+        groupBudgets: [
+          { groupID: G1.toUpperCase(), yearMonth: '2026-12', budget: 1 },
+          { groupID: G1, yearMonth: '2026-12', budget: 2 },
+          { groupID: G1, yearMonth: '2026/12', budget: 3 },
+          { yearMonth: '2026-11', budget: 4 },
+        ],
+        householdSettings: [{ key: '', value: 'x' }, { key: 'budget_period_basis', value: 'salary' }],
+      }),
+      { nowMs: NOW },
+    )
+    expect(data.paymentSources[0].groupId).toBe(G1)
+    expect(data.paymentGroups).toEqual([{ id: G1, name: '주석', colorHex: '#10B981', sortOrder: 0, defaultBudget: 0, deleted: false, clientUpdatedMs: NOW }])
+    expect(data.groupBudgets).toEqual([{ groupId: G1, yearMonth: '2026-12', budget: 2, deleted: false, clientUpdatedMs: NOW }])
+    expect(data.householdSettings).toEqual([{ key: 'budget_period_basis', value: 'salary', deleted: false, clientUpdatedMs: NOW }])
   })
 })

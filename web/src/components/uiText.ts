@@ -8,12 +8,16 @@ export function monthTitle(date: Date, today: Date = new Date()): string {
   return date.getFullYear() === today.getFullYear() ? `${month}월` : `${date.getFullYear()}년 ${month}월`
 }
 
-/** iOS DashboardView.budgetCaption. */
-export function budgetCaption(status: BudgetStatus): string {
+/**
+ * iOS DashboardView.budgetCaption. `groupName` (group tab) prefixes the caption: "주석 예산 64% 사용 · …".
+ * A budget of 0 (not set) reads "예산이 설정되지 않았어요" either way.
+ */
+export function budgetCaption(status: BudgetStatus, groupName?: string): string {
   if (status.budget <= 0) return '예산이 설정되지 않았어요'
   const percent = Math.round(status.progress * 100)
-  if (status.remaining >= 0) return `예산 ${percent}% 사용 · 남은 금액 ${formatNumber(status.remaining)}원`
-  return `예산 ${percent}% 사용 · ${formatNumber(-status.remaining)}원 초과`
+  const title = groupName ? `${groupName} 예산` : '예산'
+  if (status.remaining >= 0) return `${title} ${percent}% 사용 · 남은 금액 ${formatNumber(status.remaining)}원`
+  return `${title} ${percent}% 사용 · ${formatNumber(-status.remaining)}원 초과`
 }
 
 /** "+12,000원" / "-12,000원" (iOS TransactionListRow.amountText). */

@@ -122,13 +122,16 @@ final class SyncService {
     }
 
     /// 가계부에 합쳐질 이 기기의 레코드 수 ("이 기기의 N건이 합쳐집니다" 안내용)
-    /// 내역 + 사용자 카테고리 + 결제수단 + 저축 계좌 + 사용자가 바꾼 월별 설정
+    /// 내역 + 사용자 카테고리 + 분류 + 저축 계좌 + 사용자가 바꾼 월별 설정 + 그룹 + 그룹 달별 예산 + 가계부 설정
     var localRecordCount: Int {
         viewModel.transactions.count
             + viewModel.categories.count
             + viewModel.paymentSources.count
             + viewModel.savingsAccounts.count
             + viewModel.monthlyConfigs.filter { $0.needsSync || $0.modifiedMs > 0 }.count
+            + viewModel.paymentGroups.count
+            + viewModel.groupBudgets.count
+            + viewModel.householdSettings.count
     }
 
     /// 이 기기의 내역 수
@@ -174,6 +177,10 @@ final class SyncService {
     static let cursorDefaultsKey = "mc.sync.cursor"
     /// UserDefaults: 이 기기가 가계부에 한 번이라도 연결된 적 있는지 (Bool). 로그아웃·나가기 뒤에도 true로 유지합니다.
     static let everLinkedDefaultsKey = "mc.sync.everLinked"
+    /// UserDefaults: 이 기기가 받아 둔 서버 데이터 형식 버전 (Int). 없으면 0 (docs/GROUPS_PLAN.md §5 스키마 올림)
+    static let schemaVersionDefaultsKey = "mc.sync.schemaVersion"
+    /// 현재 형식 버전. 2 = 그룹(payment_groups, group_budgets, household_settings, payment_sources.group_id)
+    static let currentSchemaVersion = 2
     /// 포그라운드 폴링 간격
     static let pollIntervalSeconds = 20
     /// 로컬 변경 후 디바운스 (ms)
@@ -222,10 +229,22 @@ final class SyncService {
         return value
     }
 
-    /// 가계부 연결 기록 저장. 한 번이라도 연결되면 everLinked = true
+    /// 기기가 받아 둔 서버 데이터 형식 버전 (없으면 0)
+    private var storedSchemaVersion: Int {
+        get {
+            UserDefaults.standard.integer(forKey: Self.schemaVersionDefaultsKey)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.schemaVersionDefaultsKey)
+        }
+    }
+
+    /// 가계부 연결 기록 저장. 한 번이라도 연결되면 everLinked = true.
+    /// 연결 시점에는 pull(null)로 전체를 받으므로 형식 버전도 현재 값으로 기록합니다.
     private func recordLinkedHousehold(_ householdID: String) {
         UserDefaults.standard.set(householdID, forKey: BudgetViewModel.syncHouseholdIDDefaultsKey)
         UserDefaults.standard.set(true, forKey: Self.everLinkedDefaultsKey)
+        storedSchemaVersion = Self.currentSchemaVersion
     }
 
     /// 기기의 동기화 대상 데이터와 연결 기록·cursor를 지웁니다. everLinked는 true로 남깁니다.
@@ -331,6 +350,8 @@ final class SyncService {
         if isLinkedToHousehold {
             wipeLocalHouseholdData()
         }
+        // 선택 탭(mc.selectedGroupKey)은 로그아웃 때 지웁니다.
+        viewModel.selectGroupTab(BudgetViewModel.allGroupKey)
         household = nil
         status = SupabaseConfig.isConfigured ? .needsLogin : .notConfigured
         return .signedOut
@@ -408,6 +429,20 @@ final class SyncService {
         status = .syncing
         var appliedRemote = false
         do {
+            // 0. 스키마 올림 (docs/GROUPS_PLAN.md §5): 이전 버전에서 이미 가계부에 연결된 기기는 그룹 데이터와
+            //    분류의 group_id를 받은 적이 없으므로, 올리기 전에 pull(null)을 한 번 더 받아 적용합니다(cursor 유지).
+            //    가계부가 없거나 바뀌었으면 건너뜁니다(아래 연결/전환 처리가 전체를 받고 버전을 기록함).
+            if storedSchemaVersion < Self.currentSchemaVersion, let linkedID = storedHouseholdID {
+                if let full = try await fetchPull(since: nil),
+                   full.householdID.lowercased() == linkedID,
+                   storedHouseholdID == linkedID {
+                    try applyPull(full)
+                    appliedRemote = true
+                    try fillMissingGroupIDs(from: full.paymentSources)
+                    storedSchemaVersion = Self.currentSchemaVersion
+                }
+            }
+
             // 1. pull_changes(cursor)
             let cursor = storedCursor
             guard var pull = try await fetchPull(since: cursor) else {
@@ -524,9 +559,18 @@ final class SyncService {
 
     // MARK: 1. 원격 변경 적용
 
+    /// 적용 순서: payment_groups → payment_sources → 기존 나머지 → group_budgets → household_settings
     private func applyPull(_ pull: PullResponse) throws {
         var tombstones = try tombstoneIndex()
 
+        try mergeRows(
+            pull.paymentGroups,
+            table: SyncTable.paymentGroups,
+            key: { (item: PaymentGroup) -> String in item.id.uuidString },
+            tombstones: &tombstones,
+            create: { SyncMapper.makePaymentGroup(from: $0) },
+            update: { SyncMapper.applyPaymentGroup($0, to: $1) }
+        )
         try mergeRows(
             pull.paymentSources,
             table: SyncTable.paymentSources,
@@ -567,8 +611,48 @@ final class SyncService {
             create: { SyncMapper.makeTransaction(from: $0) },
             update: { SyncMapper.applyTransaction($0, to: $1) }
         )
+        try mergeRows(
+            pull.groupBudgets,
+            table: SyncTable.groupBudgets,
+            key: { (item: GroupBudget) -> String in item.groupID.uuidString.lowercased() + "|" + item.yearMonth },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeGroupBudget(from: $0) },
+            update: { SyncMapper.applyGroupBudget($0, to: $1) }
+        )
+        try mergeRows(
+            pull.householdSettings,
+            table: SyncTable.householdSettings,
+            key: { (item: HouseholdSetting) -> String in item.settingKey },
+            tombstones: &tombstones,
+            create: { SyncMapper.makeHouseholdSetting(from: $0) },
+            update: { SyncMapper.applyHouseholdSetting($0, to: $1) }
+        )
 
         try context.save()
+    }
+
+    /// 스키마 올림 전용: 로컬이 dirty(더 최신)라 덮어쓰지 않은 분류도, 로컬 groupID가 nil이고
+    /// 원격 group_id가 있으면 groupID만 채웁니다. (이전 버전은 group_id를 받은 적이 없어 nil로 올리면 소속이 지워짐)
+    /// 변경 표시는 하지 않습니다(이미 dirty면 다음 upsert에 채운 값이 함께 올라감).
+    private func fillMissingGroupIDs(from rows: [PaymentSourceDTO]) throws {
+        var remoteGroupIDs: [String: UUID] = [:]
+        for row in rows where !row.deleted {
+            if let groupID = SyncMapper.uuid(row.groupID) {
+                remoteGroupIDs[row.syncKey.lowercased()] = groupID
+            }
+        }
+        guard !remoteGroupIDs.isEmpty else { return }
+        let locals = try context.fetch(FetchDescriptor<PaymentSource>())
+        var changed = false
+        for item in locals where item.groupID == nil {
+            if let groupID = remoteGroupIDs[item.id.uuidString.lowercased()] {
+                item.groupID = groupID
+                changed = true
+            }
+        }
+        if changed {
+            try context.save()
+        }
     }
 
     /// "테이블|소문자 id" → 묘비들
@@ -668,7 +752,9 @@ final class SyncService {
 
     private static func keyColumn(for table: String) -> String? {
         switch table {
-        case SyncTable.transactions, SyncTable.categories, SyncTable.paymentSources, SyncTable.savingsAccounts:
+        case SyncTable.transactions, SyncTable.categories, SyncTable.paymentSources, SyncTable.savingsAccounts,
+             SyncTable.paymentGroups:
+            // group_budgets / household_settings는 행을 지우지 않으므로 묘비가 없습니다.
             return "id"
         case SyncTable.monthlyConfigs:
             return "year_month"
@@ -760,8 +846,15 @@ final class SyncService {
         var skipped = 0
     }
 
-    /// 다섯 테이블의 dirty 행을 올립니다.
+    /// 여덟 테이블의 dirty 행을 올립니다.
+    /// 순서: payment_groups → payment_sources → 기존 나머지 → group_budgets → household_settings
     private func pushAllDirty(householdID: String) async throws -> PushCount {
+        let groupsCount = try await pushDirty(
+            table: SyncTable.paymentGroups,
+            onConflict: "household_id,id",
+            key: { (item: PaymentGroup) -> String in item.id.uuidString },
+            makeRow: { SyncMapper.paymentGroupDTO(from: $0, householdID: householdID) }
+        )
         let sourcesCount = try await pushDirty(
             table: SyncTable.paymentSources,
             onConflict: "household_id,id",
@@ -792,9 +885,25 @@ final class SyncService {
             key: { (item: Transaction) -> String in item.id.uuidString },
             makeRow: { SyncMapper.transactionDTO(from: $0, householdID: householdID) }
         )
+        let groupBudgetsCount = try await pushDirty(
+            table: SyncTable.groupBudgets,
+            onConflict: "household_id,group_id,year_month",
+            key: { (item: GroupBudget) -> String in item.groupID.uuidString.lowercased() + "|" + item.yearMonth },
+            makeRow: { SyncMapper.groupBudgetDTO(from: $0, householdID: householdID) }
+        )
+        let settingsCount = try await pushDirty(
+            table: SyncTable.householdSettings,
+            onConflict: "household_id,key",
+            key: { (item: HouseholdSetting) -> String in item.settingKey },
+            makeRow: { SyncMapper.householdSettingDTO(from: $0, householdID: householdID) }
+        )
+        let counts = [
+            groupsCount, sourcesCount, categoriesCount, configsCount, accountsCount,
+            transactionsCount, groupBudgetsCount, settingsCount
+        ]
         return PushCount(
-            sent: sourcesCount.sent + categoriesCount.sent + configsCount.sent + accountsCount.sent + transactionsCount.sent,
-            skipped: sourcesCount.skipped + categoriesCount.skipped + configsCount.skipped + accountsCount.skipped + transactionsCount.skipped
+            sent: counts.reduce(0) { $0 + $1.sent },
+            skipped: counts.reduce(0) { $0 + $1.skipped }
         )
     }
 
@@ -862,6 +971,9 @@ final class SyncService {
             + dirtyCount(PaymentSource.self)
             + dirtyCount(MonthlyConfig.self)
             + dirtyCount(SavingsAccount.self)
+            + dirtyCount(PaymentGroup.self)
+            + dirtyCount(GroupBudget.self)
+            + dirtyCount(HouseholdSetting.self)
     }
 
     private func dirtyCount<Model: PersistentModel & SyncTrackable>(_ type: Model.Type) -> Int {
@@ -994,6 +1106,8 @@ final class SyncService {
             household = nil
             storedCursor = nil
         }
+        // 선택 탭(mc.selectedGroupKey)은 나가기 때 지웁니다.
+        viewModel.selectGroupTab(BudgetViewModel.allGroupKey)
         status = .needsHousehold
         return .left
     }

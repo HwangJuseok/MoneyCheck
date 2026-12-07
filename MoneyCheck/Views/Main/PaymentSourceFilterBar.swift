@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 메인 화면 결제수단 필터 칩 바.
-/// "전체" 칩 + 결제수단별 칩 + (미지정 내역이 있으면) "미지정" 칩.
-/// "전체" 칩은 숨긴 칩이 없을 때만 켜져 보이고, 누르면 모두 숨김과 전부 표시를 오갑니다.
-/// 결제수단이 1개 이상 있을 때만 화면에 넣어 주세요. (docs/SYNC_CONTRACT.md §4 칩 동작)
+/// 메인 화면 분류(결제수단) 필터 칩 바.
+/// "전체" 칩 + 지금 탭의 분류 칩 + ([전체] 탭이고 미지정 내역이 있으면) "미지정" 칩.
+/// "전체" 칩은 지금 탭에서 숨긴 칩이 없을 때만 켜져 보이고, 누르면 모두 숨김과 전부 표시를 오갑니다.
+/// [전체] 탭에서는 분류가 1개 이상 있을 때만, 그룹 탭에서는 항상 화면에 넣어 주세요.
+/// 그룹 탭에 분류가 하나도 없으면 칩 대신 안내 문구를 보여 줍니다. (docs/SYNC_CONTRACT.md §4 칩 동작·그룹 탭)
 public struct PaymentSourceFilterBar: View {
     var viewModel: BudgetViewModel
 
@@ -12,13 +13,21 @@ public struct PaymentSourceFilterBar: View {
     }
 
     public var body: some View {
+        if viewModel.isSelectedGroupEmpty {
+            emptyGroupHint
+        } else {
+            chipRow
+        }
+    }
+
+    private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 allChip
-                ForEach(viewModel.paymentSources) { source in
+                ForEach(viewModel.tabPaymentSources) { source in
                     sourceChip(source)
                 }
-                if viewModel.hasUnassignedTransactions {
+                if showsUnassignedChip {
                     unassignedChip
                 }
             }
@@ -26,6 +35,22 @@ public struct PaymentSourceFilterBar: View {
             .padding(.vertical, 2)
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.hiddenPaymentSourceKeys)
+    }
+
+    /// "미지정" 칩은 [전체] 탭에서, 미지정 내역이 있을 때만
+    private var showsUnassignedChip: Bool {
+        viewModel.selectedPaymentGroup == nil && viewModel.hasUnassignedTransactions
+    }
+
+    /// 그룹 탭에 분류가 하나도 없을 때 칩 대신 보여 주는 안내
+    private var emptyGroupHint: some View {
+        Text("이 그룹에 분류가 없어요")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(.appSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 28)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 2)
     }
 
     private var allChip: some View {

@@ -68,8 +68,8 @@ export function OcrEditDialog({ item, onSave, onCancel }: OcrEditDialogProps) {
         </div>
 
         <div className={styles.field}>
-          <span className={styles.caption}>결제수단</span>
-          <ChipRow label="결제수단" wrap>
+          <span className={styles.caption}>분류</span>
+          <ChipRow label="분류 선택" wrap>
             <Chip label="미지정" selected={!sourceSelected} onClick={() => update({ paymentSourceId: null })} />
             {sources.map((s) => {
               const id = s.id.toLowerCase()

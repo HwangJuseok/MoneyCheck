@@ -20,7 +20,7 @@ public struct DashboardView: View {
         .padding(.vertical, 12)
     }
 
-    /// 대시보드 금액은 모두 결제수단 필터를 적용합니다. (docs/SYNC_CONTRACT.md §4 필터 적용 범위)
+    /// 대시보드 금액은 모두 지금 탭의 분류 필터를 적용합니다. (docs/SYNC_CONTRACT.md §4 필터 적용 범위)
     private var summaryRows: some View {
         let targetDate = viewModel.currentDate
         let totalExp = viewModel.totalExpense(for: targetDate, scope: .filtered)
@@ -70,15 +70,18 @@ public struct DashboardView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// 그룹 탭이면 "<그룹 이름> 예산 N% 사용 · …". 예산이 0(미설정)이면 "예산이 설정되지 않았어요".
+    /// (status는 budgetStatus(for:scope: .filtered)라 그룹 탭이면 그 그룹의 그 달 예산·사용액입니다.)
     private func budgetCaption(_ status: BudgetStatus) -> String {
         guard status.budget > 0 else {
             return "예산이 설정되지 않았어요"
         }
         let percent = Int((status.progress * 100).rounded())
+        let title = viewModel.selectedPaymentGroup.map { "\($0.name) 예산" } ?? "예산"
         if status.remaining >= 0 {
-            return "예산 \(percent)% 사용 · 남은 금액 \(Int(status.remaining).formatted())원"
+            return "\(title) \(percent)% 사용 · 남은 금액 \(Int(status.remaining).formatted())원"
         } else {
-            return "예산 \(percent)% 사용 · \(Int(-status.remaining).formatted())원 초과"
+            return "\(title) \(percent)% 사용 · \(Int(-status.remaining).formatted())원 초과"
         }
     }
 

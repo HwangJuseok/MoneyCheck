@@ -25,6 +25,10 @@ export function SettingsBackupGroup() {
       savingsAccounts: s.savingsAccounts,
       paymentSources: s.paymentSources,
       monthlyConfigs: s.monthlyConfigs,
+      // Groups go into the file too (GROUPS_PLAN §4): paymentGroups / groupBudgets / householdSettings keys.
+      paymentGroups: s.paymentGroups,
+      groupBudgets: s.groupBudgets,
+      householdSettings: s.householdSettings,
     })
     downloadTextFile(BACKUP_FILE_NAME, json)
     actions().showToast('백업 파일을 저장했어요')
@@ -86,6 +90,7 @@ export function SettingsBackupGroup() {
             categories: pending.categories.length,
             paymentSources: pending.paymentSources.length,
             savingsAccounts: pending.savingsAccounts.length,
+            paymentGroups: pending.paymentGroups?.length ?? 0,
           })}`}
           confirmLabel={busy ? '합치는 중…' : '합치기'}
           busy={busy}

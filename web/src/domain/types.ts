@@ -62,9 +62,51 @@ export interface PaymentSource {
   name: string
   colorHex: string
   sortOrder: number
+  /**
+   * Group (lowercase uuid) this source belongs to. null / undefined / an id of a missing or deleted group
+   * = no group (docs/GROUPS_PLAN.md). Optional so older literals stay valid; rows always carry it.
+   */
+  groupId?: string | null
   deleted: boolean
   clientUpdatedMs: number
 }
+
+/** 그룹 (payment_groups): the level above payment sources ("분류"). */
+export interface PaymentGroup {
+  id: string
+  name: string
+  colorHex: string
+  sortOrder: number
+  /** Default monthly budget of the group. 0 = not set. */
+  defaultBudget: number
+  deleted: boolean
+  clientUpdatedMs: number
+}
+
+/** Per-month budget of a group (group_budgets). Rows are never deleted: budget null = no override that month. */
+export interface GroupBudget {
+  /** Lowercase group uuid. */
+  groupId: string
+  /** 'yyyy-MM' */
+  yearMonth: string
+  budget: number | null
+  deleted: boolean
+  clientUpdatedMs: number
+}
+
+/** Household-wide key-value setting (household_settings). */
+export interface HouseholdSetting {
+  key: string
+  value: string
+  deleted: boolean
+  clientUpdatedMs: number
+}
+
+/** household_settings key of the budget period basis. */
+export const BUDGET_PERIOD_BASIS_KEY = 'budget_period_basis'
+export const BUDGET_PERIOD_BASES = ['salary', 'calendar'] as const
+/** 'salary' = salary-day period (default), 'calendar' = 1st to last day of the month. */
+export type BudgetPeriodBasis = (typeof BUDGET_PERIOD_BASES)[number]
 
 export interface MonthlyConfig {
   /** 'yyyy-MM' */
@@ -143,6 +185,35 @@ export interface PaymentSourceRow {
   name: string
   color_hex: string
   sort_order: number
+  group_id: string | null
+  deleted: boolean
+  client_updated_ms: number
+}
+
+export interface PaymentGroupRow {
+  household_id: string
+  id: string
+  name: string
+  color_hex: string
+  sort_order: number
+  default_budget: number
+  deleted: boolean
+  client_updated_ms: number
+}
+
+export interface GroupBudgetRow {
+  household_id: string
+  group_id: string
+  year_month: string
+  budget: number | null
+  deleted: boolean
+  client_updated_ms: number
+}
+
+export interface HouseholdSettingRow {
+  household_id: string
+  key: string
+  value: string
   deleted: boolean
   client_updated_ms: number
 }
@@ -260,11 +331,13 @@ export function paymentSourceFromRow(row: Loose<PaymentSourceRow>): PaymentSourc
     name: str(row.name),
     colorHex: str(row.color_hex, '#8395A7') || '#8395A7',
     sortOrder: num(row.sort_order),
+    groupId: uuidOrNull(row.group_id),
     deleted: bool(row.deleted),
     clientUpdatedMs: num(row.client_updated_ms),
   }
 }
 
+/** Always carries group_id (null = no group), so an upsert never leaves a stale group behind. */
 export function paymentSourceToRow(p: PaymentSource, householdId: string): PaymentSourceRow {
   return {
     household_id: householdId.toLowerCase(),
@@ -272,8 +345,75 @@ export function paymentSourceToRow(p: PaymentSource, householdId: string): Payme
     name: p.name,
     color_hex: p.colorHex,
     sort_order: Math.trunc(p.sortOrder),
+    group_id: p.groupId ? p.groupId.toLowerCase() : null,
     deleted: p.deleted,
     client_updated_ms: Math.trunc(p.clientUpdatedMs),
+  }
+}
+
+export function paymentGroupFromRow(row: Loose<PaymentGroupRow>): PaymentGroup {
+  return {
+    id: str(row.id).toLowerCase(),
+    name: str(row.name),
+    colorHex: str(row.color_hex, '#8395A7') || '#8395A7',
+    sortOrder: num(row.sort_order),
+    defaultBudget: Math.max(0, num(row.default_budget)),
+    deleted: bool(row.deleted),
+    clientUpdatedMs: num(row.client_updated_ms),
+  }
+}
+
+export function paymentGroupToRow(g: PaymentGroup, householdId: string): PaymentGroupRow {
+  return {
+    household_id: householdId.toLowerCase(),
+    id: g.id.toLowerCase(),
+    name: g.name,
+    color_hex: g.colorHex,
+    sort_order: Math.trunc(g.sortOrder),
+    default_budget: Math.max(0, g.defaultBudget),
+    deleted: g.deleted,
+    client_updated_ms: Math.trunc(g.clientUpdatedMs),
+  }
+}
+
+export function groupBudgetFromRow(row: Loose<GroupBudgetRow>): GroupBudget {
+  const budget = row.budget == null ? null : num(row.budget, NaN)
+  return {
+    groupId: str(row.group_id).toLowerCase(),
+    yearMonth: str(row.year_month),
+    budget: budget == null || Number.isNaN(budget) ? null : Math.max(0, budget),
+    deleted: bool(row.deleted),
+    clientUpdatedMs: num(row.client_updated_ms),
+  }
+}
+
+export function groupBudgetToRow(b: GroupBudget, householdId: string): GroupBudgetRow {
+  return {
+    household_id: householdId.toLowerCase(),
+    group_id: b.groupId.toLowerCase(),
+    year_month: b.yearMonth,
+    budget: b.budget == null ? null : Math.max(0, b.budget),
+    deleted: b.deleted,
+    client_updated_ms: Math.trunc(b.clientUpdatedMs),
+  }
+}
+
+export function householdSettingFromRow(row: Loose<HouseholdSettingRow>): HouseholdSetting {
+  return {
+    key: str(row.key),
+    value: str(row.value),
+    deleted: bool(row.deleted),
+    clientUpdatedMs: num(row.client_updated_ms),
+  }
+}
+
+export function householdSettingToRow(s: HouseholdSetting, householdId: string): HouseholdSettingRow {
+  return {
+    household_id: householdId.toLowerCase(),
+    key: s.key,
+    value: s.value,
+    deleted: s.deleted,
+    client_updated_ms: Math.trunc(s.clientUpdatedMs),
   }
 }
 

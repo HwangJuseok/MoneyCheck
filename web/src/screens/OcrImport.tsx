@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Check, ImagePlus, Plus, ScanText } from 'lucide-react'
-import { defaultPaymentSourceId, effectiveHiddenKeys, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
+import { defaultPaymentSourceIdForTab, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
 import { actions, appMode, useApp } from '../data/appStore'
 import { currentSession } from '../data/auth'
 import { analyzeWithCloud, type CloudRunContext } from '../ocr/cloud'
@@ -83,7 +83,13 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
 
     const s = actions()
     const defaultDate = s.selectedDate
-    const sourceId = defaultPaymentSourceId(effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources), s.paymentSources, s.prefs.lastPaymentSourceID)
+    const sourceId = defaultPaymentSourceIdForTab(
+      s.hiddenPaymentSourceKeys,
+      s.paymentSources,
+      s.paymentGroups,
+      s.selectedGroupKey,
+      s.prefs.lastPaymentSourceID,
+    )
     const parsed: OcrItem[] = []
 
     // 1) AI (server). The first failure switches this and the remaining photos to on-device OCR.

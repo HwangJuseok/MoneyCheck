@@ -464,7 +464,7 @@ struct AccountSettingsView: View {
         pendingAction = action
         if sync.isFirstLink {
             mergeConfirmTitle = "이 기기의 내역 \(sync.localTransactionCount)건이 가계부에 합쳐집니다"
-            mergeConfirmMessage = "카테고리·결제수단·저축 계좌를 포함해 모두 \(sync.localRecordCount)건이 올라가요. 계속할까요?"
+            mergeConfirmMessage = "카테고리·그룹·분류·저축 계좌를 포함해 모두 \(sync.localRecordCount)건이 올라가요. 계속할까요?"
         } else if sync.isLinkedToHousehold {
             mergeConfirmTitle = "다른 가계부로 옮길까요?"
             mergeConfirmMessage = "지금 가계부 내역은 이 기기에서 지워지고, 새 가계부 내역을 받아와요."

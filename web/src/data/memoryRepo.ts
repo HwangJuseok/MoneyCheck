@@ -1,7 +1,16 @@
 // In-memory Repo for demo mode and tests. Mimics the server: LWW trigger (older client_updated_ms ignored),
 // soft delete, pull_changes semantics (null → live rows, since → every row updated after it).
 
-import type { CategoryDef, MonthlyConfig, PaymentSource, SavingsAccount, Transaction } from '../domain'
+import type {
+  CategoryDef,
+  GroupBudget,
+  HouseholdSetting,
+  MonthlyConfig,
+  PaymentGroup,
+  PaymentSource,
+  SavingsAccount,
+  Transaction,
+} from '../domain'
 import type { Household } from './household'
 import {
   emptySnapshot,
@@ -57,6 +66,9 @@ export interface MemoryRepo extends Repo {
     payment_sources: Table<PaymentSource>
     monthly_configs: Table<MonthlyConfig>
     savings_accounts: Table<SavingsAccount>
+    payment_groups: Table<PaymentGroup>
+    group_budgets: Table<GroupBudget>
+    household_settings: Table<HouseholdSetting>
   }
 }
 
@@ -73,6 +85,9 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): MemoryRepo {
     payment_sources: new Table<PaymentSource>((p) => p.id),
     monthly_configs: new Table<MonthlyConfig>((m) => m.yearMonth),
     savings_accounts: new Table<SavingsAccount>((s) => s.id),
+    payment_groups: new Table<PaymentGroup>((g) => g.id),
+    group_budgets: new Table<GroupBudget>((b) => `${b.groupId}|${b.yearMonth}`),
+    household_settings: new Table<HouseholdSetting>((s) => s.key),
   }
 
   const seed = { ...emptySnapshot(), ...options.seed }
@@ -82,6 +97,9 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): MemoryRepo {
   seed.paymentSources.forEach((p) => tables.payment_sources.write(p, seedTime))
   seed.monthlyConfigs.forEach((m) => tables.monthly_configs.write(m, seedTime))
   seed.savingsAccounts.forEach((s) => tables.savings_accounts.write(s, seedTime))
+  seed.paymentGroups.forEach((g) => tables.payment_groups.write(g, seedTime))
+  seed.groupBudgets.forEach((b) => tables.group_budgets.write(b, seedTime))
+  seed.householdSettings.forEach((s) => tables.household_settings.write(s, seedTime))
 
   async function gate(): Promise<void> {
     if (options.latencyMs) await new Promise((r) => setTimeout(r, options.latencyMs))
@@ -164,6 +182,9 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): MemoryRepo {
         paymentSources: tables.payment_sources.pull(sinceMs),
         monthlyConfigs: tables.monthly_configs.pull(sinceMs),
         savingsAccounts: tables.savings_accounts.pull(sinceMs),
+        paymentGroups: tables.payment_groups.pull(sinceMs),
+        groupBudgets: tables.group_budgets.pull(sinceMs),
+        householdSettings: tables.household_settings.pull(sinceMs),
       }
     },
 
@@ -172,6 +193,9 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): MemoryRepo {
     upsertPaymentSources: (hid, items) => upsertInto(tables.payment_sources, hid, items),
     upsertMonthlyConfigs: (hid, items) => upsertInto(tables.monthly_configs, hid, items),
     upsertSavingsAccounts: (hid, items) => upsertInto(tables.savings_accounts, hid, items),
+    upsertPaymentGroups: (hid, items) => upsertInto(tables.payment_groups, hid, items),
+    upsertGroupBudgets: (hid, items) => upsertInto(tables.group_budgets, hid, items),
+    upsertHouseholdSettings: (hid, items) => upsertInto(tables.household_settings, hid, items),
 
     async softDelete(table: IdTable, hid, ids, minMs) {
       await gate()

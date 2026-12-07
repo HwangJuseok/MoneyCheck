@@ -3,12 +3,18 @@
 import { useMemo } from 'react'
 import {
   allChipsHidden,
-  applyScope,
-  effectiveHiddenKeys,
-  filterChipKeys,
+  applyTabScope,
+  budgetPeriodBasis,
+  displayOrderedSources,
+  effectiveGroupKey,
   hasUnassignedTransactions,
   resolveCategory,
-  sortedPaymentSources,
+  sortedGroups,
+  tabChipKeys,
+  tabEffectiveHiddenKeys,
+  tabSources,
+  type BudgetPeriodBasis,
+  type PaymentGroup,
   type PaymentSource,
   type ResolvedCategory,
   type Transaction,
@@ -20,23 +26,63 @@ export function useHiddenKeySet(): Set<string> {
   return useMemo(() => new Set(hidden), [hidden])
 }
 
+/** The group tab shown: "all" or a live group's lowercase id (a deleted / unknown stored group → "all"). */
+export function useSelectedGroupKey(): string {
+  const selected = useApp((s) => s.selectedGroupKey)
+  const groups = useApp((s) => s.paymentGroups)
+  return useMemo(() => effectiveGroupKey(selected, groups), [selected, groups])
+}
+
+/** Live groups in display order (sortOrder, name). Empty → no tab bar. */
+export function usePaymentGroups(): PaymentGroup[] {
+  const groups = useApp((s) => s.paymentGroups)
+  return useMemo(() => sortedGroups(groups), [groups])
+}
+
+/** Sources (분류) of the current tab in display order: all live sources for "all", else that group's. */
+export function useTabSources(): PaymentSource[] {
+  const sources = useApp((s) => s.paymentSources)
+  const groups = useApp((s) => s.paymentGroups)
+  const groupKey = useSelectedGroupKey()
+  return useMemo(() => tabSources(sources, groups, groupKey), [sources, groups, groupKey])
+}
+
+/** Household budget period basis ('salary' default / 'calendar'). */
+export function useBudgetBasis(): BudgetPeriodBasis {
+  const settings = useApp((s) => s.householdSettings)
+  return useMemo(() => budgetPeriodBasis(settings), [settings])
+}
+
 /**
- * Hidden keys that actually apply to the current chips (stale keys of deleted sources dropped; no payment
+ * Hidden keys that apply to the current tab's chips (H ∩ tabKeys; "all" tab: stale keys dropped, no payment
  * sources → empty = everything shown). Use this for display, not the raw stored keys.
  */
 export function useEffectiveHiddenKeySet(): Set<string> {
   const transactions = useApp((s) => s.transactions)
   const sources = useApp((s) => s.paymentSources)
+  const groups = useApp((s) => s.paymentGroups)
+  const groupKey = useSelectedGroupKey()
   const hidden = useHiddenKeySet()
-  return useMemo(() => effectiveHiddenKeys(hidden, transactions, sources), [hidden, transactions, sources])
+  return useMemo(
+    () => tabEffectiveHiddenKeys(hidden, transactions, sources, groups, groupKey),
+    [hidden, transactions, sources, groups, groupKey],
+  )
 }
 
-/** Live transactions under the payment-source filter (calendar, dashboard, selected-day list — contract §4). */
+/**
+ * Live transactions in the current tab's scope under the chip filter (calendar, dashboard, budget bar,
+ * selected-day list — contract §4, GROUPS_PLAN §4).
+ */
 export function useScopedTransactions(): Transaction[] {
   const transactions = useApp((s) => s.transactions)
   const sources = useApp((s) => s.paymentSources)
+  const groups = useApp((s) => s.paymentGroups)
+  const groupKey = useSelectedGroupKey()
   const hidden = useHiddenKeySet()
-  return useMemo(() => applyScope(transactions, hidden, sources), [transactions, hidden, sources])
+  return useMemo(
+    () => applyTabScope(transactions, hidden, sources, groups, groupKey),
+    [transactions, hidden, sources, groups, groupKey],
+  )
 }
 
 /** All live transactions (list / graph screens use the unfiltered scope). */
@@ -45,10 +91,11 @@ export function useAllTransactions(): Transaction[] {
   return useMemo(() => transactions.filter((t) => !t.deleted), [transactions])
 }
 
-/** Live payment sources in display order. */
+/** Live payment sources in display order (group order, sortOrder, name; sources without a group last). */
 export function usePaymentSources(): PaymentSource[] {
   const sources = useApp((s) => s.paymentSources)
-  return useMemo(() => sortedPaymentSources(sources), [sources])
+  const groups = useApp((s) => s.paymentGroups)
+  return useMemo(() => displayOrderedSources(sources, groups), [sources, groups])
 }
 
 /** Live payment sources by lowercase id. */
@@ -57,13 +104,19 @@ export function usePaymentSourceMap(): Map<string, PaymentSource> {
   return useMemo(() => new Map(sources.map((s) => [s.id.toLowerCase(), s])), [sources])
 }
 
+/** Chip keys of the current tab ("all": every live source + "unassigned" when shown; group: its sources). */
 export function useChipKeys(): string[] {
   const transactions = useApp((s) => s.transactions)
   const sources = useApp((s) => s.paymentSources)
-  return useMemo(() => filterChipKeys(transactions, sources), [transactions, sources])
+  const groups = useApp((s) => s.paymentGroups)
+  const groupKey = useSelectedGroupKey()
+  return useMemo(() => tabChipKeys(transactions, sources, groups, groupKey), [transactions, sources, groups, groupKey])
 }
 
-/** True when every chip is hidden ("전체" off): the calendar, dashboard and selected-day list show nothing. */
+/**
+ * True when the current tab has chips and every one is hidden: the calendar, dashboard and selected-day
+ * list show nothing ("선택한 분류가 없어요").
+ */
 export function useAllSourcesHidden(): boolean {
   const hidden = useEffectiveHiddenKeySet()
   const chips = useChipKeys()

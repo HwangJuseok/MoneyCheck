@@ -4,6 +4,9 @@ import {
   toBackupJson,
   type BackupData,
   type CategoryDef,
+  type GroupBudget,
+  type HouseholdSetting,
+  type PaymentGroup,
   type PaymentSource,
   type SavingsAccount,
 } from '../../domain'
@@ -85,7 +88,8 @@ describe('planBackupMerge', () => {
     expect(plan.transactions[0]).toMatchObject({ householdId: HID, category: `custom:${CAT_A}`, paymentSourceId: SRC_A, clientUpdatedMs: NOW })
     expect(plan.categories).toEqual([cat({ sortOrder: 0, clientUpdatedMs: NOW })])
     // New payment sources go to the end of the local order.
-    expect(plan.paymentSources).toEqual([src({ sortOrder: 0, clientUpdatedMs: NOW })])
+    // A file without paymentGroups gives new sources no group.
+    expect(plan.paymentSources).toEqual([src({ sortOrder: 0, groupId: null, clientUpdatedMs: NOW })])
     expect(plan.savingsAccounts).toHaveLength(1)
     expect(plan.monthlyConfigs).toEqual([{ yearMonth: '2026-12', salaryDay: 10, budget: 500_000, deleted: false, clientUpdatedMs: NOW }])
     expect(plan.summary).toMatchObject({ transactions: 1, newTransactions: 1, updatedTransactions: 0, categories: 1, paymentSources: 1 })
@@ -271,5 +275,158 @@ describe('planBackupMerge', () => {
     expect(plan.summary.unchangedTransactions).toBe(2)
     expect(plan.summary.skippedCategories).toBe(1)
     expect(plan.summary.skippedSavingsAccounts).toBe(1)
+  })
+})
+
+const GRP_A = 'aaaaaaaa-0000-4000-8000-0000000000c1'
+const GRP_B = 'bbbbbbbb-0000-4000-8000-0000000000c1'
+
+function grp(over: Partial<PaymentGroup>): PaymentGroup {
+  return { id: GRP_A, name: '주석', colorHex: '#FF6B6B', sortOrder: 0, defaultBudget: 0, deleted: false, clientUpdatedMs: 1, ...over }
+}
+
+function gb(over: Partial<GroupBudget>): GroupBudget {
+  return { groupId: GRP_A, yearMonth: '2026-12', budget: 300_000, deleted: false, clientUpdatedMs: 1, ...over }
+}
+
+function setting(key: string, value: string): HouseholdSetting {
+  return { key, value, deleted: false, clientUpdatedMs: 1 }
+}
+
+describe('planBackupMerge — groups (GROUPS_PLAN §4)', () => {
+  it('inserts groups, budgets and settings into an empty household with their source links', () => {
+    const plan = planBackupMerge(
+      emptyLocal(),
+      backup({
+        paymentGroups: [grp({ defaultBudget: 500_000 })],
+        paymentSources: [src({ groupId: GRP_A })],
+        groupBudgets: [gb({}), gb({ yearMonth: '2027-01', budget: null })],
+        householdSettings: [setting('budget_period_basis', 'calendar')],
+      }),
+      OPTS,
+    )
+    expect(plan.paymentGroups).toEqual([grp({ defaultBudget: 500_000, clientUpdatedMs: NOW })])
+    expect(plan.paymentSources).toEqual([src({ groupId: GRP_A, clientUpdatedMs: NOW })])
+    // Null rows of the file are not restored.
+    expect(plan.groupBudgets).toEqual([gb({ clientUpdatedMs: NOW })])
+    expect(plan.householdSettings).toEqual([{ key: 'budget_period_basis', value: 'calendar', deleted: false, clientUpdatedMs: NOW }])
+    expect(plan.summary).toMatchObject({ paymentGroups: 1, groupBudgets: 1, householdSettings: 1 })
+  })
+
+  it('updates a group with the same id', () => {
+    const plan = planBackupMerge(
+      emptyLocal({ paymentGroups: [grp({})] }),
+      backup({ paymentGroups: [grp({ name: '주석네', colorHex: '#10B981', sortOrder: 3, defaultBudget: 100 })] }),
+      OPTS,
+    )
+    expect(plan.paymentGroups).toEqual([grp({ name: '주석네', colorHex: '#10B981', sortOrder: 3, defaultBudget: 100, clientUpdatedMs: NOW })])
+  })
+
+  it('reuses a same-name group and substitutes its id in sources and budgets', () => {
+    const local = emptyLocal({
+      paymentGroups: [grp({ id: GRP_B, name: '주석' })],
+      paymentSources: [src({ id: SRC_B, name: '기존' })],
+      groupBudgets: [gb({ groupId: GRP_B, budget: 100 })],
+    })
+    const plan = planBackupMerge(
+      local,
+      backup({
+        paymentGroups: [grp({ id: GRP_A, name: ' 주석 ' })],
+        paymentSources: [src({ groupId: GRP_A }), src({ id: SRC_B, name: '기존', groupId: GRP_A })],
+        groupBudgets: [gb({ groupId: GRP_A, budget: 200 })],
+      }),
+      OPTS,
+    )
+    expect(plan.paymentGroups).toEqual([])
+    expect(plan.summary.reusedPaymentGroups).toBe(1)
+    const byId = new Map(plan.paymentSources.map((p) => [p.id, p]))
+    expect(byId.get(SRC_A)?.groupId).toBe(GRP_B) // inserted
+    expect(byId.get(SRC_B)?.groupId).toBe(GRP_B) // same id updated
+    expect(plan.groupBudgets).toEqual([gb({ groupId: GRP_B, budget: 200, clientUpdatedMs: NOW })])
+  })
+
+  it('ignores groupID of sources when the file has no paymentGroups key', () => {
+    const local = emptyLocal({ paymentGroups: [grp({})], paymentSources: [src({ groupId: GRP_A })] })
+    const plan = planBackupMerge(
+      local,
+      backup({ paymentSources: [src({ groupId: null, name: '새이름' }), src({ id: SRC_B, name: '다른카드', groupId: GRP_A })] }),
+      OPTS,
+    )
+    const byId = new Map(plan.paymentSources.map((p) => [p.id, p]))
+    expect(byId.get(SRC_A)).toMatchObject({ name: '새이름', groupId: GRP_A }) // keeps its group
+    expect(byId.get(SRC_B)?.groupId).toBeNull()
+    expect(plan.groupBudgets).toEqual([])
+  })
+
+  it('applies groupID null from a file with groups (moves the source out of its group)', () => {
+    const local = emptyLocal({ paymentGroups: [grp({})], paymentSources: [src({ groupId: GRP_A })] })
+    const plan = planBackupMerge(local, backup({ paymentGroups: [], paymentSources: [src({ groupId: null })] }), OPTS)
+    expect(plan.paymentSources).toEqual([src({ groupId: null, clientUpdatedMs: NOW })])
+  })
+
+  it('keeps the group of a source reused by name', () => {
+    const local = emptyLocal({ paymentGroups: [grp({})], paymentSources: [src({ groupId: GRP_A })] })
+    const plan = planBackupMerge(
+      local,
+      backup({ paymentGroups: [grp({ id: GRP_B, name: '예주' })], paymentSources: [src({ id: SRC_B, groupId: GRP_B })] }),
+      OPTS,
+    )
+    expect(plan.paymentSources).toEqual([])
+    expect(plan.summary.reusedPaymentSources).toBe(1)
+  })
+
+  it('upserts group budgets by (group, month) and leaves equal rows alone', () => {
+    const local = emptyLocal({
+      paymentGroups: [grp({})],
+      groupBudgets: [gb({ yearMonth: '2026-11', budget: 1 }), gb({ yearMonth: '2026-12', budget: null })],
+    })
+    const plan = planBackupMerge(
+      local,
+      backup({
+        paymentGroups: [grp({})],
+        groupBudgets: [gb({ yearMonth: '2026-11', budget: 1 }), gb({ yearMonth: '2026-12', budget: 5 })],
+      }),
+      OPTS,
+    )
+    expect(plan.groupBudgets).toEqual([gb({ yearMonth: '2026-12', budget: 5, clientUpdatedMs: NOW })])
+  })
+
+  it('never revives a locally deleted group and skips its budgets', () => {
+    const local = emptyLocal({ paymentGroups: [grp({ deleted: true })] })
+    const plan = planBackupMerge(
+      local,
+      backup({ paymentGroups: [grp({})], paymentSources: [src({ groupId: GRP_A })], groupBudgets: [gb({})] }),
+      OPTS,
+    )
+    expect(plan.paymentGroups).toEqual([])
+    expect(plan.groupBudgets).toEqual([])
+    expect(plan.summary.skippedDeletedOther).toBe(1)
+    // The id points at a deleted group = "그룹 없음".
+    expect(plan.paymentSources[0].groupId).toBe(GRP_A)
+  })
+
+  it('skips household settings whose key already exists', () => {
+    const plan = planBackupMerge(
+      emptyLocal({ householdSettings: [setting('budget_period_basis', 'salary')] }),
+      backup({ householdSettings: [setting('budget_period_basis', 'calendar'), setting('other', 'x')] }),
+      OPTS,
+    )
+    expect(plan.householdSettings).toEqual([{ key: 'other', value: 'x', deleted: false, clientUpdatedMs: NOW }])
+  })
+
+  it('round-trips an exported backup with groups into the same household with no changes', () => {
+    const local: MergeLocal = {
+      ...emptyLocal(),
+      paymentGroups: [grp({ defaultBudget: 100_000 })],
+      paymentSources: [src({ groupId: GRP_A })],
+      groupBudgets: [gb({}), gb({ yearMonth: '2027-01', budget: null })],
+      householdSettings: [setting('budget_period_basis', 'calendar')],
+    }
+    const parsed = fromBackupJson(toBackupJson({ ...local, settings: null }), { householdId: HID, nowMs: NOW })
+    const plan = planBackupMerge(local, parsed, OPTS)
+    expect(plan.paymentGroups).toEqual([])
+    expect(plan.paymentSources).toEqual([])
+    expect(plan.groupBudgets).toEqual([])
+    expect(plan.householdSettings).toEqual([])
   })
 })

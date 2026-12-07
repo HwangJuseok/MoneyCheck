@@ -3,8 +3,7 @@ import { Calculator, CalendarPlus, NotebookPen, Repeat, Trash2 } from 'lucide-re
 import {
   availableCategories,
   dayKey,
-  defaultPaymentSourceId,
-  effectiveHiddenKeys,
+  defaultPaymentSourceIdForTab,
   formatNumber,
   isDayKey,
   koreanDateAndWeekday,
@@ -84,7 +83,13 @@ function initialState(txId: string | undefined, date: string | undefined, recurr
       amount: 0,
       category: '식비',
       memo: '',
-      paymentSourceId: defaultPaymentSourceId(effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources), s.paymentSources, s.prefs.lastPaymentSourceID),
+      paymentSourceId: defaultPaymentSourceIdForTab(
+        s.hiddenPaymentSourceKeys,
+        s.paymentSources,
+        s.paymentGroups,
+        s.selectedGroupKey,
+        s.prefs.lastPaymentSourceID,
+      ),
       isRecurring: recurring,
     },
     dateKey: date && isDayKey(date) ? date : dayKey(s.selectedDate),
@@ -272,9 +277,9 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
 
       <section className={styles.card} aria-labelledby={ids.source}>
         <h3 id={ids.source} className={styles.caption}>
-          결제수단
+          분류
         </h3>
-        <ChipRow label="결제수단 선택" wrap>
+        <ChipRow label="분류 선택" wrap>
           {sources.map((source) => (
             <Chip
               key={source.id}
@@ -287,7 +292,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
           ))}
           <Chip label="미지정" color={UNASSIGNED_COLOR} selected={!sourceSelected} onClick={() => update({ paymentSourceId: null })} />
         </ChipRow>
-        {sources.length === 0 && <p className={styles.hint}>설정에서 신용카드, 체크카드, 현금 같은 결제수단을 추가할 수 있어요.</p>}
+        {sources.length === 0 && <p className={styles.hint}>설정에서 생활비, 데이트, 신용카드 같은 분류를 추가할 수 있어요.</p>}
       </section>
 
       <section className={styles.card}>

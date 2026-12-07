@@ -1,6 +1,15 @@
 // Pure helpers for combining local and remote rows.
 
-import type { CategoryDef, MonthlyConfig, PaymentSource, SavingsAccount, Transaction } from '../domain'
+import type {
+  CategoryDef,
+  GroupBudget,
+  HouseholdSetting,
+  MonthlyConfig,
+  PaymentGroup,
+  PaymentSource,
+  SavingsAccount,
+  Transaction,
+} from '../domain'
 import type { DataSnapshot } from './repo'
 
 export type ListKey = keyof DataSnapshot
@@ -13,6 +22,9 @@ export const KEY_OF: { [K in ListKey]: (item: ItemOf<K>) => string } = {
   paymentSources: (p: PaymentSource) => p.id.toLowerCase(),
   monthlyConfigs: (m: MonthlyConfig) => m.yearMonth,
   savingsAccounts: (s: SavingsAccount) => s.id.toLowerCase(),
+  paymentGroups: (g: PaymentGroup) => g.id.toLowerCase(),
+  groupBudgets: (b: GroupBudget) => `${b.groupId.toLowerCase()}|${b.yearMonth}`,
+  householdSettings: (s: HouseholdSetting) => s.key,
 }
 
 export const LIST_KEYS: readonly ListKey[] = [
@@ -21,6 +33,9 @@ export const LIST_KEYS: readonly ListKey[] = [
   'paymentSources',
   'monthlyConfigs',
   'savingsAccounts',
+  'paymentGroups',
+  'groupBudgets',
+  'householdSettings',
 ]
 
 /**
@@ -71,5 +86,8 @@ export function mergeSnapshot(local: DataSnapshot, incoming: Partial<DataSnapsho
     paymentSources: mergeLww(local.paymentSources, incoming.paymentSources ?? [], KEY_OF.paymentSources),
     monthlyConfigs: mergeLww(local.monthlyConfigs, incoming.monthlyConfigs ?? [], KEY_OF.monthlyConfigs),
     savingsAccounts: mergeLww(local.savingsAccounts, incoming.savingsAccounts ?? [], KEY_OF.savingsAccounts),
+    paymentGroups: mergeLww(local.paymentGroups, incoming.paymentGroups ?? [], KEY_OF.paymentGroups),
+    groupBudgets: mergeLww(local.groupBudgets, incoming.groupBudgets ?? [], KEY_OF.groupBudgets),
+    householdSettings: mergeLww(local.householdSettings, incoming.householdSettings ?? [], KEY_OF.householdSettings),
   }
 }

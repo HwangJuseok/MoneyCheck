@@ -6,6 +6,7 @@ import type { SheetProps } from '../../sheets/types'
 import { SettingsAccountPage } from './SettingsAccountPage'
 import { SettingsCalendarPage, SettingsFontPage, SettingsThemePage } from './SettingsGeneralPages'
 import { SettingsCategoriesPage } from './SettingsCategoriesPage'
+import { SettingsGroupsPage } from './SettingsGroupsPage'
 import { SettingsHub } from './SettingsHub'
 import { SettingsPaymentSourcesPage } from './SettingsPaymentSourcesPage'
 import { SettingsRecurringPage } from './SettingsRecurringPage'
@@ -37,6 +38,7 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
       {page === 'font' && <SettingsFontPage onBack={back} />}
       {page === 'calendar' && <SettingsCalendarPage onBack={back} />}
       {page === 'categories' && <SettingsCategoriesPage onBack={back} />}
+      {page === 'groups' && <SettingsGroupsPage onBack={back} />}
       {page === 'paymentSources' && <SettingsPaymentSourcesPage onBack={back} />}
       {page === 'recurring' && <SettingsRecurringPage onBack={back} />}
       {page === 'savings' && <SettingsSavingsPage onBack={back} />}

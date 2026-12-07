@@ -19,6 +19,19 @@ describe('uiText', () => {
     expect(budgetCaption({ ...base, budget: 0, spent: 0, progress: 0, remaining: 0 })).toBe('예산이 설정되지 않았어요')
   })
 
+  it('prefixes the group name on a group tab', () => {
+    const base = { startKey: '', endKey: '' }
+    expect(budgetCaption({ ...base, budget: 600_000, spent: 384_000, progress: 0.64, remaining: 216_000 }, '주석')).toBe(
+      '주석 예산 64% 사용 · 남은 금액 216,000원',
+    )
+    expect(budgetCaption({ ...base, budget: 100_000, spent: 150_000, progress: 1.5, remaining: -50_000 }, '예주')).toBe(
+      '예주 예산 150% 사용 · 50,000원 초과',
+    )
+    expect(budgetCaption({ ...base, budget: 0, spent: 10_000, progress: 0, remaining: -10_000 }, '예주')).toBe(
+      '예산이 설정되지 않았어요',
+    )
+  })
+
   it('signs amounts by type', () => {
     expect(signedAmount('수입', 1234)).toBe('+1,234원')
     expect(signedAmount('고정 지출', 1234)).toBe('-1,234원')

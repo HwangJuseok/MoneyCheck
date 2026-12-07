@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationSql = readFileSync(join(here, '..', 'migrations', '0001_init.sql'), 'utf8');
+const groupsSql = readFileSync(join(here, '..', 'migrations', '0002_groups.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -87,8 +88,10 @@ beforeAll(async () => {
   await db.exec(`insert into auth.users (id, email) values
     ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com')`);
   await db.exec(migrationSql);
-  // 두 번 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(groupsSql);
+  // 0001 → 0002 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
+  await db.exec(groupsSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
   hidA = h.id;
@@ -101,8 +104,11 @@ describe('migration', () => {
     );
     expect(pubs.rows.map((r) => r.tablename)).toEqual([
       'categories',
+      'group_budgets',
       'household_members',
+      'household_settings',
       'monthly_configs',
+      'payment_groups',
       'payment_sources',
       'savings_accounts',
       'transactions',
@@ -111,7 +117,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(7);
+    expect(rls.rows.length).toBe(10);
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -304,7 +310,16 @@ describe('(4) pull_changes', () => {
       payment_sources: [],
       monthly_configs: [],
       savings_accounts: [],
+      payment_groups: [],
+      group_budgets: [],
+      household_settings: [],
     });
+    expect(Object.keys(empty).sort()).toEqual(
+      [
+        'household_id', 'server_time_ms', 'transactions', 'categories', 'payment_sources',
+        'monthly_configs', 'savings_accounts', 'payment_groups', 'group_budgets', 'household_settings',
+      ].sort(),
+    );
     expect(typeof empty.server_time_ms).toBe('number');
     expect(Math.abs(empty.server_time_ms - Date.now())).toBeLessThan(60_000);
 
@@ -350,7 +365,13 @@ describe('(4) pull_changes', () => {
       amount: 0,
     });
     expect(full.categories[0]).toMatchObject({ name: '반려동물', icon_name: 'pawprint.fill', kind: '지출', color_hex: '#FF6B6B', sort_order: 2 });
-    expect(full.payment_sources[0]).toMatchObject({ id: pay, name: '아빠카드', color_hex: '#2E86DE', sort_order: 0 });
+    expect(full.payment_sources[0]).toMatchObject({ id: pay, name: '아빠카드', color_hex: '#2E86DE', sort_order: 0, group_id: null });
+    expect(Object.keys(full.payment_sources[0]).sort()).toEqual(
+      [
+        'household_id', 'id', 'name', 'color_hex', 'sort_order', 'group_id', 'deleted', 'client_updated_ms',
+        'created_at', 'updated_at', 'created_by', 'updated_by',
+      ].sort(),
+    );
     expect(full.monthly_configs[0]).toMatchObject({ year_month: '2026-12', salary_day: 25, budget: 1000000 });
     expect(typeof full.monthly_configs[0].budget).toBe('number');
     expect(full.savings_accounts[0]).toMatchObject({ name: '비상금 통장', kind: '비상금', amount: 500000.5 });
@@ -373,6 +394,9 @@ describe('(4) pull_changes', () => {
     expect(delta.payment_sources).toEqual([]);
     expect(delta.monthly_configs).toEqual([]);
     expect(delta.savings_accounts).toEqual([]);
+    expect(delta.payment_groups).toEqual([]);
+    expect(delta.group_budgets).toEqual([]);
+    expect(delta.household_settings).toEqual([]);
 
     // since null → 삭제된 행 제외
     const again = await rpc(C, 'pull_changes');
@@ -391,7 +415,10 @@ describe('(4) pull_changes', () => {
 
 describe('(5) delete is not allowed', () => {
   it('DELETE on data tables is denied for authenticated', async () => {
-    for (const t of ['transactions', 'categories', 'payment_sources', 'monthly_configs', 'savings_accounts']) {
+    for (const t of [
+      'transactions', 'categories', 'payment_sources', 'monthly_configs', 'savings_accounts',
+      'payment_groups', 'group_budgets', 'household_settings',
+    ]) {
       await expect(as(A, `delete from ${t} where household_id = $1`, [hidA])).rejects.toThrow(/permission denied/);
     }
     await expect(as(A, `delete from households where id = $1`, [hidA])).rejects.toThrow(/permission denied/);
@@ -442,5 +469,304 @@ describe('(6) upsert on conflict keys', () => {
       .rejects.toThrow(/check constraint/);
     await expect(as(A, `insert into categories (household_id, id, name, icon_name, kind) values ($1, gen_random_uuid(), 'x', 'star', '고정 지출')`, [hidA]))
       .rejects.toThrow(/check constraint/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0002_groups: 그룹 / 그룹 월 예산 / 가계부 공통 설정 / payment_sources.group_id
+// ---------------------------------------------------------------------------
+
+describe('(7) groups: isolation', () => {
+  it('other household cannot read, insert, or update payment_groups / group_budgets / household_settings', async () => {
+    const g = '70000000-0000-0000-0000-000000000001';
+    await as(A, `insert into payment_groups (household_id, id, name, color_hex, sort_order, default_budget, client_updated_ms)
+                 values ($1, $2, '예주', '#FF6B6B', 0, 300000, 1)`, [hidA, g]);
+    await as(A, `insert into group_budgets (household_id, group_id, year_month, budget, client_updated_ms)
+                 values ($1, $2, '2026-12', 400000, 1)`, [hidA, g]);
+    await as(A, `insert into household_settings (household_id, key, value, client_updated_ms)
+                 values ($1, 'iso_test', 'a', 1)`, [hidA]);
+
+    // 같은 가계부 멤버 B 는 읽을 수 있다
+    expect((await as(B, `select id from payment_groups where id = $1`, [g])).length).toBe(1);
+
+    // C 는 다른 가계부(위 (4)에서 만든 것) 소속
+    const hC = await rpc(C, 'my_household');
+    expect(hC.id).not.toBe(hidA);
+    for (const t of ['payment_groups', 'group_budgets', 'household_settings']) {
+      expect(await as(C, `select * from ${t} where household_id = $1`, [hidA])).toEqual([]);
+      const updated = await as(C, `update ${t} set client_updated_ms = 999 where household_id = $1 returning household_id`, [hidA]);
+      expect(updated).toEqual([]);
+    }
+    await expect(as(C, `insert into payment_groups (household_id, id, name, color_hex) values ($1, gen_random_uuid(), 'x', '#000000')`, [hidA]))
+      .rejects.toThrow(/row-level security/);
+    await expect(as(C, `insert into group_budgets (household_id, group_id, year_month, budget) values ($1, $2, '2026-11', 1)`, [hidA, g]))
+      .rejects.toThrow(/row-level security/);
+    await expect(as(C, `insert into household_settings (household_id, key, value) values ($1, 'hack', 'x')`, [hidA]))
+      .rejects.toThrow(/row-level security/);
+
+    const ms = await db.query<any>(`select client_updated_ms from payment_groups where id = $1`, [g]);
+    expect(Number(ms.rows[0].client_updated_ms)).toBe(1);
+
+    for (const t of ['payment_groups', 'group_budgets', 'household_settings']) {
+      await expect(asAnon(`select * from public.${t}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
+describe('(8) groups: payment_groups last-write-wins and deletion', () => {
+  const id = '80000000-0000-0000-0000-000000000008';
+  const upsert = `insert into payment_groups (household_id, id, name, color_hex, sort_order, default_budget, deleted, client_updated_ms)
+                  values ($1, $2, $3, '#2E86DE', 1, $4, $5, $6)
+                  on conflict (household_id, id) do update set
+                    name = excluded.name, color_hex = excluded.color_hex, sort_order = excluded.sort_order,
+                    default_budget = excluded.default_budget, deleted = excluded.deleted,
+                    client_updated_ms = excluded.client_updated_ms`;
+  const read = async () =>
+    (await db.query<any>(`select name, default_budget, deleted, client_updated_ms, created_by, updated_by
+                            from payment_groups where household_id = $1 and id = $2`, [hidA, id])).rows;
+
+  it('ignores older writes, applies newer ones, keeps created_by', async () => {
+    await as(A, upsert, [hidA, id, 'v100', 100, false, 100]);
+    await as(B, upsert, [hidA, id, 'v50', 50, false, 50]); // 오래된 쓰기 → 무시
+    let rows = await read();
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({ name: 'v100', deleted: false, created_by: A, updated_by: A });
+    expect(Number(rows[0].default_budget)).toBe(100);
+
+    await as(B, upsert, [hidA, id, 'v200', 200, false, 200]);
+    rows = await read();
+    expect(rows[0]).toMatchObject({ name: 'v200', created_by: A, updated_by: B });
+    expect(Number(rows[0].default_budget)).toBe(200);
+  });
+
+  it('deleted group stays deleted even when a newer write tries to revive it', async () => {
+    await as(A, `update payment_groups set deleted = true, client_updated_ms = 300 where household_id = $1 and id in ($2)`, [hidA, id]);
+    expect((await read())[0].deleted).toBe(true);
+    await as(B, upsert, [hidA, id, 'revive', 999, false, 500]);
+    const row = (await read())[0];
+    expect(row.deleted).toBe(true);
+    expect(Number(row.client_updated_ms)).toBe(500);
+  });
+});
+
+describe('(9) groups: upsert conflict keys', () => {
+  const g1 = '90000000-0000-0000-0000-000000000001';
+  const g2 = '90000000-0000-0000-0000-000000000002';
+
+  it('group_budgets upsert on (household_id, group_id, year_month), including null budget', async () => {
+    const sql = `insert into group_budgets (household_id, group_id, year_month, budget, client_updated_ms)
+                 values ($1, $2, $3, $4, $5)
+                 on conflict (household_id, group_id, year_month) do update set
+                   budget = excluded.budget, client_updated_ms = excluded.client_updated_ms`;
+    const read = async (g: string, ym: string) =>
+      (await db.query<any>(`select budget, updated_by from group_budgets
+                             where household_id = $1 and group_id = $2 and year_month = $3`, [hidA, g, ym])).rows;
+
+    await as(A, sql, [hidA, g1, '2026-12', 300000, 1]);
+    await as(B, sql, [hidA, g1, '2026-12', 500000, 2]);
+    let rows = await read(g1, '2026-12');
+    expect(rows.length).toBe(1);
+    expect(Number(rows[0].budget)).toBe(500000);
+    expect(rows[0].updated_by).toBe(B);
+
+    // 달별 지정 해제 = budget null (행은 남는다)
+    await as(A, sql, [hidA, g1, '2026-12', null, 3]);
+    rows = await read(g1, '2026-12');
+    expect(rows.length).toBe(1);
+    expect(rows[0].budget).toBeNull();
+
+    // 오래된 쓰기 → 무시(null 유지)
+    await as(B, sql, [hidA, g1, '2026-12', 1, 2]);
+    expect((await read(g1, '2026-12'))[0].budget).toBeNull();
+
+    // 다시 지정
+    await as(B, sql, [hidA, g1, '2026-12', 0, 4]);
+    expect(Number((await read(g1, '2026-12'))[0].budget)).toBe(0);
+
+    // 다른 달, 다른 그룹은 별도 행
+    await as(A, sql, [hidA, g1, '2027-01', 1000, 1]);
+    await as(A, sql, [hidA, g2, '2026-12', 2000, 1]);
+    const n = await db.query<{ n: number }>(
+      `select count(*)::int as n from group_budgets where household_id = $1 and group_id in ($2, $3)`, [hidA, g1, g2]);
+    expect(n.rows[0].n).toBe(3);
+  });
+
+  it('household_settings upsert on (household_id, key)', async () => {
+    const sql = `insert into household_settings (household_id, key, value, client_updated_ms)
+                 values ($1, 'budget_period_basis', $2, $3)
+                 on conflict (household_id, key) do update set
+                   value = excluded.value, client_updated_ms = excluded.client_updated_ms`;
+    const read = async () =>
+      (await db.query<any>(`select value, updated_by from household_settings
+                             where household_id = $1 and key = 'budget_period_basis'`, [hidA])).rows;
+    await as(A, sql, [hidA, 'salary', 10]);
+    await as(B, sql, [hidA, 'calendar', 20]);
+    await as(A, sql, [hidA, 'salary', 15]); // 오래된 쓰기 → 무시
+    const rows = await read();
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toEqual({ value: 'calendar', updated_by: B });
+
+    // value 기본값 ''
+    await as(A, `insert into household_settings (household_id, key) values ($1, 'empty_value')`, [hidA]);
+    const v = await db.query<any>(`select value from household_settings where household_id = $1 and key = 'empty_value'`, [hidA]);
+    expect(v.rows[0].value).toBe('');
+  });
+
+  it('check constraints reject bad values', async () => {
+    await expect(as(A, `insert into payment_groups (household_id, id, name, color_hex, default_budget) values ($1, gen_random_uuid(), 'x', '#000000', -1)`, [hidA]))
+      .rejects.toThrow(/check constraint/);
+    await expect(as(A, `insert into group_budgets (household_id, group_id, year_month, budget) values ($1, gen_random_uuid(), '2026-12', -1)`, [hidA]))
+      .rejects.toThrow(/check constraint/);
+    await expect(as(A, `insert into group_budgets (household_id, group_id, year_month, budget) values ($1, gen_random_uuid(), '2026-1', 1)`, [hidA]))
+      .rejects.toThrow(/check constraint/);
+    await expect(as(A, `insert into group_budgets (household_id, group_id, year_month, budget) values ($1, gen_random_uuid(), '202612', null)`, [hidA]))
+      .rejects.toThrow(/check constraint/);
+    await expect(as(A, `insert into household_settings (household_id, key, value) values ($1, '', 'x')`, [hidA]))
+      .rejects.toThrow(/check constraint/);
+    await expect(as(A, `insert into household_settings (household_id, key, value) values ($1, $2, 'x')`, [hidA, 'k'.repeat(65)]))
+      .rejects.toThrow(/check constraint/);
+    // 경계값 64자는 허용
+    await as(A, `insert into household_settings (household_id, key, value) values ($1, $2, 'x')`, [hidA, 'k'.repeat(64)]);
+    // 기본 월 예산 기본값 0
+    const g = '90000000-0000-0000-0000-0000000000ff';
+    await as(A, `insert into payment_groups (household_id, id, name, color_hex) values ($1, $2, '기본', '#000000')`, [hidA, g]);
+    const row = (await db.query<any>(`select default_budget, sort_order from payment_groups where id = $1`, [g])).rows[0];
+    expect(Number(row.default_budget)).toBe(0);
+    expect(row.sort_order).toBe(0);
+  });
+});
+
+describe('(10) payment_sources.group_id', () => {
+  const ps = 'a0000000-0000-0000-0000-000000000001';
+  const g = 'a0000000-0000-0000-0000-0000000000aa';
+  const read = async () =>
+    (await db.query<any>(`select name, group_id from payment_sources where household_id = $1 and id = $2`, [hidA, ps])).rows[0];
+
+  it('old client upsert without group_id keeps existing group_id; new client can set and clear it', async () => {
+    // 새 클라이언트: group_id 포함
+    const newUpsert = `insert into payment_sources (household_id, id, name, color_hex, sort_order, group_id, client_updated_ms)
+                       values ($1, $2, $3, '#2E86DE', 0, $4, $5)
+                       on conflict (household_id, id) do update set
+                         name = excluded.name, color_hex = excluded.color_hex, sort_order = excluded.sort_order,
+                         group_id = excluded.group_id, client_updated_ms = excluded.client_updated_ms`;
+    // 옛 클라이언트: group_id 열을 보내지 않음(PostgREST merge-duplicates 는 보낸 열만 갱신)
+    const oldUpsert = `insert into payment_sources (household_id, id, name, color_hex, sort_order, client_updated_ms)
+                       values ($1, $2, $3, '#2E86DE', 0, $4)
+                       on conflict (household_id, id) do update set
+                         name = excluded.name, color_hex = excluded.color_hex, sort_order = excluded.sort_order,
+                         client_updated_ms = excluded.client_updated_ms`;
+
+    await as(A, newUpsert, [hidA, ps, '예주 데이트', g, 1]);
+    expect(await read()).toEqual({ name: '예주 데이트', group_id: g });
+
+    await as(B, oldUpsert, [hidA, ps, '이름만 변경', 2]);
+    expect(await read()).toEqual({ name: '이름만 변경', group_id: g });
+
+    // 새 클라이언트가 그룹에서 뺌(null)
+    await as(A, newUpsert, [hidA, ps, '이름만 변경', null, 3]);
+    expect(await read()).toEqual({ name: '이름만 변경', group_id: null });
+
+    // 옛 클라이언트의 새 행 insert → group_id null
+    const ps2 = 'a0000000-0000-0000-0000-000000000002';
+    await as(B, oldUpsert, [hidA, ps2, '옛 기기 분류', 1]);
+    const r2 = await db.query<any>(`select group_id from payment_sources where household_id = $1 and id = $2`, [hidA, ps2]);
+    expect(r2.rows[0].group_id).toBeNull();
+
+    // FK 없음: 존재하지 않는 그룹 id 도 저장된다
+    await as(A, newUpsert, [hidA, ps, '이름만 변경', 'a0000000-0000-0000-0000-0000000000ee', 4]);
+    expect((await read()).group_id).toBe('a0000000-0000-0000-0000-0000000000ee');
+  });
+});
+
+describe('(11) pull_changes with groups', () => {
+  it('pull(null) / pull(since) include payment_groups, group_budgets, household_settings and group_id', async () => {
+    const hC = await rpc(C, 'my_household');
+    const hid = hC.id;
+    const g1 = 'b0000000-0000-0000-0000-000000000001';
+    const g2 = 'b0000000-0000-0000-0000-000000000002';
+    const ps = 'b0000000-0000-0000-0000-0000000000aa';
+
+    await as(C, `insert into payment_groups (household_id, id, name, color_hex, sort_order, default_budget, client_updated_ms)
+                 values ($1, $2, '예주', '#FF6B6B', 0, 300000.5, 10),
+                        ($1, $3, '공동', '#2E86DE', 1, 0, 10)`, [hid, g1, g2]);
+    await as(C, `insert into payment_sources (household_id, id, name, color_hex, sort_order, group_id, client_updated_ms)
+                 values ($1, $2, '예주 데이트', '#FECA57', 3, $3, 10)`, [hid, ps, g1]);
+    await as(C, `insert into group_budgets (household_id, group_id, year_month, budget, client_updated_ms)
+                 values ($1, $2, '2026-12', 450000, 10), ($1, $2, '2027-01', null, 10)`, [hid, g1]);
+    await as(C, `insert into household_settings (household_id, key, value, client_updated_ms)
+                 values ($1, 'budget_period_basis', 'calendar', 10)`, [hid]);
+
+    const full = await rpc(C, 'pull_changes');
+    expect(full.payment_groups.map((r: any) => r.id).sort()).toEqual([g1, g2].sort());
+    const pg = full.payment_groups.find((r: any) => r.id === g1);
+    expect(pg).toMatchObject({
+      household_id: hid, id: g1, name: '예주', color_hex: '#FF6B6B', sort_order: 0,
+      default_budget: 300000.5, deleted: false, client_updated_ms: 10, created_by: C, updated_by: C,
+    });
+    expect(typeof pg.default_budget).toBe('number');
+    expect(Object.keys(pg).sort()).toEqual(
+      [
+        'household_id', 'id', 'name', 'color_hex', 'sort_order', 'default_budget', 'deleted', 'client_updated_ms',
+        'created_at', 'updated_at', 'created_by', 'updated_by',
+      ].sort(),
+    );
+
+    expect(full.payment_sources.find((r: any) => r.id === ps)).toMatchObject({ name: '예주 데이트', group_id: g1 });
+
+    const gb = [...full.group_budgets].sort((a: any, b: any) => a.year_month.localeCompare(b.year_month));
+    expect(gb.map((r: any) => [r.group_id, r.year_month, r.budget])).toEqual([
+      [g1, '2026-12', 450000],
+      [g1, '2027-01', null],
+    ]);
+    expect(typeof gb[0].budget).toBe('number');
+    expect(Object.keys(gb[0]).sort()).toEqual(
+      [
+        'household_id', 'group_id', 'year_month', 'budget', 'deleted', 'client_updated_ms',
+        'created_at', 'updated_at', 'created_by', 'updated_by',
+      ].sort(),
+    );
+
+    expect(full.household_settings.length).toBe(1);
+    expect(full.household_settings[0]).toMatchObject({ household_id: hid, key: 'budget_period_basis', value: 'calendar', deleted: false });
+    expect(Object.keys(full.household_settings[0]).sort()).toEqual(
+      [
+        'household_id', 'key', 'value', 'deleted', 'client_updated_ms',
+        'created_at', 'updated_at', 'created_by', 'updated_by',
+      ].sort(),
+    );
+
+    // since 이후 변경만: g2 삭제, 분류 그룹 해제, 그룹 예산 해제, 설정 변경
+    const since = full.server_time_ms;
+    await sleep(20);
+    await as(C, `update payment_groups set deleted = true, client_updated_ms = 20 where household_id = $1 and id in ($2)`, [hid, g2]);
+    await as(C, `update payment_sources set group_id = null, client_updated_ms = 20 where household_id = $1 and id = $2`, [hid, ps]);
+    await as(C, `update group_budgets set budget = null, client_updated_ms = 20
+                  where household_id = $1 and group_id = $2 and year_month = '2026-12'`, [hid, g1]);
+    await as(C, `update household_settings set value = 'salary', client_updated_ms = 20
+                  where household_id = $1 and key = 'budget_period_basis'`, [hid]);
+
+    const delta = await rpc(C, 'pull_changes', `$1::bigint`, [since]);
+    expect(delta.payment_groups.map((r: any) => [r.id, r.deleted])).toEqual([[g2, true]]);
+    expect(delta.payment_sources.map((r: any) => [r.id, r.group_id])).toEqual([[ps, null]]);
+    expect(delta.group_budgets.map((r: any) => [r.group_id, r.year_month, r.budget])).toEqual([[g1, '2026-12', null]]);
+    expect(delta.household_settings.map((r: any) => [r.key, r.value])).toEqual([['budget_period_basis', 'salary']]);
+    expect(delta.transactions).toEqual([]);
+
+    // since null → 삭제된 그룹 제외
+    const again = await rpc(C, 'pull_changes');
+    expect(again.payment_groups.map((r: any) => r.id)).toEqual([g1]);
+    expect(again.group_budgets.length).toBe(2);
+
+    // since 0 → 삭제 포함 전부
+    const all = await rpc(C, 'pull_changes', `0::bigint`);
+    expect(all.payment_groups.length).toBe(2);
+
+    // 다른 가계부(A)는 C 의 그룹을 받지 않는다
+    const pullA = await rpc(A, 'pull_changes', `0::bigint`);
+    expect(pullA.household_id).toBe(hidA);
+    for (const k of ['payment_groups', 'group_budgets', 'household_settings', 'payment_sources']) {
+      expect(pullA[k].every((r: any) => r.household_id === hidA)).toBe(true);
+    }
+    expect(pullA.payment_groups.some((r: any) => r.id === g1)).toBe(false);
   });
 });

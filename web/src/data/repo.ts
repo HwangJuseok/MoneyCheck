@@ -3,16 +3,25 @@
 import {
   categoryFromRow,
   categoryToRow,
+  groupBudgetFromRow,
+  groupBudgetToRow,
+  householdSettingFromRow,
+  householdSettingToRow,
   monthlyConfigFromRow,
   monthlyConfigToRow,
   paymentSourceFromRow,
   paymentSourceToRow,
+  paymentGroupFromRow,
+  paymentGroupToRow,
   savingsAccountFromRow,
   savingsAccountToRow,
   transactionFromRow,
   transactionToRow,
   type CategoryDef,
+  type GroupBudget,
+  type HouseholdSetting,
   type MonthlyConfig,
+  type PaymentGroup,
   type PaymentSource,
   type SavingsAccount,
   type Transaction,
@@ -27,10 +36,16 @@ export const DATA_TABLES = [
   'payment_sources',
   'monthly_configs',
   'savings_accounts',
+  'payment_groups',
+  'group_budgets',
+  'household_settings',
 ] as const
 export type DataTable = (typeof DATA_TABLES)[number]
-/** Tables keyed by (household_id, id). */
-export type IdTable = Exclude<DataTable, 'monthly_configs'>
+/**
+ * Tables keyed by (household_id, id) (soft delete). monthly_configs, group_budgets (budget null instead of
+ * deleting) and household_settings are not.
+ */
+export type IdTable = Exclude<DataTable, 'monthly_configs' | 'group_budgets' | 'household_settings'>
 
 export interface DataSnapshot {
   transactions: Transaction[]
@@ -38,6 +53,9 @@ export interface DataSnapshot {
   paymentSources: PaymentSource[]
   monthlyConfigs: MonthlyConfig[]
   savingsAccounts: SavingsAccount[]
+  paymentGroups: PaymentGroup[]
+  groupBudgets: GroupBudget[]
+  householdSettings: HouseholdSetting[]
 }
 
 export interface PullResult extends DataSnapshot {
@@ -46,7 +64,16 @@ export interface PullResult extends DataSnapshot {
 }
 
 export function emptySnapshot(): DataSnapshot {
-  return { transactions: [], categories: [], paymentSources: [], monthlyConfigs: [], savingsAccounts: [] }
+  return {
+    transactions: [],
+    categories: [],
+    paymentSources: [],
+    monthlyConfigs: [],
+    savingsAccounts: [],
+    paymentGroups: [],
+    groupBudgets: [],
+    householdSettings: [],
+  }
 }
 
 export interface UpsertOptions {
@@ -76,6 +103,11 @@ export interface Repo {
   upsertPaymentSources(householdId: string, items: readonly PaymentSource[]): Promise<PaymentSource[]>
   upsertMonthlyConfigs(householdId: string, items: readonly MonthlyConfig[]): Promise<MonthlyConfig[]>
   upsertSavingsAccounts(householdId: string, items: readonly SavingsAccount[]): Promise<SavingsAccount[]>
+  upsertPaymentGroups(householdId: string, items: readonly PaymentGroup[]): Promise<PaymentGroup[]>
+  /** on_conflict (household_id, group_id, year_month). Rows are never deleted: budget null = no override. */
+  upsertGroupBudgets(householdId: string, items: readonly GroupBudget[]): Promise<GroupBudget[]>
+  /** on_conflict (household_id, key). */
+  upsertHouseholdSettings(householdId: string, items: readonly HouseholdSetting[]): Promise<HouseholdSetting[]>
 
   /**
    * Soft delete: update {deleted: true, client_updated_ms}. The ms used is max(now(), minMs) so it stays
@@ -114,6 +146,10 @@ export function parsePullResult(json: unknown): PullResult | null {
     paymentSources: rows(o.payment_sources).map(paymentSourceFromRow),
     monthlyConfigs: rows(o.monthly_configs).map(monthlyConfigFromRow),
     savingsAccounts: rows(o.savings_accounts).map(savingsAccountFromRow),
+    // Missing before the 0002 migration: empty lists.
+    paymentGroups: rows(o.payment_groups).map(paymentGroupFromRow),
+    groupBudgets: rows(o.group_budgets).map(groupBudgetFromRow),
+    householdSettings: rows(o.household_settings).map(householdSettingFromRow),
   }
 }
 
@@ -176,6 +212,21 @@ export function createSupabaseRepo(now: () => number = Date.now): Repo {
     async upsertSavingsAccounts(hid, items) {
       const stamped = stamp(items, now())
       await upsert('savings_accounts', stamped.map((s) => savingsAccountToRow(s, hid)), 'household_id,id')
+      return stamped
+    },
+    async upsertPaymentGroups(hid, items) {
+      const stamped = stamp(items, now())
+      await upsert('payment_groups', stamped.map((g) => paymentGroupToRow(g, hid)), 'household_id,id')
+      return stamped
+    },
+    async upsertGroupBudgets(hid, items) {
+      const stamped = stamp(items, now())
+      await upsert('group_budgets', stamped.map((b) => groupBudgetToRow(b, hid)), 'household_id,group_id,year_month')
+      return stamped
+    },
+    async upsertHouseholdSettings(hid, items) {
+      const stamped = stamp(items, now())
+      await upsert('household_settings', stamped.map((s) => householdSettingToRow(s, hid)), 'household_id,key')
       return stamped
     },
 
