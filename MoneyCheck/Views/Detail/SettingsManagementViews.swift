@@ -428,15 +428,40 @@ struct CategoryEditorView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoData: Data?
 
-    /// 고를 수 있는 아이콘 목록
+    /// 고를 수 있는 아이콘 목록 (63개, 주제별로 한 줄 7개씩. 웹 CATEGORY_ICON_CHOICES와 같은 목록·순서)
+    /// 모두 iOS 17 이상에 있는 SF Symbol 이름입니다.
     static let iconChoices: [String] = [
-        "fork.knife", "car.fill", "cart.fill", "house.fill",
-        "bag.fill", "cup.and.saucer.fill", "gift.fill", "heart.fill",
-        "book.closed.fill", "gamecontroller.fill", "airplane", "pawprint.fill",
-        "tshirt.fill", "phone.fill", "creditcard.fill", "wonsign.circle.fill"
+        // 식비·음료
+        "fork.knife", "cup.and.saucer.fill", "takeoutbag.and.cup.and.straw.fill", "wineglass.fill",
+        "birthday.cake.fill", "carrot.fill", "fish.fill",
+        // 쇼핑·미용
+        "cart.fill", "basket.fill", "bag.fill", "tshirt.fill",
+        "gift.fill", "scissors", "sparkles",
+        // 교통
+        "car.fill", "bus.fill", "tram.fill", "bicycle",
+        "fuelpump.fill", "parkingsign.circle.fill", "airplane",
+        // 주거·공과금
+        "house.fill", "bolt.fill", "drop.fill", "flame.fill",
+        "wifi", "tv.fill", "lightbulb.fill",
+        // 가구·수리·기기·통신
+        "bed.double.fill", "sofa.fill", "wrench.and.screwdriver.fill", "phone.fill",
+        "iphone", "laptopcomputer", "envelope.fill",
+        // 건강·운동
+        "heart.fill", "cross.case.fill", "pills.fill", "stethoscope",
+        "dumbbell.fill", "figure.run", "leaf.fill",
+        // 여가·교육
+        "gamecontroller.fill", "film.fill", "music.note", "ticket.fill",
+        "book.closed.fill", "graduationcap.fill", "pencil",
+        // 가족·반려동물·기타
+        "person.2.fill", "stroller.fill", "pawprint.fill", "cat.fill",
+        "dog.fill", "camera.fill", "star.fill",
+        // 금융
+        "creditcard.fill", "wonsign.circle.fill", "banknote.fill", "building.columns.fill",
+        "chart.line.uptrend.xyaxis", "percent", "shield.fill"
     ]
 
-    private let iconColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
+    /// 한 줄에 7개 (iPhone SE 폭에서도 들어가도록 버튼 36pt, 간격 6pt)
+    private let iconColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
     init(viewModel: BudgetViewModel, category: CategoryDefinition? = nil, kind: ManagedCategoryKind = .expense) {
         self.viewModel = viewModel
@@ -530,9 +555,9 @@ struct CategoryEditorView: View {
             icon = symbol
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 17))
+                .font(.system(size: 16))
                 .foregroundColor(isSelected ? .white : color)
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(isSelected ? color : color.opacity(0.12)))
         }
         .buttonStyle(.plain)

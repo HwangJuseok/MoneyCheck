@@ -347,7 +347,7 @@ public struct TransactionFormView: View {
             }
 
             if viewModel.paymentSources.isEmpty {
-                Text("'관리'에서 아빠카드, 내카드, 현금 같은 결제수단을 추가할 수 있어요.")
+                Text("'관리'에서 신용카드, 체크카드, 현금 같은 결제수단을 추가할 수 있어요.")
                     .font(.caption2)
                     .foregroundColor(.gray)
             }

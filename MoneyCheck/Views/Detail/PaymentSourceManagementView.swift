@@ -15,7 +15,7 @@ struct PaymentSourceManagementView: View {
     @State private var editMode: EditMode = .inactive
 
     /// 빠른 추가 버튼 이름 (docs/SYNC_CONTRACT.md §2 결제수단 기본값)
-    static let quickAddNames: [String] = ["아빠카드", "내카드", "현금"]
+    static let quickAddNames: [String] = ["신용카드", "체크카드", "현금"]
 
     init(viewModel: BudgetViewModel, showsCloseButton: Bool = false) {
         self.viewModel = viewModel
@@ -233,7 +233,7 @@ struct PaymentSourceEditorView: View {
                         Circle()
                             .fill(Color(hex: colorHex))
                             .frame(width: 16, height: 16)
-                        TextField("결제수단 이름 (예: 내카드)", text: $name)
+                        TextField("결제수단 이름 (예: 신용카드)", text: $name)
                     }
                 }
                 Section("색상") {
@@ -292,7 +292,7 @@ struct PaymentSourceEditorView: View {
     }
 }
 
-/// 12색 팔레트 선택 그리드 (결제수단·카테고리 공용)
+/// 24색 팔레트 선택 그리드 (결제수단·카테고리 공용, 한 줄에 6색)
 struct PaletteColorPicker: View {
     @Binding var selectedHex: String
 
@@ -316,6 +316,8 @@ struct PaletteColorPicker: View {
                 Circle()
                     .fill(Color(hex: hex))
                     .frame(width: 34, height: 34)
+                    // 아주 어둡거나(#2D3436) 밝은(#81ECEC) 색도 어떤 테마에서든 보이도록 얇은 테두리
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 13, weight: .bold))

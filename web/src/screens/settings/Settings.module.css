@@ -484,16 +484,18 @@ button.row:disabled {
 
 /* ----- color / icon pickers ----- */
 
+/* 24 colors → 4 rows of 6; cells shrink on narrow phones instead of overflowing. */
 .swatches {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
+  gap: 10px 8px;
   justify-items: center;
 }
 
 .swatch {
-  width: 40px;
-  height: 40px;
+  width: 100%;
+  max-width: 40px;
+  aspect-ratio: 1;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -506,8 +508,10 @@ button.row:disabled {
 }
 
 .swatchFill {
-  width: 32px;
-  height: 32px;
+  width: calc(100% - 8px);
+  aspect-ratio: 1;
+  /* Thin ring so very dark (#2D3436) or very light (#81ECEC) swatches stay visible on any theme. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -515,16 +519,18 @@ button.row:disabled {
   color: #fff;
 }
 
+/* 63 icons → 9 rows of 7 (grouped by theme per row); the dialog body scrolls. */
 .icons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px 6px;
   justify-items: center;
 }
 
 .iconChoice {
-  width: 42px;
-  height: 42px;
+  width: 100%;
+  max-width: 42px;
+  aspect-ratio: 1;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;

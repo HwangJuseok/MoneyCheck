@@ -254,7 +254,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
           ))}
           <Chip label="미지정" color={UNASSIGNED_COLOR} selected={!sourceSelected} onClick={() => update({ paymentSourceId: null })} />
         </ChipRow>
-        {sources.length === 0 && <p className={styles.hint}>설정에서 아빠카드, 내카드, 현금 같은 결제수단을 추가할 수 있어요.</p>}
+        {sources.length === 0 && <p className={styles.hint}>설정에서 신용카드, 체크카드, 현금 같은 결제수단을 추가할 수 있어요.</p>}
       </section>
 
       <section className={styles.card}>

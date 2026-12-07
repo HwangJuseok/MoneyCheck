@@ -51,7 +51,7 @@ export function parseAmountInput(text: string): number {
 }
 
 /** Quick-add names (contract §2) that no live payment source uses yet. */
-export const QUICK_ADD_NAMES = ['아빠카드', '내카드', '현금'] as const
+export const QUICK_ADD_NAMES = ['신용카드', '체크카드', '현금'] as const
 
 export function missingQuickAddNames(sources: readonly PaymentSource[]): string[] {
   const existing = new Set(sources.filter((s) => !s.deleted).map((s) => s.name.trim()))

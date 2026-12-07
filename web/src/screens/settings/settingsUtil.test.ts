@@ -43,8 +43,11 @@ describe('settings helpers', () => {
   })
 
   it('lists quick-add names that are not used by live sources', () => {
-    expect(missingQuickAddNames([source(' 아빠카드 '), source('현금', true)])).toEqual(['내카드', '현금'])
-    expect(missingQuickAddNames([source('아빠카드'), source('내카드'), source('현금')])).toEqual([])
+    expect(missingQuickAddNames([source(' 신용카드 '), source('현금', true)])).toEqual(['체크카드', '현금'])
+    expect(missingQuickAddNames([source('신용카드'), source('체크카드'), source('현금')])).toEqual([])
+    expect(missingQuickAddNames([])).toEqual(['신용카드', '체크카드', '현금'])
+    // Other names (added manually with + 추가) do not hide any quick-add button.
+    expect(missingQuickAddNames([source('아빠카드'), source('내카드')])).toEqual(['신용카드', '체크카드', '현금'])
   })
 
   it('moves items and reports changed sort orders', () => {

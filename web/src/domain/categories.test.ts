@@ -56,8 +56,22 @@ describe('categories', () => {
   })
 
   it('palette', () => {
-    expect(PALETTE).toHaveLength(12)
+    expect(PALETTE).toHaveLength(24)
+    // The original 12 colors stay first, in the same order; the 12 new ones follow.
+    expect(PALETTE.slice(0, 12)).toEqual([
+      '#FF6B6B', '#FF9F43', '#FECA57', '#1DD1A1', '#10B981', '#48DBFB',
+      '#2E86DE', '#5F27CD', '#A55EEA', '#FF6B8B', '#8395A7', '#576574',
+    ])
+    expect(PALETTE.slice(12)).toEqual([
+      '#C0392B', '#E17055', '#D4A017', '#6AB04C', '#00897B', '#81ECEC',
+      '#74B9FF', '#1E3799', '#6C5CE7', '#E84393', '#8D6E63', '#2D3436',
+    ])
+    expect(new Set(PALETTE).size).toBe(24)
     expect(nextPaletteColor(0)).toBe('#FF6B6B')
-    expect(nextPaletteColor(13)).toBe('#FF9F43')
+    expect(nextPaletteColor(10)).toBe('#8395A7')
+    expect(nextPaletteColor(12)).toBe('#C0392B')
+    expect(nextPaletteColor(23)).toBe('#2D3436')
+    expect(nextPaletteColor(25)).toBe('#FF9F43')
+    expect(nextPaletteColor(-1)).toBe('#2D3436')
   })
 })

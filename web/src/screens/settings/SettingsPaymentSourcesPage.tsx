@@ -1,5 +1,5 @@
 // 결제수단 관리 (port of iOS PaymentSourceManagementView): list, add / edit name + color, delete, reorder,
-// empty state and quick add (아빠카드 / 내카드 / 현금, skipping names already in use).
+// empty state and quick add (신용카드 / 체크카드 / 현금, skipping names already in use).
 
 import { useMemo, useState } from 'react'
 import { CirclePlus, CreditCard, Plus } from 'lucide-react'
@@ -146,7 +146,7 @@ function PaymentSourceEditor({ source, defaultColor, onClose }: PaymentSourceEdi
           className={styles.input}
           value={name}
           maxLength={20}
-          placeholder="결제수단 이름 (예: 내카드)"
+          placeholder="결제수단 이름 (예: 신용카드)"
           aria-label="결제수단 이름"
           data-autofocus
           onChange={(e) => setName(e.target.value)}

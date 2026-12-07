@@ -8,7 +8,7 @@ iOS 앱(`MoneyCheck/`), 웹 앱(`web/`), Supabase(`supabase/`) 작업자는 모�
 ---
 
 ## 1. 사용자 결정 (확정)
-- 내역마다 **결제수단**(아빠카드/내카드/현금 등) 필드. 목록은 설정에서 사용자가 관리(추가/이름변경/색/삭제/순서).
+- 내역마다 **결제수단**(신용카드/체크카드/현금 등, 사용자가 자유롭게 추가) 필드. 목록은 설정에서 사용자가 관리(추가/이름변경/색/삭제/순서).
 - 메인 화면 **결제수단 다중 선택 칩**으로 달력에 표시할 결제수단 선택. 여러 개 켜면 합산 표시.
 - 서버: **Supabase** (Postgres + Auth + Realtime). 로그인: **Google**. **가족이 같은 가계부 공유**(초대 코드).
 - 웹: iOS와 같은 UI/UX, 모바일 웹 + 데스크탑 반응형. 배포: **Vercel**.
@@ -30,7 +30,7 @@ iOS 앱(`MoneyCheck/`), 웹 앱(`web/`), Supabase(`supabase/`) 작업자는 모�
 | 기존 로컬 데이터 / 계정 전환 | **계정(가계부)마다 따로**(사용자 결정 2026-12-07). 이 기기가 한 번도 가계부에 연결된 적 없을 때(UserDefaults `mc.sync.everLinked` 없음)만 로컬 전체를 dirty로 표시해 처음 연결한 가계부에 병합 업로드. 이미 연결된 적이 있는 기기에서 로그아웃·가계부 나가기·다른 가계부로 전환할 때는: (가능하면 먼저 동기화해 올리지 못한 변경을 보내고) 기기의 동기화 대상 데이터(내역·카테고리·결제수단·월설정·저축·묘비)를 모두 지우고 cursor 초기화 → 새 가계부는 pull(null)로 받기만 한다. 서버 데이터는 그대로. 기기 로컬 설정(테마 등)은 유지. 로그아웃 상태에서 새로 입력한 내역은 다음에 연결되는 가계부로 올라간다. 영수증 사진은 기기 전용이라 지울 때 함께 사라짐 → 확인 창에서 안내. |
 | 로그인 중 백업 복원 | 전체 교체가 아니라 병합(id 기준 upsert, 삭제 없음; 카테고리·저축은 이름+종류 같으면 건너뜀). 로그인 안 했으면 기존처럼 전체 교체. |
 | 필터 상태 | **숨긴** 결제수단 키 집합을 기기별 저장(iOS UserDefaults `mc.hiddenPaymentSourceKeys`, 웹 localStorage 같은 키). 기본 전부 표시. |
-| 결제수단 기본값 | 자동 생성 안 함. 관리 화면에 "아빠카드 / 내카드 / 현금" 빠른 추가 버튼. |
+| 결제수단 기본값 | 자동 생성 안 함. 관리 화면에 "신용카드 / 체크카드 / 현금" 빠른 추가 버튼(그 밖의 이름은 + 버튼으로 직접 추가). |
 | 웹 로그인 | 필수. iOS는 로그인 없이도 로컬로 동작(지금과 동일). |
 | 웹 OCR | 제공(사용자 결정). tesseract.js + kor/eng 최고 정확도 데이터, 로그인 후 백그라운드 미리 받기, IndexedDB 캐시. |
 
@@ -99,7 +99,8 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
   - `uuidv5("2026-12", 11111111-2222-3333-4444-555555555555)` = `3a5e1ac8-d4f8-53a2-99b8-6f1b98f96b17`
   - 출력은 소문자 문자열. iOS `UUID.uuidString`은 대문자이므로 서버 전송·키 생성 시 `.lowercased()`.
 - **월별 설정**: 행이 없으면 기본값(예산 1,000,000 / 월급날 25일)을 읽기만. 기본값 행을 서버에 올리지 않는다(iOS `getMonthlyConfig`가 만든 행은 `needsSync = false`).
-- **색 팔레트 12색**(결제수단·카테고리 공용, 순서 고정): `#FF6B6B`, `#FF9F43`, `#FECA57`, `#1DD1A1`, `#10B981`, `#48DBFB`, `#2E86DE`, `#5F27CD`, `#A55EEA`, `#FF6B8B`, `#8395A7`, `#576574`. 새 결제수단 기본색은 (기존 개수 % 12)번째.
+- **색 팔레트 24색**(결제수단·카테고리 공용, 순서 고정): `#FF6B6B`, `#FF9F43`, `#FECA57`, `#1DD1A1`, `#10B981`, `#48DBFB`, `#2E86DE`, `#5F27CD`, `#A55EEA`, `#FF6B8B`, `#8395A7`, `#576574`, `#C0392B`, `#E17055`, `#D4A017`, `#6AB04C`, `#00897B`, `#81ECEC`, `#74B9FF`, `#1E3799`, `#6C5CE7`, `#E84393`, `#8D6E63`, `#2D3436`. 새 항목 기본색은 (기존 개수 % 24)번째.
+- **카테고리 아이콘 63종**: SF Symbol 이름으로 저장, 목록·순서는 iOS `CategoryEditorView.iconChoices`와 웹 `CATEGORY_ICON_CHOICES`가 같다(웹은 lucide 아이콘으로 대응, 모르는 이름은 원 모양).
 - **금액 축약 표기**(달력 셀): iOS `CustomCalendarView.formatCompact`와 같은 출력(1,000 이상 `K`, 1,000,000 이상 `M`, 소수 1자리, 반올림 half-up, 불필요한 .0 제거).
 - **백업 JSON**: iOS `BackupPayload` 필드명 그대로(camelCase, 날짜 ISO8601). 새 옵셔널 필드: transaction `paymentSourceID`, `recurringSeriesID`, `isAppliedRecurring`; category `id`, `colorHex`; savings account `id`; payload `paymentSources:[{id,name,colorHex,sortOrder}]`, `monthlyConfigs`. 웹·iOS가 서로의 백업 파일을 읽을 수 있어야 한다.
 
@@ -130,7 +131,7 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 - `Models/PaymentSource.swift` — `@Model PaymentSource { id: UUID, name, colorHex, sortOrder: Int, needsSync, modifiedMs }`
 - `Models/SyncSupport.swift` — `@Model PendingDeletion`, `protocol SyncTrackable { markDirty() }`, `enum SyncTable` 테이블 이름 상수
 - `Models/ResolvedCategory.swift` — `struct ResolvedCategory { key, name, iconName, color, photoData, isBuiltIn }`, `static func customKey(_ id: UUID) -> String`
-- `Helpers/ColorPalette.swift` — 12색 hex, `Color(hex:)`
+- `Helpers/ColorPalette.swift` — 24색 hex, `Color(hex:)`
 - `Helpers/DeterministicUUID.swift` — `UUID.v5(name:namespace:)` (CryptoKit `Insecure.SHA1`)
 - `Services/SupabaseConfig.swift`, `KeychainStore.swift`, `AuthService.swift`, `SupabaseREST.swift`, `SyncDTOs.swift`, `SyncService.swift`
 - `Views/Main/PaymentSourceFilterBar.swift`, `Views/Detail/PaymentSourceManagementView.swift`, `Views/Detail/AccountSettingsView.swift`

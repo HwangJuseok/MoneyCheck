@@ -188,12 +188,12 @@ try {
     await context.close()
   }
 
-  // Filter chips: hide 아빠카드.
+  // Filter chips: hide 신용카드.
   {
     const { context, page } = await open(VIEWPORTS[0], 'Pink')
     await page.waitForSelector('section[aria-label="달력"]')
     await page.waitForTimeout(700)
-    await page.getByRole('button', { name: /^아빠카드/ }).click()
+    await page.getByRole('button', { name: /^신용카드/ }).click()
     await page.waitForTimeout(300)
     await shot(page, 'chips-hidden-dad-phone-Pink')
     await context.close()

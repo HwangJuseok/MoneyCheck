@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// 결제수단 (예: 아빠카드, 내카드, 현금). 설정에서 사용자가 관리합니다.
+/// 결제수단 (예: 신용카드, 체크카드, 현금). 설정에서 사용자가 관리합니다.
 @Model
 public final class PaymentSource {
     public var id: UUID = UUID()

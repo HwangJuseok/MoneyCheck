@@ -34,8 +34,8 @@ export const DEMO_HOUSEHOLD: Household = {
 const id = (name: string) => uuidV5(name, NS)
 
 export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
-  const dad: PaymentSource = { id: id('src-dad'), name: '아빠카드', colorHex: '#FF6B6B', sortOrder: 0, deleted: false, clientUpdatedMs: 1 }
-  const mine: PaymentSource = { id: id('src-mine'), name: '내카드', colorHex: '#2E86DE', sortOrder: 1, deleted: false, clientUpdatedMs: 1 }
+  const dad: PaymentSource = { id: id('src-dad'), name: '신용카드', colorHex: '#FF6B6B', sortOrder: 0, deleted: false, clientUpdatedMs: 1 }
+  const mine: PaymentSource = { id: id('src-mine'), name: '체크카드', colorHex: '#2E86DE', sortOrder: 1, deleted: false, clientUpdatedMs: 1 }
   const cafe: CategoryDef = {
     id: id('cat-cafe'),
     name: '카페',
