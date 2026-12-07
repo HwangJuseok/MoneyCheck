@@ -2,7 +2,10 @@
 // later starts without waiting. Runs once per page load, when the browser is idle, and not on
 // Data Saver / 2G connections. It only downloads + stores the data (IndexedDB); the Tesseract worker
 // itself (100+ MB of memory) is started when the OCR sheet opens.
+// Signed-in (Supabase) mode reads photos with the server AI (./cloud) and skips this; the data then
+// downloads lazily only if the AI path fails and the sheet falls back to on-device OCR.
 
+import { appMode } from '../data/appStore'
 import { setOcrStatus } from './status'
 
 interface NetworkInformationLike {
@@ -25,7 +28,7 @@ function whenIdle(task: () => void): void {
 
 /** Starts the one-time background download. Safe to call many times. */
 export function preloadOcr(): void {
-  if (started || typeof window === 'undefined') return
+  if (started || typeof window === 'undefined' || appMode === 'supabase') return
   started = true
   whenIdle(() => {
     void (async () => {

@@ -20,4 +20,19 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Browser code must never bundle the Anthropic SDK or the server functions (the API key lives in web/api only).
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['@anthropic-ai/*'], message: 'Server only: call /api/ocr instead.' },
+            { group: ['**/api/*', '**/api/**'], message: 'Server code (web/api) must not be imported by the browser app.' },
+          ],
+        },
+      ],
+    },
+  },
 ])

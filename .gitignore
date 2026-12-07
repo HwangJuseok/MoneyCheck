@@ -14,3 +14,6 @@ supabase/node_modules/
 # env
 .env
 .env*.local
+
+# 루트에 실수로 생긴 폴더
+/node_modules/

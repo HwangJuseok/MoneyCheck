@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Check, ImagePlus, Plus, ScanText } from 'lucide-react'
 import { defaultPaymentSourceId, effectiveHiddenKeys, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
-import { actions } from '../data/appStore'
+import { actions, appMode, useApp } from '../data/appStore'
+import { currentSession } from '../data/auth'
+import { analyzeWithCloud, type CloudRunContext } from '../ocr/cloud'
 import { getWorker } from '../ocr/engine'
 import { analyzeImage } from '../ocr/pipeline'
 import { useOcrStatus } from '../ocr/status'
@@ -10,7 +12,11 @@ import { OcrEditDialog } from './OcrImportEdit'
 import { draftsFromItems, itemFromResult, MAX_IMAGES, typeColorVar, type OcrItem } from './OcrImport.logic'
 import styles from './OcrImport.module.css'
 
-type Stage = { kind: 'idle' } | { kind: 'preparing' } | { kind: 'analyzing'; index: number; total: number }
+type Stage =
+  | { kind: 'idle' }
+  | { kind: 'preparing' }
+  | { kind: 'cloud'; index: number; total: number }
+  | { kind: 'analyzing'; index: number; total: number }
 
 interface Thumb {
   id: string
@@ -20,9 +26,17 @@ interface Thumb {
 const NOT_RECOGNIZED = '날짜나 금액을 인식하지 못했어요. 더 선명한 사진을 선택해 주세요.'
 const ENGINE_FAILED = '인식 데이터를 준비하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.'
 const PRIVACY = '사진은 이 기기 안에서만 분석돼요'
+const PRIVACY_CLOUD = '사진은 내역 인식에만 쓰이고 저장되지 않아요'
+const CLOUD_FALLBACK = 'AI 인식에 실패해 기기 안에서 인식했어요'
 
-/** Receipt / card-history import (iOS OCRImportView). Images are analyzed in the browser only. */
+/**
+ * Receipt / card-history import (iOS OCRImportView). Signed in (Supabase mode): photos are read by the
+ * server (/api/ocr → Claude), falling back to on-device Tesseract on any failure. Demo mode: on-device only.
+ */
 export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
+  const signedIn = useApp((s) => s.auth === 'signedIn')
+  const cloudAvailable = appMode === 'supabase' && signedIn
+  const privacy = cloudAvailable ? PRIVACY_CLOUD : PRIVACY
   const [thumbs, setThumbs] = useState<Thumb[]>([])
   const [items, setItems] = useState<OcrItem[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
@@ -33,9 +47,13 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   const runId = useRef(0)
   const urls = useRef<string[]>([])
 
-  // Start the worker while the user is still picking photos (downloads the data first if needed).
+  // On-device only: start the worker while the user is still picking photos (downloads the data first if
+  // needed). With the AI path the worker starts only on fallback.
   useEffect(() => {
-    void getWorker().catch(() => undefined)
+    if (!cloudAvailable) void getWorker().catch(() => undefined)
+  }, [cloudAvailable])
+
+  useEffect(() => {
     const run = runId
     const objectUrls = urls
     return () => {
@@ -62,34 +80,74 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     setThumbs(urls.current.map((url, i) => ({ id: `${id}-${i}`, url })))
     setItems([])
     setError(null)
-    setStage({ kind: 'preparing' })
-
-    try {
-      await getWorker()
-    } catch {
-      if (id !== runId.current) return
-      setStage({ kind: 'idle' })
-      setError(ENGINE_FAILED)
-      return
-    }
 
     const s = actions()
     const defaultDate = s.selectedDate
     const sourceId = defaultPaymentSourceId(effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources), s.paymentSources, s.prefs.lastPaymentSourceID)
     const parsed: OcrItem[] = []
-    for (let i = 0; i < files.length; i++) {
+
+    // 1) AI (server). The first failure switches this and the remaining photos to on-device OCR.
+    const local: Blob[] = []
+    let fellBack = false
+    if (cloudAvailable) {
+      const ctx: CloudRunContext = {
+        customDefs: s.categories,
+        sources: s.paymentSources,
+        defaultSourceId: sourceId,
+        selectedDate: defaultDate,
+        today: new Date(),
+        getToken: async () => (await currentSession())?.access_token ?? null,
+      }
+      for (let i = 0; i < files.length; i++) {
+        if (id !== runId.current) return
+        if (fellBack) {
+          local.push(files[i])
+          continue
+        }
+        setStage({ kind: 'cloud', index: i + 1, total: files.length })
+        try {
+          parsed.push(...(await analyzeWithCloud(files[i], ctx)))
+        } catch {
+          fellBack = true
+          local.push(files[i])
+        }
+      }
+    } else {
+      local.push(...files)
+    }
+
+    // 2) On-device Tesseract for whatever is left.
+    if (local.length > 0) {
       if (id !== runId.current) return
-      setStage({ kind: 'analyzing', index: i + 1, total: files.length })
+      setStage({ kind: 'preparing' })
+      let ready = true
       try {
-        const out = await analyzeImage(files[i], defaultDate)
-        parsed.push(...out.results.map((r) => itemFromResult(r, sourceId)))
+        await getWorker()
       } catch {
-        // Unreadable image: skip it like iOS does.
+        ready = false
+      }
+      if (id !== runId.current) return
+      if (!ready && parsed.length === 0) {
+        setStage({ kind: 'idle' })
+        setError(ENGINE_FAILED)
+        return
+      }
+      for (let i = 0; ready && i < local.length; i++) {
+        if (id !== runId.current) return
+        setStage({ kind: 'analyzing', index: i + 1, total: local.length })
+        try {
+          const out = await analyzeImage(local[i], defaultDate)
+          parsed.push(...out.results.map((r) => itemFromResult(r, sourceId)))
+        } catch {
+          // Unreadable image: skip it like iOS does.
+        }
       }
     }
+
     if (id !== runId.current) return
     setItems(parsed)
     setStage({ kind: 'idle' })
+    if (fellBack) actions().showToast(CLOUD_FALLBACK)
     if (parsed.length === 0) setError(NOT_RECOGNIZED)
   }
 
@@ -121,7 +179,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
       {notice && <p className={styles.notice}>{notice}</p>}
 
       {busy ? (
-        <Progress stage={stage} />
+        <Progress stage={stage} privacy={privacy} />
       ) : items.length === 0 ? (
         <div className={styles.empty}>
           <span className={styles.emptyIcon} aria-hidden="true">
@@ -137,7 +195,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
             <ImagePlus size={18} strokeWidth={2.4} aria-hidden="true" />
             사진 선택
           </button>
-          <p className={styles.privacy}>{PRIVACY}</p>
+          <p className={styles.privacy}>{privacy}</p>
         </div>
       ) : (
         <section className={styles.results} aria-labelledby="ocr-results-title">
@@ -172,7 +230,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
               </li>
             ))}
           </ul>
-          <p className={styles.privacy}>{PRIVACY}</p>
+          <p className={styles.privacy}>{privacy}</p>
         </section>
       )}
 
@@ -198,18 +256,20 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   )
 }
 
-function Progress({ stage }: { stage: Stage }) {
+function Progress({ stage, privacy }: { stage: Stage; privacy: string }) {
   const phase = useOcrStatus((s) => s.phase)
   const progress = useOcrStatus((s) => s.progress)
   const downloading = stage.kind === 'preparing' && phase === 'downloading'
   const percent = Math.round(progress * 100)
   const label =
-    stage.kind === 'analyzing'
-      ? `사진 분석 중 (${stage.index}/${stage.total})`
-      : downloading
-        ? `인식 데이터 내려받는 중 ${percent}%`
-        : '인식 준비 중…'
-  const value = stage.kind === 'analyzing' ? (stage.index - 0.5) / stage.total : downloading ? progress : null
+    stage.kind === 'cloud'
+      ? `AI가 사진을 읽는 중 (${stage.index}/${stage.total})`
+      : stage.kind === 'analyzing'
+        ? `사진 분석 중 (${stage.index}/${stage.total})`
+        : downloading
+          ? `인식 데이터 내려받는 중 ${percent}%`
+          : '인식 준비 중…'
+  const value = stage.kind === 'analyzing' || stage.kind === 'cloud' ? (stage.index - 0.5) / stage.total : downloading ? progress : null
 
   return (
     <div className={styles.progress} role="status" aria-live="polite">
@@ -218,7 +278,7 @@ function Progress({ stage }: { stage: Stage }) {
       <div className={styles.bar} aria-hidden="true">
         <span className={styles.barFill} data-indeterminate={value === null || undefined} style={value === null ? undefined : { width: `${Math.max(4, value * 100)}%` }} />
       </div>
-      <p className={styles.privacy}>{downloading ? '처음 한 번만 내려받고, 다음부터는 바로 시작해요' : PRIVACY}</p>
+      <p className={styles.privacy}>{downloading ? '처음 한 번만 내려받고, 다음부터는 바로 시작해요' : privacy}</p>
     </div>
   )
 }

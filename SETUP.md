@@ -214,3 +214,37 @@
 | 아이폰 **홈 화면에 추가**한 웹앱에서 Google 로그인 | 홈 화면 웹앱은 Safari와 따로 동작해서 로그인 창이 Safari로 열리거나 로그인 후 돌아오지 않을 수 있습니다. **실제 아이폰에서 꼭 확인**하세요. 안 되면 Safari에서 웹 주소로 직접 쓰거나 아이폰 앱을 쓰세요. |
 
 **처음부터 다시 하고 싶을 때**: SQL은 다시 실행해도 데이터가 지워지지 않습니다. 데이터를 지우는 작업은 Supabase에서 직접 해야 하므로 신중히 하세요(지우기 전 아이폰 백업 권장).
+
+---
+
+## 12. 영수증 AI 인식 설정
+
+로그인한 상태에서 영수증·카드 내역·가계부 앱 캡처 사진을 고르면, 사진을 서버(`/api/ocr`)로 보내 Claude가 내역을 읽습니다(웹과 아이폰 모두).
+설정하지 않았거나, 로그인하지 않았거나(데모 모드 포함), 서버 호출이 실패하면 지금처럼 **기기 안에서** 인식합니다. 사진은 인식에만 쓰이고 서버에 저장하지 않습니다.
+사용한 만큼 Anthropic에 요금이 나가므로 아래 2번의 월 한도를 꼭 걸어 두세요.
+
+1. https://console.anthropic.com 에 가입하고 로그인.
+2. **Settings → Limits**에서 **월 사용 한도(Spend limit)** 를 원하는 금액으로 정합니다. 한도에 닿으면 AI 인식이 멈추고 앱은 기기 안 인식으로 넘어갑니다. **Settings → Billing**에서 결제 수단과 충전(크레딧)도 확인하세요.
+3. **Settings → API Keys → Create Key** → 이름(예: `moneycheck-ocr`)을 넣고 만든 뒤, 화면에 한 번만 보이는 키(`sk-ant-...`)를 복사합니다.
+4. Vercel 프로젝트 → **Settings → Environment Variables**에 추가합니다. 환경은 **Production**과 **Preview**를 체크합니다.
+
+   | 이름 | 값 |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | 3번에서 복사한 키 |
+   | `SUPABASE_URL` | `VITE_SUPABASE_URL`과 같은 값 |
+   | `SUPABASE_PUBLISHABLE_KEY` | `VITE_SUPABASE_ANON_KEY`와 같은 값(공개 키) |
+   | `CLAUDE_OCR_MODEL` (선택) | 기본값 `claude-opus-5-5` |
+   | `CLAUDE_OCR_EFFORT` (선택) | `low` / `medium` / `high` 중 하나, 기본값 `medium`(낮을수록 빠르고 저렴, 높을수록 꼼꼼) |
+   | `CLAUDE_OCR_FALLBACKS` (선택) | `off`로 두면 거절 시 다른 모델로 다시 시도하는 기능을 끕니다. 보통은 넣지 않습니다. |
+
+   `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`가 없으면 서버는 `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` 값을 대신 씁니다.
+5. **Deployments → (최근 배포) ⋯ → Redeploy**로 다시 배포해야 반영됩니다.
+6. 확인: 웹에서 로그인 → 영수증 버튼 → 사진 선택 → "AI가 사진을 읽는 중"이 보이면 정상입니다. "AI 인식에 실패해 기기 안에서 인식했어요"가 뜨면 Vercel **Logs**에서 `[ocr]`로 시작하는 줄을 확인하세요.
+
+> **API 키는 Vercel 환경 변수에만** 넣습니다. `web/.env.local`·`web/.env`에 넣지 마세요. 특히 `VITE_`로 시작하는 이름에 넣으면 브라우저로 그대로 공개됩니다. 아이폰 앱(`SupabaseConfig.swift` 등)에도 넣지 않습니다. 아이폰 앱은 웹 주소(`MoneyCheck/Services/CloudOCRService.swift`의 `AppConfig.webBaseURL`, 기본 `https://mnck.vercel.app`)의 `/api/ocr`을 로그인 토큰으로 부릅니다. 웹 주소가 다르면 이 값을 바꾸세요.
+>
+> 키가 새어 나갔다고 생각되면 Anthropic Console에서 그 키를 **삭제(Disable/Delete)** 하고 새 키로 바꾼 뒤 Redeploy 하세요.
+
+**내 컴퓨터에서 시험할 때**: `npm run dev`(Vite)는 `/api`를 실행하지 않아서 웹은 자동으로 기기 안 인식을 씁니다. 서버까지 시험하려면 4번 환경 변수에 **Development**도 체크한 뒤 `cd web` → `npx vercel link` → `npx vercel dev`를 씁니다(`vercel dev`가 Development 값을 직접 받아 쓰므로 키를 파일로 저장할 필요가 없습니다).
+
+**제한**: 한 사람당 10분에 20번까지(서버 인스턴스마다 따로 세는 대략적인 제한), 한 번에 사진 5장까지, 사진은 앱이 긴 변 1600px JPEG로 줄여서 보냅니다. 아주 긴 스크롤 캡처는 글자가 작아져 잘 못 읽을 수 있으니 나눠서 캡처하세요.

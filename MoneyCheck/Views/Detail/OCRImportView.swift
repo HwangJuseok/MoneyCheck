@@ -51,6 +51,7 @@ public struct OCRItem: Identifiable {
 
 public struct OCRImportView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AuthService.self) private var auth
     var viewModel: BudgetViewModel
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var imageData: [Data] = []
@@ -58,6 +59,9 @@ public struct OCRImportView: View {
     @State private var editingItem: OCRItem?
     @State private var isProcessing = false
     @State private var errorMessage: String?
+    @State private var progressText = "선택한 사진을 분석하고 있습니다..."
+    /// AI 인식이 실패해 기기 안 인식으로 바꿨을 때 보여 주는 짧은 안내
+    @State private var notice: String?
     private let ocrService = OCRService()
     private let parser = OCRParserService()
 
@@ -67,8 +71,16 @@ public struct OCRImportView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 thumbnailStrip
+                if let notice, !isProcessing {
+                    Text(notice)
+                        .font(.caption)
+                        .foregroundColor(.appSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 4)
+                }
                 if isProcessing {
-                    ProgressView("선택한 사진을 분석하고 있습니다...")
+                    ProgressView(progressText)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if ocrItems.isEmpty {
                     emptyState
@@ -131,13 +143,14 @@ public struct OCRImportView: View {
                     .foregroundColor(.primary).padding(.horizontal, 20).frame(height: 48)
                     .background(Color.appSurface).clipShape(Capsule())
             }
+            Text(privacyCaption).font(.caption).foregroundColor(.appSecondary).multilineTextAlignment(.center)
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var resultList: some View {
         List {
-            Section("인식된 내역") {
+            Section {
                 ForEach($ocrItems) { $item in
                     HStack(spacing: 10) {
                         Button { item.isSelected.toggle() } label: {
@@ -155,6 +168,10 @@ public struct OCRImportView: View {
                     }
                     .padding(.vertical, 5)
                 }
+            } header: {
+                Text("인식된 내역")
+            } footer: {
+                Text(privacyCaption)
             }
         }
         .listStyle(.insetGrouped)
@@ -186,16 +203,45 @@ public struct OCRImportView: View {
     }
 
     private var selectedCount: Int { ocrItems.filter(\.isSelected).count }
+    /// 로그인했으면 서버 AI로 읽고, 아니면 기기 안에서만 읽습니다.
+    private var privacyCaption: String {
+        CloudOCRService.isAvailable(auth: auth) ? "사진은 내역 인식에만 쓰이고 저장되지 않아요" : "사진은 이 기기 안에서만 분석돼요"
+    }
     private var errorAlertBinding: Binding<Bool> { Binding(get: { errorMessage != nil && !isProcessing }, set: { if !$0 { errorMessage = nil } }) }
 
     private func process(items: [PhotosPickerItem]) async {
-        await MainActor.run { isProcessing = true; errorMessage = nil; ocrItems = []; imageData = [] }
+        await MainActor.run {
+            isProcessing = true
+            errorMessage = nil
+            notice = nil
+            ocrItems = []
+            imageData = []
+            progressText = "선택한 사진을 분석하고 있습니다..."
+        }
         // 새 내역 기본 결제수단 (docs/SYNC_CONTRACT.md §4)
         let defaultSourceID = viewModel.defaultPaymentSourceID
+        // 로그인했으면 서버 AI(/api/ocr)로 먼저 읽고, 한 번이라도 실패하면 그 사진과 남은 사진은 기기 안에서 읽습니다.
+        let cloud = CloudOCRService(auth: auth)
+        var useCloud = CloudOCRService.isAvailable(auth: auth)
+        var fellBack = false
         var parsed: [OCRItem] = []
         var loadedData: [Data] = []
-        for item in items {
+        let total = items.count
+        for (index, item) in items.enumerated() {
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            if useCloud {
+                await MainActor.run { progressText = "AI가 사진을 읽는 중 (\(index + 1)/\(total))" }
+                do {
+                    let results = try await cloud.analyze(imageData: data, viewModel: viewModel)
+                    parsed.append(contentsOf: results)
+                    loadedData.append(data)
+                    continue
+                } catch {
+                    useCloud = false
+                    fellBack = true
+                }
+            }
+            await MainActor.run { progressText = "사진 분석 중 (\(index + 1)/\(total))" }
             do {
                 let lines = try await ocrService.recognize(data: data)
                 let results = parser.parse(lines: lines, defaultDate: viewModel.selectedDate)
@@ -209,6 +255,7 @@ public struct OCRImportView: View {
             imageData = loadedData
             ocrItems = parsed
             isProcessing = false
+            if fellBack { notice = "AI 인식에 실패해 기기 안에서 인식했어요" }
             if parsed.isEmpty { errorMessage = "날짜나 금액을 인식하지 못했습니다. 더 선명한 사진을 선택해 주세요." }
         }
     }
