@@ -215,8 +215,8 @@ public final class BudgetViewModel {
             self.monthlyConfigs = try modelContext.fetch(configDescriptor)
 
             // Fetch Categories / Payment Sources / Savings
-            self.categories = try modelContext.fetch(FetchDescriptor<CategoryDefinition>()).sorted(by: Self.categoryOrder)
-            self.paymentSources = try modelContext.fetch(FetchDescriptor<PaymentSource>()).sorted(by: Self.paymentSourceOrder)
+            self.categories = try modelContext.fetch(FetchDescriptor<CategoryDefinition>()).sorted { Self.categoryOrder($0, $1) }
+            self.paymentSources = try modelContext.fetch(FetchDescriptor<PaymentSource>()).sorted { Self.paymentSourceOrder($0, $1) }
             self.savingsAccounts = try modelContext.fetch(FetchDescriptor<SavingsAccount>())
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
@@ -1037,9 +1037,9 @@ public final class BudgetViewModel {
     // MARK: - Backup & Restore
     public func makeBackupData() -> Data {
         // 화면에서 직접 바꾼 내용도 빠지지 않도록 저장소에서 다시 읽습니다.
-        let savedCategories = ((try? modelContext.fetch(FetchDescriptor<CategoryDefinition>())) ?? []).sorted(by: Self.categoryOrder)
+        let savedCategories = ((try? modelContext.fetch(FetchDescriptor<CategoryDefinition>())) ?? []).sorted { Self.categoryOrder($0, $1) }
         let savedAccounts = (try? modelContext.fetch(FetchDescriptor<SavingsAccount>())) ?? []
-        let savedSources = ((try? modelContext.fetch(FetchDescriptor<PaymentSource>())) ?? []).sorted(by: Self.paymentSourceOrder)
+        let savedSources = ((try? modelContext.fetch(FetchDescriptor<PaymentSource>())) ?? []).sorted { Self.paymentSourceOrder($0, $1) }
         let payload = BackupPayload(
             transactions: transactions.map {
                 BackupTransaction(
