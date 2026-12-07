@@ -258,7 +258,7 @@ describe('app store', () => {
     })
   })
 
-  it('toggles payment-source chips, persists hidden keys and resets when all are hidden', async () => {
+  it('toggles payment-source chips, persists hidden keys and keeps all hidden', async () => {
     const a = source('aaaaaaaa-0000-4000-8000-000000000001', '아빠카드', 0)
     const b = source('aaaaaaaa-0000-4000-8000-000000000002', '내카드', 1)
     const { store, storage } = setup({
@@ -270,8 +270,21 @@ describe('app store', () => {
     expect(store.getState().hiddenPaymentSourceKeys).toEqual([a.id])
     expect(JSON.parse(storage.getItem(HIDDEN_KEYS_STORAGE_KEY)!)).toEqual([a.id])
 
+    // Turning off the last chip individually keeps everything hidden.
     store.getState().toggleSourceKey(b.id)
     store.getState().toggleSourceKey('unassigned')
+    expect(store.getState().hiddenPaymentSourceKeys).toEqual([a.id, b.id, 'unassigned'])
+    expect(JSON.parse(storage.getItem(HIDDEN_KEYS_STORAGE_KEY)!)).toEqual([a.id, b.id, 'unassigned'])
+
+    // "전체" with anything hidden → show all; with nothing hidden → hide every chip.
+    store.getState().toggleAllSources()
+    expect(store.getState().hiddenPaymentSourceKeys).toEqual([])
+    store.getState().toggleAllSources()
+    expect(store.getState().hiddenPaymentSourceKeys).toEqual([a.id, b.id, 'unassigned'])
+    store.getState().toggleAllSources()
+    expect(store.getState().hiddenPaymentSourceKeys).toEqual([])
+    store.getState().toggleSourceKey(b.id)
+    store.getState().toggleAllSources()
     expect(store.getState().hiddenPaymentSourceKeys).toEqual([])
   })
 
@@ -286,12 +299,12 @@ describe('app store', () => {
     const store = createAppStore({ repo, storage, mode: 'demo', isOnline: () => true, today: () => makeDate(2026, 12, 7) })
     await store.getState().enterDemo(household)
 
-    // Pruned after the first pull: the stale key is gone, the live ones stay.
+    // Pruned after the first pull: the stale key is gone, the live ones stay (still all hidden).
     expect(store.getState().hiddenPaymentSourceKeys).toEqual([a.id, b.id])
     expect(JSON.parse(storage.getItem(HIDDEN_KEYS_STORAGE_KEY)!)).toEqual([a.id, b.id])
 
-    // Every chip hidden = everything shown, so tapping A hides A (not a no-op).
-    store.getState().toggleSourceKey(a.id)
+    // Every chip hidden: tapping B shows B again.
+    store.getState().toggleSourceKey(b.id)
     expect(store.getState().hiddenPaymentSourceKeys).toEqual([a.id])
 
     // A source deleted on another device drops its key on the next sync.

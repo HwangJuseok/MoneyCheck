@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { dayTransactions, koreanDateAndWeekday } from '../domain'
 import { actions, useApp } from '../data/appStore'
-import { useCategoryResolver, usePaymentSourceMap, useScopedTransactions } from '../data/selectors'
+import { useAllSourcesHidden, useCategoryResolver, usePaymentSourceMap, useScopedTransactions } from '../data/selectors'
 import styles from './DayList.module.css'
 import { TransactionRow } from './TransactionRow'
 
@@ -11,6 +11,7 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
   const scoped = useScopedTransactions()
   const resolve = useCategoryResolver()
   const sources = usePaymentSourceMap()
+  const allHidden = useAllSourcesHidden()
   const items = useMemo(() => dayTransactions(scoped, selectedDate), [scoped, selectedDate])
 
   return (
@@ -27,7 +28,7 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
       )}
 
       {items.length === 0 ? (
-        <p className={styles.empty}>등록된 내역이 없어요.</p>
+        <p className={styles.empty}>{allHidden ? '선택한 결제수단이 없어요' : '등록된 내역이 없어요.'}</p>
       ) : (
         <ul className={styles.list}>
           {items.map((tx) => (

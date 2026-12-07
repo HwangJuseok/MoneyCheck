@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeDate } from './dates'
 import { makeTx } from './testUtils'
 import {
+  allChipsHidden,
   applyScope,
   budgetStatus,
   dailyTotals,
@@ -12,6 +13,7 @@ import {
   hasUnassignedTransactions,
   monthTransactions,
   pruneHiddenKeys,
+  toggleAllHiddenKeys,
   toggleHiddenKey,
   totals,
   UNASSIGNED_KEY,
@@ -54,19 +56,36 @@ describe('scope filter', () => {
     expect(applyScope(all, new Set([UNASSIGNED_KEY]), sources).map((t) => t.id)).toEqual([t1, t6].map((t) => t.id))
   })
 
-  it('chip keys, toggle reset and defaults', () => {
+  it('chip keys, toggles and defaults', () => {
     expect(hasUnassignedTransactions(all, sources)).toBe(true)
     const chips = filterChipKeys(all, sources)
     expect(chips).toEqual([A, C, UNASSIGNED_KEY])
     expect(filterChipKeys(all, [])).toEqual([])
-    expect([...toggleHiddenKey(new Set(), A, chips)]).toEqual([A])
-    expect([...toggleHiddenKey(new Set([A]), A, chips)]).toEqual([])
-    // Hiding the last visible chip shows everything again.
-    expect(toggleHiddenKey(new Set([A, C]), UNASSIGNED_KEY, chips).size).toBe(0)
+    expect([...toggleHiddenKey(new Set(), A)]).toEqual([A])
+    expect([...toggleHiddenKey(new Set([A]), A)]).toEqual([])
+    // Hiding the last visible chip keeps everything hidden (no reset).
+    expect(toggleHiddenKey(new Set([A, C]), UNASSIGNED_KEY)).toEqual(new Set([A, C, UNASSIGNED_KEY]))
 
     expect(defaultPaymentSourceId(new Set([C]), sources, null)).toBe(A)
     expect(defaultPaymentSourceId(new Set(), sources, C)).toBe(C)
     expect(defaultPaymentSourceId(new Set(), sources, B)).toBeNull()
+    // Everything hidden → last used / none.
+    expect(defaultPaymentSourceId(new Set(chips), sources, C)).toBe(C)
+    expect(defaultPaymentSourceId(new Set(chips), sources, null)).toBeNull()
+  })
+
+  it('"전체" toggles between all shown and all hidden', () => {
+    const chips = filterChipKeys(all, sources)
+    // Nothing hidden → hide every chip.
+    const off = toggleAllHiddenKeys(new Set(), chips)
+    expect(off).toEqual(new Set([A, C, UNASSIGNED_KEY]))
+    expect(allChipsHidden(off, chips)).toBe(true)
+    // All hidden → show all.
+    expect(toggleAllHiddenKeys(off, chips)).toEqual(new Set())
+    // Some hidden → show all.
+    expect(toggleAllHiddenKeys(new Set([A]), chips)).toEqual(new Set())
+    expect(allChipsHidden(new Set([A]), chips)).toBe(false)
+    expect(allChipsHidden(new Set(), [])).toBe(false)
   })
 })
 
@@ -78,19 +97,19 @@ describe('scope filter traps', () => {
     expect(effectiveHiddenKeys(new Set([UNASSIGNED_KEY]), all, [])).toEqual(new Set())
   })
 
-  it('treats every current chip hidden as none hidden (stale keys do not count)', () => {
+  it('every current chip hidden hides everything (stale keys do not count)', () => {
     // Chips are A, C, unassigned. B is a deleted source: its key is stale.
     const everyChip = new Set([A, C, UNASSIGNED_KEY])
-    expect(applyScope(all, everyChip, sources)).toHaveLength(5)
-    expect(applyScope(all, new Set([B, A, C, UNASSIGNED_KEY]), sources)).toHaveLength(5)
-    expect(effectiveHiddenKeys(new Set([B, A, C, UNASSIGNED_KEY]), all, sources)).toEqual(new Set())
+    expect(applyScope(all, everyChip, sources)).toEqual([])
+    expect(applyScope(all, new Set([B, A, C, UNASSIGNED_KEY]), sources)).toEqual([])
+    expect(effectiveHiddenKeys(new Set([B, A, C, UNASSIGNED_KEY]), all, sources)).toEqual(everyChip)
     // Only a stale key → nothing hidden.
     expect(effectiveHiddenKeys(new Set([B]), all, sources)).toEqual(new Set())
     // Mixed: the stale key is dropped, the live one applies.
     expect(effectiveHiddenKeys(new Set([B, A]), all, sources)).toEqual(new Set([A]))
     expect(applyScope(all, new Set([B, A]), sources).map((t) => t.id)).toEqual([t2, t3, t4].map((t) => t.id))
-    // Unassigned chip gone (no unassigned rows): hiding A and C hides every chip → all shown.
-    expect(applyScope([t1, t6], new Set([A, C, UNASSIGNED_KEY]), sources)).toHaveLength(2)
+    // Unassigned chip gone (no unassigned rows): hiding A and C hides every chip → nothing shown.
+    expect(applyScope([t1, t6], new Set([A, C]), sources)).toEqual([])
   })
 
   it('prunes hidden keys of deleted / missing sources, keeping unassigned', () => {
@@ -98,6 +117,15 @@ describe('scope filter traps', () => {
     expect(pruneHiddenKeys(keys, sources)).toEqual([A, UNASSIGNED_KEY])
     const clean = [A, UNASSIGNED_KEY]
     expect(pruneHiddenKeys(clean, sources)).toBe(clean)
+  })
+
+  it('pruning keeps an all-hidden filter all hidden', () => {
+    // All hidden, then source B was deleted: its key is dropped, the live chips stay hidden.
+    const pruned = pruneHiddenKeys([A, B, C, UNASSIGNED_KEY], sources)
+    expect(pruned).toEqual([A, C, UNASSIGNED_KEY])
+    const effective = effectiveHiddenKeys(new Set(pruned), all, sources)
+    expect(allChipsHidden(effective, filterChipKeys(all, sources))).toBe(true)
+    expect(applyScope(all, new Set(pruned), sources)).toEqual([])
   })
 })
 

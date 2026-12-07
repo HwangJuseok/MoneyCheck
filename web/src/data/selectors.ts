@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 import {
+  allChipsHidden,
   applyScope,
   effectiveHiddenKeys,
   filterChipKeys,
@@ -20,8 +21,8 @@ export function useHiddenKeySet(): Set<string> {
 }
 
 /**
- * Hidden keys that actually apply to the current chips (stale keys of deleted sources dropped; every chip
- * hidden or no payment sources → empty = everything shown). Use this for display, not the raw stored keys.
+ * Hidden keys that actually apply to the current chips (stale keys of deleted sources dropped; no payment
+ * sources → empty = everything shown). Use this for display, not the raw stored keys.
  */
 export function useEffectiveHiddenKeySet(): Set<string> {
   const transactions = useApp((s) => s.transactions)
@@ -60,6 +61,13 @@ export function useChipKeys(): string[] {
   const transactions = useApp((s) => s.transactions)
   const sources = useApp((s) => s.paymentSources)
   return useMemo(() => filterChipKeys(transactions, sources), [transactions, sources])
+}
+
+/** True when every chip is hidden ("전체" off): the calendar, dashboard and selected-day list show nothing. */
+export function useAllSourcesHidden(): boolean {
+  const hidden = useEffectiveHiddenKeySet()
+  const chips = useChipKeys()
+  return useMemo(() => allChipsHidden(hidden, chips), [hidden, chips])
 }
 
 export function useHasUnassigned(): boolean {

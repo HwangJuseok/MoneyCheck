@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 메인 화면 결제수단 필터 칩 바.
 /// "전체" 칩 + 결제수단별 칩 + (미지정 내역이 있으면) "미지정" 칩.
+/// "전체" 칩은 숨긴 칩이 없을 때만 켜져 보이고, 누르면 모두 숨김과 전부 표시를 오갑니다.
 /// 결제수단이 1개 이상 있을 때만 화면에 넣어 주세요. (docs/SYNC_CONTRACT.md §4 칩 동작)
 public struct PaymentSourceFilterBar: View {
     var viewModel: BudgetViewModel
@@ -34,7 +35,7 @@ public struct PaymentSourceFilterBar: View {
             activeColor: Theme.accentColor,
             isActive: viewModel.isShowingAllSources
         ) {
-            viewModel.showAllSources()
+            viewModel.toggleAllSources()
         }
     }
 

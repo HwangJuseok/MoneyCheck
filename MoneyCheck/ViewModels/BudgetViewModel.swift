@@ -440,25 +440,16 @@ public final class BudgetViewModel {
     /// 실제로 적용하는 숨김 키 집합.
     /// - 결제수단이 하나도 없으면(칩 바가 없음) 아무것도 숨기지 않습니다.
     /// - 지금 칩에 없는 키(지운 결제수단 등)는 무시합니다.
-    /// - 지금 칩이 모두 숨김이면 전부 표시로 취급합니다.
+    /// - 지금 칩이 모두 숨김이면 모두 숨김 그대로입니다 (아무 내역도 보이지 않음).
     private var effectiveHiddenPaymentSourceKeys: Set<String> {
         guard !hiddenPaymentSourceKeys.isEmpty, !paymentSources.isEmpty else { return [] }
-        let chipKeys = paymentSourceFilterKeys
-        let hidden = hiddenPaymentSourceKeys.intersection(chipKeys)
-        if chipKeys.isEmpty || chipKeys.allSatisfy({ hidden.contains($0) }) {
-            return []
-        }
-        return hidden
+        return hiddenPaymentSourceKeys.intersection(paymentSourceFilterKeys)
     }
 
-    /// 지금 칩에 없는 숨김 키를 지우고, 남은 칩이 모두 숨김이면 전부 표시로 되돌립니다. (fetchData에서 호출)
+    /// 지금 칩에 없는 숨김 키만 지웁니다. 모두 숨김 상태는 그대로 둡니다. (fetchData에서 호출)
     private func pruneHiddenPaymentSourceKeys() {
         guard !hiddenPaymentSourceKeys.isEmpty else { return }
-        let chipKeys = paymentSourceFilterKeys
-        var pruned = hiddenPaymentSourceKeys.intersection(chipKeys)
-        if paymentSources.isEmpty || chipKeys.isEmpty || chipKeys.allSatisfy({ pruned.contains($0) }) {
-            pruned.removeAll()
-        }
+        let pruned = hiddenPaymentSourceKeys.intersection(paymentSourceFilterKeys)
         if pruned != hiddenPaymentSourceKeys {
             setHiddenPaymentSourceKeys(pruned)
         }
@@ -473,22 +464,35 @@ public final class BudgetViewModel {
         effectiveHiddenPaymentSourceKeys.isEmpty
     }
 
-    /// 칩 토글. 결과적으로 모든 칩이 숨김이 되면 전부 표시로 되돌립니다.
+    /// 칩이 있고 그 칩이 모두 숨김인지 ("전체" 끔). 이때 달력, 대시보드, 선택한 날짜 목록에 아무것도 보이지 않습니다.
+    public var isHidingAllSources: Bool {
+        let chipKeys = paymentSourceFilterKeys
+        guard !paymentSources.isEmpty, !chipKeys.isEmpty else { return false }
+        let hidden = effectiveHiddenPaymentSourceKeys
+        return chipKeys.allSatisfy { hidden.contains($0) }
+    }
+
+    /// 칩 토글. 마지막으로 보이던 칩을 꺼도 모두 숨김 그대로 둡니다.
     public func toggleSourceVisibility(_ key: String) {
-        let allKeys = paymentSourceFilterKeys
         var hidden = effectiveHiddenPaymentSourceKeys
         if hidden.contains(key) {
             hidden.remove(key)
         } else {
             hidden.insert(key)
         }
-        if !allKeys.isEmpty && allKeys.allSatisfy({ hidden.contains($0) }) {
-            hidden.removeAll()
-        }
         setHiddenPaymentSourceKeys(hidden)
     }
 
-    /// "전체" 칩: 숨김 집합을 비웁니다.
+    /// "전체" 칩: 숨긴 칩이 없으면 지금 칩을 모두 숨기고, 하나라도 숨겼으면(모두 숨김 포함) 전부 표시합니다.
+    public func toggleAllSources() {
+        if isShowingAllSources {
+            setHiddenPaymentSourceKeys(Set(paymentSourceFilterKeys))
+        } else {
+            setHiddenPaymentSourceKeys([])
+        }
+    }
+
+    /// 숨김 집합을 비웁니다 (전부 표시).
     public func showAllSources() {
         setHiddenPaymentSourceKeys([])
     }
@@ -713,13 +717,9 @@ public final class BudgetViewModel {
         modelContext.delete(source)
         commitLocalChange("deleting payment source")
 
-        // 지운 결제수단의 숨김 키를 정리하고, 남은 칩이 모두 숨김이면 전부 표시로 되돌립니다.
+        // 지운 결제수단의 숨김 키만 정리합니다. 모두 숨김 상태는 그대로 둡니다.
         var hidden = hiddenPaymentSourceKeys
         hidden.remove(key)
-        let allKeys = paymentSourceFilterKeys
-        if !allKeys.isEmpty && allKeys.allSatisfy({ hidden.contains($0) }) {
-            hidden.removeAll()
-        }
         if hidden != hiddenPaymentSourceKeys {
             setHiddenPaymentSourceKeys(hidden)
         }

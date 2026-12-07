@@ -28,8 +28,8 @@ export function paymentSourceKey(tx: Transaction, liveIds: ReadonlySet<string>):
 
 /**
  * Transactions visible under the payment-source filter (hidden keys are excluded).
- * Deleted transactions are always dropped. Only the effective hidden keys count (see effectiveHiddenKeys),
- * so stale keys or a filter that hides every chip never hide everything.
+ * Deleted transactions are always dropped. Only the effective hidden keys count (see effectiveHiddenKeys):
+ * stale keys are ignored, and a filter that hides every chip hides everything (contract §4).
  */
 export function applyScope(
   transactions: readonly Transaction[],
@@ -72,8 +72,8 @@ export function filterChipKeys(transactions: readonly Transaction[], sources: re
 
 /**
  * Hidden keys that actually apply: the stored keys that are current chip keys. Empty (= show everything)
- * when there are no live payment sources (no chip bar to undo the filter with) or when every current
- * chip is hidden (contract §4: all hidden → all shown). Keys of deleted sources are ignored.
+ * when there are no live payment sources (no chip bar to undo the filter with). Every chip hidden is a
+ * valid state (contract §4: nothing is shown). Keys of deleted sources are ignored.
  */
 export function effectiveHiddenKeys(
   hiddenKeys: ReadonlySet<string>,
@@ -83,13 +83,18 @@ export function effectiveHiddenKeys(
   if (hiddenKeys.size === 0) return new Set()
   const chips = filterChipKeys(transactions, sources)
   const hidden = chips.filter((k) => hiddenKeys.has(k))
-  if (hidden.length === 0 || hidden.length === chips.length) return new Set()
   return new Set(hidden)
+}
+
+/** True when there are chips and every one of them is hidden (`effectiveHidden` from effectiveHiddenKeys). */
+export function allChipsHidden(effectiveHidden: ReadonlySet<string>, chipKeys: readonly string[]): boolean {
+  return chipKeys.length > 0 && chipKeys.every((k) => effectiveHidden.has(k))
 }
 
 /**
  * Stored hidden keys without stale ones: keys of payment sources that no longer exist (or are deleted)
- * are dropped; "unassigned" is kept. Returns `hiddenKeys` itself when nothing was dropped.
+ * are dropped; "unassigned" is kept. Live keys are never dropped, so an all-hidden filter stays all hidden.
+ * Returns `hiddenKeys` itself when nothing was dropped.
  */
 export function pruneHiddenKeys(hiddenKeys: readonly string[], sources: readonly PaymentSource[]): readonly string[] {
   if (hiddenKeys.length === 0) return hiddenKeys
@@ -98,17 +103,20 @@ export function pruneHiddenKeys(hiddenKeys: readonly string[], sources: readonly
   return next.length === hiddenKeys.length ? hiddenKeys : next
 }
 
-/** Chip tap: toggles `key`; when every chip ends up hidden, everything is shown again. */
-export function toggleHiddenKey(
-  hiddenKeys: ReadonlySet<string>,
-  key: string,
-  chipKeys: readonly string[],
-): Set<string> {
+/** Chip tap: toggles `key`. Hiding the last visible chip keeps everything hidden (contract §4). */
+export function toggleHiddenKey(hiddenKeys: ReadonlySet<string>, key: string): Set<string> {
   const next = new Set(hiddenKeys)
   if (next.has(key)) next.delete(key)
   else next.add(key)
-  if (chipKeys.length > 0 && chipKeys.every((k) => next.has(k))) return new Set()
   return next
+}
+
+/**
+ * "전체" chip tap: nothing hidden → hide every current chip; otherwise (some or all hidden) → show all.
+ * `hiddenKeys` should be the effective keys (see effectiveHiddenKeys).
+ */
+export function toggleAllHiddenKeys(hiddenKeys: ReadonlySet<string>, chipKeys: readonly string[]): Set<string> {
+  return hiddenKeys.size === 0 ? new Set(chipKeys) : new Set()
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   nextPaletteColor,
   planRecurring,
   pruneHiddenKeys,
+  toggleAllHiddenKeys,
   toggleHiddenKey,
   type CategoryDef,
   type CategoryKind,
@@ -164,7 +165,10 @@ export interface AppActions {
   selectDay(date: Date): void
   moveMonth(delta: number): void
   goToday(): void
+  /** Chip tap: shows / hides one key. Hiding the last visible chip keeps everything hidden (contract §4). */
   toggleSourceKey(key: string): void
+  /** "전체" chip tap: nothing hidden → hide every chip; otherwise → show all. */
+  toggleAllSources(): void
   showAllSources(): void
   openSheet(sheet: Sheet): void
   closeSheet(): void
@@ -901,10 +905,15 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
       },
       toggleSourceKey(key) {
         const s = get()
-        const chipKeys = filterChipKeys(s.transactions, s.paymentSources)
-        // Toggle what the chips show (effective keys), so a stale / all-hidden filter never makes a tap a no-op.
+        // Toggle what the chips show (effective keys), so stale keys never make a tap a no-op.
         const shown = effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources)
-        setHiddenKeys([...toggleHiddenKey(shown, key.toLowerCase(), chipKeys)])
+        setHiddenKeys([...toggleHiddenKey(shown, key.toLowerCase())])
+      },
+      toggleAllSources() {
+        const s = get()
+        const chipKeys = filterChipKeys(s.transactions, s.paymentSources)
+        const shown = effectiveHiddenKeys(new Set(s.hiddenPaymentSourceKeys), s.transactions, s.paymentSources)
+        setHiddenKeys([...toggleAllHiddenKeys(shown, chipKeys)])
       },
       showAllSources() {
         setHiddenKeys([])

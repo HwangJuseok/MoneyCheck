@@ -179,7 +179,7 @@ public struct MainView: View {
             }
 
             if selectedTransactions.isEmpty {
-                Text("등록된 내역이 없습니다.")
+                Text(viewModel.isHidingAllSources ? "선택한 결제수단이 없어요" : "등록된 내역이 없습니다.")
                     .font(.subheadline)
                     .foregroundColor(.gray)
                     .frame(maxWidth: .infinity, minHeight: 72)

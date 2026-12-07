@@ -31,8 +31,8 @@ function Chip({ title, active, activeColor, dotColor, onClick }: ChipProps) {
 /** Payment-source filter chips (iOS PaymentSourceFilterBar, contract §4). Hidden when there are no sources. */
 export function PaymentSourceChips() {
   const sources = usePaymentSources()
-  // Compared against the current chips only: stale keys of deleted sources do not count, and a filter
-  // that hides every chip shows everything (same as the calendar / dashboard scope).
+  // Compared against the current chips only: stale keys of deleted sources do not count. "전체" is on only
+  // when nothing is hidden; tapping it hides every chip, or shows all when anything is hidden.
   const hidden = useEffectiveHiddenKeySet()
   const hasUnassigned = useHasUnassigned()
   if (sources.length === 0) return null
@@ -41,7 +41,7 @@ export function PaymentSourceChips() {
 
   return (
     <nav className={styles.bar} aria-label="결제수단 필터">
-      <Chip title="전체" active={hidden.size === 0} activeColor={accent} onClick={() => actions().showAllSources()} />
+      <Chip title="전체" active={hidden.size === 0} activeColor={accent} onClick={() => actions().toggleAllSources()} />
       {sources.map((source) => {
         const key = source.id.toLowerCase()
         return (
