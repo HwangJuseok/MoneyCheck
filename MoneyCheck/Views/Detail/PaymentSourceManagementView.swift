@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// 결제수단 관리 (추가 / 이름·색 변경 / 삭제 / 순서 변경)
 /// 설정 화면에서는 NavigationLink로, 내역 입력 화면에서는 NavigationStack으로 감싼 시트로 엽니다.
