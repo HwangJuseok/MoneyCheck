@@ -42,4 +42,5 @@ jobs:
 
       - name: Summarize errors
         if: failure()
-        run: grep -E "error:|warning: .*(will be an error|Swift 6)" build.log | sort -u | head -200 || true
+        run: |
+          grep -E "error:|warning: .*(will be an error|Swift 6)" build.log | sort -u | head -200 || true
