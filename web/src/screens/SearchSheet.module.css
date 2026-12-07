@@ -1,0 +1,171 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 4px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.queryField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.queryField:focus-within {
+  outline: 2px solid var(--accent);
+}
+
+.queryField input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  color: var(--text);
+  outline: none;
+}
+
+.queryField input::placeholder {
+  color: var(--text-secondary);
+}
+
+.box {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.box[data-muted] {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.dateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.dateRow input {
+  height: 36px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.amountRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tilde {
+  color: var(--text-secondary);
+}
+
+.divider {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--divider);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-margin-top: 8px;
+}
+
+.resultsTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.noResults {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.noResults svg {
+  opacity: 0.5;
+}
+
+.list {
+  list-style: none;
+  margin: 0 -12px;
+  padding: 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--divider);
+}
+
+.searchBar {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--divider);
+}
+
+.searchButton {
+  width: 100%;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.searchButton:hover {
+  filter: brightness(0.97);
+}

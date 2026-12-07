@@ -1,8 +1,11 @@
 import SwiftUI
+import Observation
 
 public struct MainView: View {
     @Bindable private var viewModel: BudgetViewModel
     @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(AuthService.self) private var auth
+    @Environment(SyncService.self) private var sync
 
     @State private var isShowingAddTransaction = false
     @State private var isShowingOCRImport = false
@@ -25,6 +28,9 @@ public struct MainView: View {
                 VStack(spacing: 8) {
                     topAppBar
                     DashboardView(viewModel: viewModel)
+                    if !viewModel.paymentSources.isEmpty {
+                        PaymentSourceFilterBar(viewModel: viewModel)
+                    }
                     CustomCalendarView(viewModel: viewModel)
                     selectedDateTransactions
                 }
@@ -81,10 +87,16 @@ public struct MainView: View {
                 }
                 .accessibilityLabel("이전 달")
 
-                Text("\(viewModel.currentDate.month)월")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(minWidth: 42)
+                Button {
+                    jumpToToday()
+                } label: {
+                    Text(monthTitle)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 42)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("오늘 날짜로 이동")
 
                 Button {
                     changeMonth(by: 1)
@@ -105,11 +117,40 @@ public struct MainView: View {
                 navigationButton(systemImage: "gearshape") {
                     isShowingSettings = true
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    syncIndicator
+                        .offset(x: 3, y: 3)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 8)
+    }
+
+    /// 동기화 상태 작은 표시 (설정 버튼 오른쪽 아래). 서버 설정 + 로그인 상태일 때만, 진행 중·오류일 때만 보입니다.
+    @ViewBuilder
+    private var syncIndicator: some View {
+        if SupabaseConfig.isConfigured && auth.isSignedIn {
+            switch sync.status {
+            case .syncing:
+                ProgressView()
+                    .controlSize(.mini)
+                    .frame(width: 14, height: 14)
+                    .background(Circle().fill(Color.appBackground))
+                    .accessibilityLabel("동기화 중")
+            case .offline, .error:
+                Image(systemName: "exclamationmark.icloud.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .background(Circle().fill(Color.appBackground))
+                    .accessibilityLabel("동기화 안 됨")
+            default:
+                EmptyView()
+            }
+        }
     }
 
     private var selectedDateTransactions: some View {
@@ -143,7 +184,7 @@ public struct MainView: View {
                             Button {
                                 transactionToEdit = transaction
                             } label: {
-                                TransactionListRow(transaction: transaction)
+                                TransactionListRow(transaction: transaction, viewModel: viewModel)
                             }
                             .buttonStyle(.plain)
 
@@ -166,9 +207,9 @@ public struct MainView: View {
             Button {
                 isShowingOCRImport = true
             } label: {
-                Image(systemName: "banknote.fill")
+                Image(systemName: "doc.text.viewfinder")
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(.primary)
+                    .foregroundColor(.white)
                     .frame(width: 56, height: 56)
                     .background(Theme.accentColor)
                     .clipShape(Circle())
@@ -193,8 +234,9 @@ public struct MainView: View {
         .padding(.bottom, 14)
     }
 
+    /// 선택한 날짜의 내역 (결제수단 필터 적용)
     private var selectedTransactions: [Transaction] {
-        viewModel.transactions(on: viewModel.selectedDate)
+        viewModel.transactions(on: viewModel.selectedDate, scope: .filtered)
             .sorted { $0.date < $1.date }
     }
 
@@ -206,6 +248,23 @@ public struct MainView: View {
                 .frame(width: 38, height: 38)
                 .background(Color.appSurface)
                 .clipShape(Circle())
+        }
+    }
+
+    /// 올해면 "M월", 다른 해면 "yyyy년 M월"
+    private var monthTitle: String {
+        let date = viewModel.currentDate
+        if date.year == Date().year {
+            return "\(date.month)월"
+        }
+        return "\(date.year)년 \(date.month)월"
+    }
+
+    private func jumpToToday() {
+        let today = Date()
+        withAnimation(.easeInOut(duration: 0.28)) {
+            viewModel.currentDate = today
+            viewModel.selectedDate = today
         }
     }
 

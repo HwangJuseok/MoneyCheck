@@ -1,0 +1,43 @@
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.arrow:hover {
+  background: var(--surface);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.nav[data-size='md'] {
+  justify-content: space-between;
+}
+
+.nav[data-size='md'] .arrow {
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+}
+
+.nav[data-size='md'] .title {
+  font-size: 17px;
+  font-weight: 700;
+}

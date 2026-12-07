@@ -1,0 +1,134 @@
+import { useMemo, useRef } from 'react'
+import {
+  calendarGrid42,
+  dailyTotals,
+  dayKey,
+  formatCompact,
+  formatNumber,
+  isSameDay,
+  isSameMonth,
+  koreanDateAndWeekday,
+  weekdayHeaders,
+  yearMonth,
+  type DailyTotal,
+} from '../domain'
+import { actions, useApp } from '../data/appStore'
+import { useScopedTransactions } from '../data/selectors'
+import styles from './Calendar.module.css'
+
+const SWIPE_THRESHOLD = 30
+const WHEEL_THRESHOLD = 60
+const WHEEL_COOLDOWN_MS = 450
+
+function cellLabel(date: Date, total: DailyTotal | undefined): string {
+  const parts = [koreanDateAndWeekday(date)]
+  if (total?.income) parts.push(`수입 ${formatNumber(total.income)}원`)
+  if (total?.expense) parts.push(`지출 ${formatNumber(total.expense)}원`)
+  return parts.join(', ')
+}
+
+/** Month calendar (iOS CustomCalendarView), payment-source filtered. */
+export function Calendar() {
+  const currentDate = useApp((s) => s.currentDate)
+  const selectedDate = useApp((s) => s.selectedDate)
+  const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
+  const scoped = useScopedTransactions()
+
+  const dates = useMemo(() => calendarGrid42(currentDate, startWeekday), [currentDate, startWeekday])
+  const totals = useMemo(() => dailyTotals(scoped, dates), [scoped, dates])
+  const headers = weekdayHeaders(startWeekday)
+  const today = new Date()
+
+  // Vertical swipe / drag (touch, pen, mouse) and mouse wheel change the month.
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
+  const wheel = useRef({ acc: 0, last: 0 })
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    drag.current = { x: e.clientX, y: e.clientY }
+    swiped.current = false
+  }
+  const onPointerUp = (e: React.PointerEvent) => {
+    const start = drag.current
+    drag.current = null
+    if (!start) return
+    const dy = e.clientY - start.y
+    const dx = e.clientX - start.x
+    if (Math.abs(dy) > SWIPE_THRESHOLD && Math.abs(dy) > Math.abs(dx)) {
+      swiped.current = true
+      actions().moveMonth(dy < 0 ? 1 : -1)
+    }
+  }
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (swiped.current) {
+      swiped.current = false
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+  const onWheel = (e: React.WheelEvent) => {
+    const w = wheel.current
+    const now = performance.now()
+    if (now - w.last < WHEEL_COOLDOWN_MS) return
+    w.acc += e.deltaY
+    if (Math.abs(w.acc) >= WHEEL_THRESHOLD) {
+      actions().moveMonth(w.acc > 0 ? 1 : -1)
+      w.acc = 0
+      w.last = now
+    }
+  }
+
+  return (
+    <section className={styles.calendar} aria-label="달력">
+      <div className={styles.header} aria-hidden="true">
+        {headers.map((day) => (
+          <span key={day} data-weekday={day === '일' ? 'sun' : day === '토' ? 'sat' : undefined}>
+            {day}
+          </span>
+        ))}
+      </div>
+
+      <div
+        key={yearMonth(currentDate)}
+        className={styles.grid}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (drag.current = null)}
+        onClickCapture={onClickCapture}
+        onWheel={onWheel}
+      >
+        {dates.map((date) => {
+          const key = dayKey(date)
+          const total = totals.get(key)
+          const inMonth = isSameMonth(date, currentDate)
+          const selected = isSameDay(date, selectedDate)
+          const isToday = isSameDay(date, today)
+          const weekday = date.getDay()
+          return (
+            <button
+              key={key}
+              type="button"
+              className={styles.cell}
+              data-outside={!inMonth || undefined}
+              data-selected={selected || undefined}
+              data-today={isToday || undefined}
+              data-weekday={weekday === 0 ? 'sun' : weekday === 6 ? 'sat' : undefined}
+              aria-label={cellLabel(date, total)}
+              aria-pressed={selected}
+              aria-current={isToday ? 'date' : undefined}
+              onClick={() => actions().selectDay(date)}
+            >
+              <span className={styles.day}>{date.getDate()}</span>
+              <span className={styles.amounts} aria-hidden="true">
+                <span className={styles.income}>{total && total.income > 0 ? `+${formatCompact(total.income)}` : ''}</span>
+                <span className={styles.expense}>
+                  {total && total.expense > 0 ? `-${formatCompact(total.expense)}` : ''}
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

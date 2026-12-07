@@ -2,7 +2,7 @@
 
 # 💰 MoneyCheck
 
-### AI 영수증 인식(OCR) 기반 스마트 가계부 iOS 앱
+### AI 영수증 인식(OCR) 기반 스마트 가계부 — iOS 앱 + 웹, 가족 공유 동기화
 
 **"사진 한 장이면 끝" — 영수증을 찍기만 하면 지출이 자동으로 기록됩니다.**
 
@@ -161,10 +161,10 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 
 ### 3. 🔂 반복 지출 자동 생성 엔진 (`processRecurringTransactions`)
 
-- `Transaction.isRecurring = true`이고 `isAppliedRecurring = false`인 거래를 매 앱 실행/추가/수정 시점마다 스캔합니다.
-- 다음 달 동일 날짜를 계산하되, **해당 월에 그 일자가 없으면(예: 31일 → 2월) 월의 마지막 날로 자동 보정**합니다.
-- 동일 금액·카테고리·`"[반복] " + 메모`를 가진 거래가 이미 존재하는지 검사해 **중복 생성을 방지**합니다.
-- 새로 생성된 복제본도 `isRecurring: true, isAppliedRecurring: false`로 설정되어, 이 로직이 **매달 자동으로 연쇄 실행되는 자기 복제 파이프라인**을 구성합니다.
+- 반복 시리즈의 "현재 템플릿"(`isRecurring && !isAppliedRecurring`)에서 출발해 **오늘 기준 다음 달 말일까지만** 매달 같은 일자의 내역을 만듭니다. 빠진 달은 한 번에 채우고, 그 이후 회차는 나중에 만듭니다.
+- 회차 id는 `UUID v5("yyyy-MM", 시리즈 id)`로 **결정적으로** 계산합니다. 아이폰과 웹이 동시에 만들어도 같은 id라 서버에서 하나로 합쳐집니다.
+- 시리즈의 첫 내역 일자를 기준일로 삼아 **31일 → 2월 28일 → 3월 31일**처럼 말일 보정 후에도 원래 일자로 돌아옵니다.
+- 삭제한 회차는 다시 만들지 않습니다(아이폰 묘비 기록 + 서버의 "삭제 유지" 규칙).
 
 ### 4. 🗓️ 커스텀 42칸 캘린더 (`generateCalendarDates`)
 
@@ -185,13 +185,33 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 
 ### 7. 💾 JSON 백업/복원 (`makeBackupData` / `restoreBackup`)
 
-- SwiftData 모델을 직접 직렬화할 수 없으므로, `Codable`을 채택한 별도의 `Backup*` DTO 구조체로 **한 번 변환(mapping)** 후 `JSONEncoder(.iso8601)`로 직렬화합니다.
-- 복원 시에는 기존 트랜잭션/카테고리/저축 계좌를 전량 삭제한 뒤 백업 데이터로 재삽입하는 **전체 교체(Full Replace) 전략**을 사용합니다.
-- `FileDocument` 프로토콜을 구현한 `BackupDocument`로 표준 `.fileExporter`/`.fileImporter` UI를 통해 파일 시스템에 안전하게 접근합니다.
+- SwiftData 모델을 `Codable` DTO(`Backup*`)로 매핑해 `JSONEncoder(.iso8601)`로 저장합니다. 예산 설정·결제수단·반복 시리즈 정보도 함께 저장하며, 새 필드는 모두 옵셔널이라 **예전 백업 파일도 그대로 읽힙니다**.
+- 로그인하지 않은 상태에서는 전체 교체, **로그인 상태에서는 병합**(id 기준, 삭제 없음)으로 복원해 가족이 함께 쓰는 데이터를 실수로 지우지 않습니다.
+- 웹 버전도 같은 형식을 읽고 써서 아이폰 ↔ 웹 간에 백업 파일을 주고받을 수 있습니다.
 
 ### 8. 🔍 다중 조건 검색/필터링 (`SearchView`)
 
-메모 텍스트 검색 + 커스텀 기간(시작일~종료일) + 금액 범위(최소~최대) + 카테고리 다중 선택을 **AND 조건**으로 조합해 `viewModel.transactions` 배열을 순수 클라이언트 사이드 필터링(`filter`)으로 처리합니다.
+메모 텍스트 검색 + 커스텀 기간(시작일~종료일) + 금액 범위(최소~최대) + 카테고리 다중 선택 + 결제수단 다중 선택을 **AND 조건**으로 조합해 `viewModel.transactions` 배열을 순수 클라이언트 사이드 필터링(`filter`)으로 처리합니다.
+
+### 9. 💳 결제수단 구분과 달력 필터
+
+- 내역마다 **결제수단**(예: 아빠카드, 내카드, 현금)을 고를 수 있고, 목록은 설정 → 결제수단 관리에서 추가·이름/색 변경·삭제·순서 변경합니다.
+- 메인 화면의 **결제수단 칩**(전체 / 아빠카드 / 내카드 / 미지정)으로 달력에 보일 내역을 고릅니다. 여러 개를 켜면 합산해서 보여 주고, 달력 칸 금액·상단 합계·예산 막대·선택한 날짜 목록이 함께 바뀝니다.
+- 칩 선택은 기기마다 따로 저장됩니다.
+
+### 10. 👨‍👩‍👧 가족 공유 동기화 (Supabase)
+
+- 설정 → **계정 및 가족 공유**에서 Google로 로그인하고, 가계부를 만들거나 **초대 코드(8자리, 7일 유효)**로 가족의 가계부에 참여합니다.
+- 아이폰은 기기 안의 데이터를 그대로 쓰면서(오프라인 동작), 앱을 켤 때·20초마다·수정 후 1.5초 뒤에 서버와 맞춥니다. 웹은 실시간으로 반영됩니다.
+- 충돌은 "가장 최근에 고친 것 우선", 삭제는 되돌아오지 않게 처리합니다. 서버 보안 규칙(RLS)으로 내 가계부 데이터만 읽고 쓸 수 있습니다.
+- 서버 설정 전에는 앱이 예전처럼 기기 안에서만 동작합니다. 설정 방법은 [SETUP.md](SETUP.md)를 보세요.
+
+### 11. 🌐 웹 버전 (모바일 웹 + 데스크탑)
+
+- [`web/`](web/) 폴더의 React 앱이 아이폰과 같은 화면 구성(달력, 결제수단 칩, 입력 계산기, 목록, 그래프, 검색, 설정)을 제공합니다.
+- 휴대폰에서는 아이폰 앱과 같은 1열, 데스크탑에서는 왼쪽 달력 + 오른쪽 패널(선택한 날 / 월 목록 / 그래프)로 바뀝니다. 홈 화면에 추가해 앱처럼 쓸 수 있습니다.
+- 영수증 인식은 브라우저 안에서 처리합니다(한국어 인식 데이터는 처음 한 번 내려받아 저장).
+- 계정 없이 둘러보려면 `?demo=1`을 붙이면 됩니다. 실행·배포 방법은 [web/README.md](web/README.md)를 보세요.
 
 ---
 
@@ -245,7 +265,7 @@ MoneyCheck/
     │       ├── SettingView.swift            # 설정 화면 진입점 (SettingsHubView 래핑)
     │       └── SettingsManagementViews.swift # 설정 허브 + 하위 화면 총 12종
     │                                          #   (테마/폰트/캘린더 설정, 카테고리·저축·반복 관리,
-    │                                          #    화면 잠금, iCloud 동기화, 백업/복원 등)
+    │                                          #    화면 잠금, 계정 및 가족 공유, 백업/복원 등)
     │
     ├── Helpers/                     # 재사용 유틸리티 & 공용 UI 컴포넌트
     │   ├── AppAppearance.swift      #   ThemeManager, AppFontStyle, Theme(색상 팔레트),
@@ -257,6 +277,26 @@ MoneyCheck/
     │   └── DetailHeader.swift       #   하위 화면 공통 상단 헤더(뒤로가기 + 타이틀) 컴포넌트
     │
     └── Assets.xcassets/             # 앱 아이콘, 강조색 등 이미지/컬러 에셋 카탈로그
+```
+
+이번 확장으로 추가된 부분:
+
+```text
+MoneyCheck/MoneyCheck/
+├── Models/PaymentSource.swift, SyncSupport.swift, ResolvedCategory.swift
+│                                     # 결제수단, 동기화 메타데이터·삭제 기록, 사용자 카테고리 해석
+├── Helpers/ColorPalette.swift, DeterministicUUID.swift
+├── Services/SupabaseConfig.swift     # ← 서버 주소·키를 넣는 곳 (SETUP.md 9번)
+│   AuthService.swift, SupabaseREST.swift, SyncDTOs.swift, SyncService.swift, KeychainStore.swift
+└── Views/
+    ├── Main/PaymentSourceFilterBar.swift
+    └── Detail/PaymentSourceManagementView.swift, AccountSettingsView.swift
+
+supabase/migrations/0001_init.sql     # 서버 테이블·보안 규칙·초대 코드 함수 (테스트: supabase/tests)
+web/                                  # 웹 버전 (React + Vite), web/README.md 참고
+docs/SYNC_CONTRACT.md                 # 아이폰·웹·서버가 공유하는 동기화 규칙
+SETUP.md                              # Supabase · Google 로그인 · Vercel 설정 안내
+.github/workflows/ios-build.yml       # GitHub Actions에서 iOS 컴파일 확인
 ```
 
 ---
@@ -329,13 +369,9 @@ open MoneyCheck.xcodeproj
 
 ### 🔁 3. "반복 지출"이 무한 증식하지 않도록 막기
 
-**문제**: 매달 25일에 나가는 "넷플릭스 구독료"를 반복 등록하면, 앱을 실행할 때마다 `processRecurringTransactions()`가 호출되는데, 자칫하면 실행할 때마다 중복 거래가 계속 쌓일 위험이 있습니다.
+**문제**: 예전 방식은 복제본도 다시 반복 대상이 되어, 앱을 켤 때마다 한 달씩 미래 내역이 끝없이 생기고 메모에는 `[반복] [반복] …` 접두사가 계속 붙었습니다.
 
-**해결**: 두 가지 안전장치를 뒀습니다.
-1. **플래그 기반 1회 처리 보장**: `isAppliedRecurring` 불리언으로 "이미 다음 달 분을 생성했는지" 상태를 명시적으로 관리하여, 같은 원본 거래가 두 번 처리되지 않도록 합니다.
-2. **내용 기반 중복 검사**: 혹시 플래그 로직에 허점이 있더라도, `날짜 + 금액 + 카테고리 + "[반복] " 접두사가 붙은 메모`가 완전히 일치하는 거래가 이미 있는지 한 번 더 검사(`isAlreadyCreated`)하는 **이중 방어(defense-in-depth)** 구조로 설계했습니다.
-
-또한 `31일 → 30일까지 있는 달`처럼 **말일 보정(day-of-month clamping)** 이 필요한 엣지 케이스를, "다음 달의 실제 마지막 날짜"를 먼저 계산한 뒤 `min(originalDay, lastDay)`에 해당하는 날짜로 스냅하는 방식으로 해결했습니다. 동일한 보정 로직이 `Date.budgetPeriod(for:salaryDayNumber:)`에도 재사용됩니다.
+**해결**: 생성 범위를 "오늘 기준 다음 달 말일"로 제한하고, 회차 id를 시리즈 id와 연월로 결정적으로 계산하도록 바꿨습니다. 같은 회차가 이미 있으면 새로 만들지 않고 이어 가며, 예전 방식으로 만들어진 `[반복] ` 내역도 같은 회차로 인식해 중복을 만들지 않습니다.
 
 ### 🗃️ 4. SwiftData 모델에 `enum`을 안전하게 저장하기
 
@@ -355,9 +391,9 @@ open MoneyCheck.xcodeproj
 
 **해결**: `Theme` enum을 **static 프로퍼티 저장소**로 만들어 `Theme.activeTheme`이라는 전역 상태에 따라 `backgroundColor`, `accentColor` 등이 분기되도록 설계했습니다. 다만 이 방식은 SwiftUI의 선언형 갱신 흐름과 완전히 자동으로 연동되지 않는 한계가 있어, `MainView`에서 `.id(themeManager.theme)`를 통해 **테마 변경 시 뷰 계층을 강제로 재생성**시키는 절충안으로 즉시 반영을 보장했습니다.
 
-### 🔒 7. 화면 잠금 / iCloud 동기화는 왜 "준비 중"으로 남아있나?
+### 🔒 7. 화면 잠금은 왜 아직 "준비 중"인가?
 
-`ScreenLockSettingsView`, `CloudSyncView`의 버튼들은 현재 `"아직 구현 중입니다"` 알럿만 표시합니다. 이는 미완성 버그가 아니라, **Face ID/Touch ID(`LocalAuthentication`)와 `CloudKit` 연동은 각각 별도의 Capability 설정과 실기기 테스트가 필요한 영역**이라 UI 설계(정보구조)를 먼저 완성하고 로직은 후속 스프린트에서 붙이기로 한 **의도적인 단계적 개발(Progressive Enhancement) 전략**의 결과물입니다. `UserSettings` 모델에는 이미 `screenLockEnabled`, `biometricEnabled`, `iCloudSyncEnabled` 필드가 준비되어 있어, 실제 로직 연결 시 **모델 변경 없이 뷰/서비스 레이어만 추가**하면 되도록 설계돼 있습니다.
+`ScreenLockSettingsView`는 아직 "준비 중"입니다. Face ID/Touch ID(`LocalAuthentication`)는 실기기 테스트가 필요한 영역이라 후속 작업으로 남겼습니다. 기기 간 동기화는 iCloud 대신 **Supabase 기반 가족 공유 동기화**(위 10번)로 구현했습니다.
 
 ---
 

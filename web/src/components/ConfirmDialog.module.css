@@ -1,0 +1,49 @@
+.dialog {
+  width: min(300px, 100%);
+  padding: 0;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.text {
+  padding: 20px 20px 16px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.message {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--divider);
+}
+
+.button {
+  height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.button + .button {
+  border-left: 1px solid var(--divider);
+}
+
+.button[data-kind='danger'] {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}

@@ -1,17 +1,22 @@
 import SwiftUI
 import PhotosUI
 import SwiftData
+import UIKit
 
 public struct TransactionFormView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BudgetViewModel
     var transactionToEdit: Transaction?
     private let ocrItem: OcrTempItem?
+    /// OCR 편집 결과 콜백 (카테고리 키·결제수단은 OcrTempItem.categoryKey / paymentSourceID로 전달)
     private let onOCRSave: ((OcrTempItem) -> Void)?
 
     @State private var amount: Double = 0.0
     @State private var selectedType: TransactionType = .expense
-    @State private var selectedCategory: CategoryType = .food
+    /// 카테고리 키: 기본 카테고리 rawValue 또는 "custom:<uuid 소문자>"
+    @State private var selectedCategoryKey: String = CategoryType.food.rawValue
+    /// 결제수단 id (nil = 미지정)
+    @State private var selectedPaymentSourceID: UUID? = nil
     @State private var memo: String = ""
     @State private var isRecurring: Bool = false
     @State private var photoData: Data? = nil
@@ -24,6 +29,8 @@ public struct TransactionFormView: View {
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var showValidationError: Bool = false
     @State private var validationMessage: String = ""
+    @State private var showingDeleteConfirm: Bool = false
+    @State private var isShowingPaymentSourceManager: Bool = false
 
     private let categoryColumns = [
         GridItem(.flexible(), spacing: 12),
@@ -43,10 +50,12 @@ public struct TransactionFormView: View {
         self.ocrItem = ocrItem
         self.onOCRSave = onOCRSave
 
-        if let t = transactionToEdit {
+        // 삭제된 내역을 참조한 채 다시 그려질 때 속성을 읽지 않도록 확인합니다.
+        if let t = transactionToEdit, !t.isDeleted, t.modelContext != nil {
             _amount = State(initialValue: t.amount)
             _selectedType = State(initialValue: t.type)
-            _selectedCategory = State(initialValue: t.category)
+            _selectedCategoryKey = State(initialValue: t.categoryKey)
+            _selectedPaymentSourceID = State(initialValue: t.paymentSourceID)
             _memo = State(initialValue: t.memo)
             _isRecurring = State(initialValue: t.isRecurring)
             _photoData = State(initialValue: t.photoData)
@@ -56,7 +65,8 @@ public struct TransactionFormView: View {
         } else if let item = ocrItem {
             _amount = State(initialValue: item.amount)
             _selectedType = State(initialValue: item.type)
-            _selectedCategory = State(initialValue: item.category)
+            _selectedCategoryKey = State(initialValue: item.categoryKey ?? item.category.rawValue)
+            _selectedPaymentSourceID = State(initialValue: item.paymentSourceID)
             _memo = State(initialValue: item.memo)
             _isRecurring = State(initialValue: false)
             _photoData = State(initialValue: nil)
@@ -66,7 +76,8 @@ public struct TransactionFormView: View {
         } else {
             _amount = State(initialValue: 0.0)
             _selectedType = State(initialValue: .expense)
-            _selectedCategory = State(initialValue: .food)
+            _selectedCategoryKey = State(initialValue: CategoryType.food.rawValue)
+            _selectedPaymentSourceID = State(initialValue: viewModel.defaultPaymentSourceID)
             _memo = State(initialValue: "")
             _isRecurring = State(initialValue: false)
             _photoData = State(initialValue: nil)
@@ -76,13 +87,29 @@ public struct TransactionFormView: View {
         }
     }
 
-    private var filteredCategories: [CategoryType] {
-        switch selectedType {
-        case .income:
-            return [.salary, .bonus, .etc]
-        case .expense, .fixedExpense:
-            return [.food, .transport, .medical, .culture, .mart, .education, .subscription, .etc]
-        }
+    /// OCR 결과를 수정하는 모드 (여러 날짜/반복/사진은 저장되지 않으므로 숨깁니다)
+    private var isOCRMode: Bool {
+        ocrItem != nil
+    }
+
+    /// 이미 저장된 내역을 수정하는 모드
+    private var isEditingSaved: Bool {
+        transactionToEdit != nil && ocrItem == nil
+    }
+
+    /// 현재 종류에서 고를 수 있는 카테고리 (기본 카테고리 뒤에 사용자 카테고리)
+    private var filteredCategories: [ResolvedCategory] {
+        viewModel.availableCategories(for: selectedType)
+    }
+
+    /// 선택한 키가 기본 카테고리면 그것, 사용자 카테고리면 .etc (키는 categoryKey로 따로 저장합니다)
+    private var selectedBuiltInCategory: CategoryType {
+        CategoryType(rawValue: selectedCategoryKey) ?? .etc
+    }
+
+    /// 미지정 칩 선택 여부 (nil이거나 삭제된 결제수단 id)
+    private var isUnassignedPaymentSourceSelected: Bool {
+        viewModel.paymentSource(id: selectedPaymentSourceID) == nil
     }
 
     public var body: some View {
@@ -95,6 +122,7 @@ public struct TransactionFormView: View {
                         typeSelectorCard
                         amountCard
                         categoryGridCard
+                        paymentSourceCard
                         datePickerCard
                         additionalInfoCard
 
@@ -108,6 +136,10 @@ public struct TransactionFormView: View {
                         }
 
                         saveButton
+
+                        if isEditingSaved {
+                            deleteButton
+                        }
                     }
                     .padding(.vertical)
                 }
@@ -115,7 +147,6 @@ public struct TransactionFormView: View {
             .navigationTitle(ocrItem != nil || transactionToEdit != nil ? "내역 편집" : "내역 추가")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.appBackground, for: .navigationBar)
-            .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -135,15 +166,24 @@ public struct TransactionFormView: View {
                     .presentationDetents([.fraction(0.55)])
                     .presentationDragIndicator(.visible)
             }
+            .alert("이 내역을 삭제할까요?", isPresented: $showingDeleteConfirm) {
+                Button("삭제", role: .destructive) {
+                    deleteTransaction()
+                }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text("삭제한 내역은 되돌릴 수 없습니다.")
+            }
+            .sheet(isPresented: $isShowingPaymentSourceManager) {
+                NavigationStack {
+                    PaymentSourceManagementView(viewModel: viewModel, showsCloseButton: true)
+                }
+            }
             .onChange(of: selectedType) { _, newType in
-                if newType == .income {
-                    if ![.salary, .bonus, .etc].contains(selectedCategory) {
-                        selectedCategory = .salary
-                    }
-                } else {
-                    if [.salary, .bonus].contains(selectedCategory) {
-                        selectedCategory = .food
-                    }
+                // 새 종류에서도 고를 수 있는 카테고리면 유지, 아니면 첫 번째 카테고리
+                let keys = viewModel.availableCategories(for: newType).map { $0.key }
+                if !keys.contains(selectedCategoryKey) {
+                    selectedCategoryKey = keys.first ?? CategoryType.etc.rawValue
                 }
             }
         }
@@ -176,7 +216,7 @@ public struct TransactionFormView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
                         .background(isSelected ? type.color : Color.clear)
-                        .foregroundColor(isSelected ? .primary : .gray)
+                        .foregroundColor(isSelected ? .white : .gray)
                         .cornerRadius(10)
                 }
             }
@@ -208,7 +248,7 @@ public struct TransactionFormView: View {
                 } label: {
                     Image(systemName: "calculator")
                         .font(.title2)
-                        .foregroundColor(.primary)
+                        .foregroundColor(.white)
                         .frame(width: 44, height: 44)
                         .background(selectedType.color)
                         .clipShape(Circle())
@@ -232,39 +272,126 @@ public struct TransactionFormView: View {
 
             LazyVGrid(columns: categoryColumns, spacing: 16) {
                 ForEach(filteredCategories) { category in
-                    let isSelected = selectedCategory == category
-
-                    Button {
-                        withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
-                            selectedCategory = category
-                        }
-                    } label: {
-                        VStack(spacing: 8) {
-                            ZStack {
-                                Circle()
-                                    .fill(isSelected ? category.color : Color.appSurface)
-                                    .frame(width: 50, height: 50)
-                                    .scaleEffect(isSelected ? 1.05 : 1.0)
-
-                                Image(systemName: category.iconName)
-                                    .font(.system(size: 20))
-                                    .foregroundColor(isSelected ? .primary : category.color)
-                            }
-
-                            Text(category.rawValue)
-                                .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                                .foregroundColor(isSelected ? .primary : .gray)
-                        }
-                    }
-                    .buttonStyle(.plain)
+                    categoryButton(category)
                 }
             }
         }
     }
 
+    private func categoryButton(_ category: ResolvedCategory) -> some View {
+        let isSelected = selectedCategoryKey == category.key
+
+        return Button {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
+                selectedCategoryKey = category.key
+            }
+        } label: {
+            VStack(spacing: 8) {
+                ResolvedCategoryIcon(category: category, size: 50, isSelected: isSelected)
+                    .scaleEffect(isSelected ? 1.05 : 1.0)
+
+                Text(category.name)
+                    .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+                    .foregroundColor(isSelected ? .primary : .gray)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var paymentSourceCard: some View {
+        cardStyle {
+            HStack {
+                Text("결제수단")
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.gray)
+
+                Spacer()
+
+                Button {
+                    isShowingPaymentSourceManager = true
+                } label: {
+                    Text("관리")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundColor(Theme.accentColor)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.bottom, 2)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(viewModel.paymentSources) { source in
+                        paymentSourceChip(
+                            title: source.name,
+                            dotColor: source.color,
+                            activeColor: source.color,
+                            isSelected: selectedPaymentSourceID == source.id
+                        ) {
+                            selectedPaymentSourceID = source.id
+                        }
+                    }
+
+                    paymentSourceChip(
+                        title: "미지정",
+                        dotColor: nil,
+                        activeColor: Color.gray,
+                        isSelected: isUnassignedPaymentSourceSelected
+                    ) {
+                        selectedPaymentSourceID = nil
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            if viewModel.paymentSources.isEmpty {
+                Text("'관리'에서 아빠카드, 내카드, 현금 같은 결제수단을 추가할 수 있어요.")
+                    .font(.caption2)
+                    .foregroundColor(.gray)
+            }
+        }
+    }
+
+    private func paymentSourceChip(
+        title: String,
+        dotColor: Color?,
+        activeColor: Color,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                action()
+            }
+        } label: {
+            HStack(spacing: 5) {
+                if let dotColor {
+                    Circle()
+                        .fill(isSelected ? Color.white : dotColor)
+                        .frame(width: 8, height: 8)
+                }
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .foregroundColor(isSelected ? .white : .gray)
+            .background(
+                Capsule()
+                    .fill(isSelected ? activeColor : Color.appBackground.opacity(0.6))
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isSelected ? "선택됨" : "")
+    }
+
     private var datePickerCard: some View {
         cardStyle {
-            if transactionToEdit == nil {
+            if transactionToEdit == nil && !isOCRMode {
                 HStack {
                     Label {
                         Text("여러 날짜 한 번에 추가")
@@ -284,10 +411,10 @@ public struct TransactionFormView: View {
                 }
                 .padding(.bottom, 4)
 
-                                Divider().background(Color.appDivider)
+                Divider().background(Color.appDivider)
             }
 
-            if isMultiDateEnabled && transactionToEdit == nil {
+            if isMultiDateEnabled && transactionToEdit == nil && !isOCRMode {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("다중 날짜 선택")
                         .font(.caption)
@@ -339,9 +466,17 @@ public struct TransactionFormView: View {
                     .foregroundColor(.primary)
             }
             .padding()
-            .background(Color.appSurface)
+            .background(Color.appBackground.opacity(0.6))
             .cornerRadius(12)
 
+            if !isOCRMode {
+                recurringAndPhotoSection
+            }
+        }
+    }
+
+    private var recurringAndPhotoSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Divider().background(Color.appDivider).padding(.vertical, 4)
 
             Toggle(isOn: $isRecurring) {
@@ -351,7 +486,7 @@ public struct TransactionFormView: View {
                             .font(.subheadline)
                             .fontWeight(.medium)
                             .foregroundColor(.primary)
-                        Text("다음 달 동일 일자에 자동으로 해당 내역을 복제합니다.")
+                        Text("매달 같은 일자에 이 내역을 자동으로 추가합니다.")
                             .font(.caption2)
                             .foregroundColor(.gray)
                     }
@@ -432,7 +567,7 @@ public struct TransactionFormView: View {
             Text(transactionToEdit == nil && ocrItem == nil ? "저장하기" : "수정 완료")
                 .font(.headline)
                 .fontWeight(.bold)
-                .foregroundColor(.primary)
+                .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .background(amount > 0 ? selectedType.color : Color.gray)
@@ -444,6 +579,31 @@ public struct TransactionFormView: View {
         .disabled(amount <= 0)
     }
 
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            showingDeleteConfirm = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "trash")
+                Text("내역 삭제")
+            }
+            .font(.subheadline)
+            .fontWeight(.semibold)
+            .foregroundColor(.red)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+        }
+        .padding(.horizontal)
+    }
+
+    private func deleteTransaction() {
+        guard let target = transactionToEdit else { return }
+        dismiss()
+        // 편집 중 동기화로 이미 지워진 내역이면 다시 지우지 않습니다.
+        guard !target.isDeleted, target.modelContext != nil else { return }
+        viewModel.deleteTransaction(target)
+    }
+
     private func saveTransaction() {
         guard amount > 0 else {
             showValidationError = true
@@ -452,13 +612,16 @@ public struct TransactionFormView: View {
         }
 
         if let ocrItem, let onOCRSave {
+            // 사용자 카테고리는 category를 .etc로 두고 키는 categoryKey로 전달합니다.
             var updatedItem = OcrTempItem(
                 id: ocrItem.id,
                 date: singleDate,
                 type: selectedType,
                 amount: amount,
-                category: selectedCategory,
-                memo: memo
+                category: selectedBuiltInCategory,
+                memo: memo,
+                categoryKey: selectedCategoryKey,
+                paymentSourceID: selectedPaymentSourceID
             )
             updatedItem.isChecked = ocrItem.isChecked
             onOCRSave(updatedItem)
@@ -471,35 +634,45 @@ public struct TransactionFormView: View {
                 }
 
                 let calendar = Calendar.current
-                let dates = selectedDates.compactMap { calendar.date(from: $0) }
-
-                for date in dates {
-                    viewModel.addTransaction(
+                let dates = selectedDates.compactMap { calendar.date(from: $0) }.sorted()
+                let drafts = dates.map { date in
+                    TransactionDraft(
                         date: date,
                         type: selectedType,
                         amount: amount,
-                        category: selectedCategory,
+                        category: selectedBuiltInCategory,
                         memo: memo,
                         photoData: photoData,
-                        isRecurring: isRecurring
+                        isRecurring: isRecurring,
+                        categoryKey: selectedCategoryKey,
+                        paymentSourceID: selectedPaymentSourceID
                     )
                 }
+                viewModel.addTransactions(drafts)
             } else {
                 viewModel.addTransaction(
                     date: singleDate,
                     type: selectedType,
                     amount: amount,
-                    category: selectedCategory,
+                    category: selectedBuiltInCategory,
                     memo: memo,
                     photoData: photoData,
-                    isRecurring: isRecurring
+                    isRecurring: isRecurring,
+                    categoryKey: selectedCategoryKey,
+                    paymentSourceID: selectedPaymentSourceID
                 )
             }
         } else {
             guard let editItem = transactionToEdit else { return }
+            // 편집 중 동기화로 지워진 내역이면 값을 쓰지 않고 닫습니다. (삭제된 모델에 쓰면 크래시)
+            guard !editItem.isDeleted, editItem.modelContext != nil else {
+                dismiss()
+                return
+            }
             editItem.amount = amount
             editItem.type = selectedType
-            editItem.category = selectedCategory
+            editItem.categoryKey = selectedCategoryKey
+            editItem.paymentSourceID = selectedPaymentSourceID
             editItem.memo = memo
             editItem.date = singleDate
             editItem.isRecurring = isRecurring

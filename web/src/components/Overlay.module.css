@@ -1,0 +1,72 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.root[data-placement='bottom'] {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop);
+  animation: fade 0.18s ease;
+}
+
+.panel {
+  position: relative;
+  width: min(340px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 18px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+  outline: none;
+  animation: pop 0.18s ease;
+}
+
+.root[data-placement='bottom'] .panel {
+  width: 100%;
+  border-radius: 24px 24px 0 0;
+  animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 768px) {
+  .root[data-placement='bottom'] {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .root[data-placement='bottom'] .panel {
+    width: 400px;
+    border-radius: 24px;
+    animation: pop 0.18s ease;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+}

@@ -1,0 +1,16 @@
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+DerivedData/
+
+# web
+web/node_modules/
+web/dist/
+web/.vercel/
+
+# supabase tests
+supabase/node_modules/
+
+# env
+.env
+.env*.local

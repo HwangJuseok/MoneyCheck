@@ -1,4 +1,6 @@
 import SwiftUI
+import Charts
+import UIKit
 
 public enum GraphPeriod: String, CaseIterable, Identifiable {
     case weekly = "주간"
@@ -20,10 +22,19 @@ public struct GraphView: View {
     }
 
     struct CategorySummary: Identifiable {
-        let id = UUID()
-        let category: CategoryType
+        let category: ResolvedCategory
         let amount: Double
         let percentage: Double
+
+        /// 해석된 카테고리 키 (삭제된 사용자 카테고리는 "기타"로 합쳐집니다)
+        var id: String { category.key }
+    }
+
+    /// 사용자의 캘린더 시작 요일(1=일요일, 2=월요일)을 반영한 달력. 주간 범위 계산에 사용합니다.
+    private var weekCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = viewModel.userSettings?.calendarStartWeekday ?? 1
+        return calendar
     }
 
     private var chartData: [CategorySummary] {
@@ -33,7 +44,7 @@ public struct GraphView: View {
         let filtered: [Transaction]
         switch selectedPeriod {
         case .weekly:
-            guard let weekRange = calendar.dateInterval(of: .weekOfYear, for: targetDate) else { return [] }
+            guard let weekRange = weekCalendar.dateInterval(of: .weekOfYear, for: targetDate) else { return [] }
             filtered = viewModel.transactions.filter {
                 $0.date >= weekRange.start && $0.date < weekRange.end
             }
@@ -55,16 +66,24 @@ public struct GraphView: View {
             }
         }
 
-        let grouped = Dictionary(grouping: typeFiltered, by: { $0.category })
-        let totalAmount = typeFiltered.reduce(0) { $0 + $1.amount }
+        // 해석된 키로 묶습니다. 해석 실패(삭제된 사용자 카테고리 등)는 "기타"로 합쳐집니다.
+        var amountsByKey: [String: Double] = [:]
+        for transaction in typeFiltered {
+            let key = viewModel.resolvedCategory(forKey: transaction.categoryKey).key
+            amountsByKey[key, default: 0] += transaction.amount
+        }
+        let totalAmount = typeFiltered.reduce(0.0) { $0 + $1.amount }
 
         guard totalAmount > 0 else { return [] }
 
-        return grouped.map { (category, txs) in
-            let amt = txs.reduce(0) { $0 + $1.amount }
-            let pct = amt / totalAmount
-            return CategorySummary(category: category, amount: amt, percentage: pct)
-        }.sorted(by: { $0.amount > $1.amount })
+        let summaries: [CategorySummary] = amountsByKey.map { entry -> CategorySummary in
+            CategorySummary(
+                category: viewModel.resolvedCategory(forKey: entry.key),
+                amount: entry.value,
+                percentage: entry.value / totalAmount
+            )
+        }
+        return summaries.sorted { $0.amount > $1.amount }
     }
 
     public var body: some View {
@@ -78,64 +97,132 @@ public struct GraphView: View {
                     periodNavigatorHeader
 
                     ScrollView {
-                        VStack(spacing: 20) {
-                            let summaries = chartData
-
-                            if summaries.isEmpty {
-                                Text("작성된 내역이 없어요")
-                                    .font(.subheadline)
-                                    .foregroundColor(.appSecondary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, 100)
-                            } else {
-                                VStack(alignment: .leading, spacing: 14) {
-                                    Text("카테고리별 상세 비율")
-                                        .font(.headline)
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.primary)
-                                        .padding(.leading, 4)
-
-                                    ForEach(summaries) { summary in
-                                        HStack(spacing: 12) {
-                                            Circle()
-                                                .fill(summary.category.color)
-                                                .frame(width: 12, height: 12)
-
-                                            Image(systemName: summary.category.iconName)
-                                                .font(.footnote)
-                                                .foregroundColor(summary.category.color)
-
-                                            Text(summary.category.rawValue)
-                                                .font(.subheadline)
-                                                .fontWeight(.medium)
-                                                .foregroundColor(.primary)
-
-                                            Spacer()
-
-                                            Text("\(Int(summary.percentage * 100))%")
-                                                .font(.subheadline)
-                                                .fontWeight(.bold)
-                                                .foregroundColor(.gray)
-
-                                            Text("\(Int(summary.amount).formatted())원")
-                                                .font(.subheadline)
-                                                .fontWeight(.semibold)
-                                                .foregroundColor(.primary)
-                                                .frame(width: 90, alignment: .trailing)
-                                        }
-                                        .padding(.vertical, 4)
-                                        Divider().background(Color.appDivider)
-                                    }
-                                }
-                                .padding(.horizontal, 20)
-                            }
-                        }
-                        .padding(.vertical)
+                        reportContent
+                            .padding(.vertical)
                     }
                 }
             }
         }
     }
+
+    @ViewBuilder
+    private var reportContent: some View {
+        let summaries = chartData
+
+        if summaries.isEmpty {
+            Text("작성된 내역이 없어요")
+                .font(.subheadline)
+                .foregroundColor(.appSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 100)
+        } else {
+            VStack(spacing: 24) {
+                donutChart(summaries)
+                categoryList(summaries)
+            }
+        }
+    }
+
+    // MARK: - Donut Chart
+
+    private func donutChart(_ summaries: [CategorySummary]) -> some View {
+        let total = summaries.reduce(0.0) { $0 + $1.amount }
+
+        return Chart(summaries) { summary in
+            SectorMark(
+                angle: .value("금액", summary.amount),
+                innerRadius: .ratio(0.6),
+                angularInset: 1.5
+            )
+            .cornerRadius(3)
+            .foregroundStyle(summary.category.color)
+        }
+        .chartLegend(.hidden)
+        .frame(height: 220)
+        .overlay {
+            donutCenterLabel(total: total)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private func donutCenterLabel(total: Double) -> some View {
+        VStack(spacing: 4) {
+            Text(isIncomeMode ? "총 수입" : "총 지출")
+                .font(.caption)
+                .foregroundColor(.appSecondary)
+            Text("\(Int(total).formatted())원")
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: 120)
+    }
+
+    // MARK: - Category List
+
+    private func categoryList(_ summaries: [CategorySummary]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("카테고리별 상세 비율")
+                .font(.headline)
+                .fontWeight(.bold)
+                .foregroundColor(.primary)
+                .padding(.leading, 4)
+
+            ForEach(summaries) { summary in
+                categoryRow(summary)
+                Divider().background(Color.appDivider)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func categoryRow(_ summary: CategorySummary) -> some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(summary.category.color)
+                .frame(width: 12, height: 12)
+
+            categorySymbol(summary.category)
+
+            Text(summary.category.name)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundColor(.primary)
+
+            Spacer()
+
+            Text("\(Int(summary.percentage * 100))%")
+                .font(.subheadline)
+                .fontWeight(.bold)
+                .foregroundColor(.gray)
+
+            Text("\(Int(summary.amount).formatted())원")
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundColor(.primary)
+                .frame(width: 90, alignment: .trailing)
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func categorySymbol(_ category: ResolvedCategory) -> some View {
+        if let data = category.photoData, let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 18, height: 18)
+                .clipShape(Circle())
+        } else {
+            Image(systemName: category.iconName)
+                .font(.footnote)
+                .foregroundColor(category.color)
+        }
+    }
+
+    // MARK: - Headers
 
     private var reportHeader: some View {
         HStack {
@@ -211,15 +298,15 @@ public struct GraphView: View {
     }
 
     private var periodTitle: String {
-        let calendar = Calendar.current
         let date = viewModel.currentDate
 
         switch selectedPeriod {
         case .weekly:
+            let calendar = weekCalendar
             guard let range = calendar.dateInterval(of: .weekOfYear, for: date) else { return "" }
-            let formatter = DateFormatter()
-            formatter.dateFormat = "M월 d일"
-            return "\(formatter.string(from: range.start)) ~ \(formatter.string(from: range.end))"
+            // range.end는 다음 주 첫날(포함되지 않음)이므로 하루를 빼서 이번 주 마지막 날을 표시합니다.
+            let lastDay = calendar.date(byAdding: .day, value: -1, to: range.end) ?? range.end
+            return "\(range.start.koreanMonthDayString) ~ \(lastDay.koreanMonthDayString)"
         case .monthly:
             return date.koreanYearMonthString
         case .yearly:
@@ -228,7 +315,6 @@ public struct GraphView: View {
     }
 
     private func navigatePeriod(by value: Int) {
-        let calendar = Calendar.current
         let current = viewModel.currentDate
 
         var dateComponent = DateComponents()
@@ -241,7 +327,7 @@ public struct GraphView: View {
             dateComponent.year = value
         }
 
-        if let newDate = calendar.date(byAdding: dateComponent, to: current) {
+        if let newDate = weekCalendar.date(byAdding: dateComponent, to: current) {
             viewModel.currentDate = newDate
         }
     }

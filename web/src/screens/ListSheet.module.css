@@ -1,0 +1,70 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Keep the sheet at a steady height while moving between months. */
+.root:not([data-embedded]) {
+  min-height: min(640px, calc(100dvh - 150px));
+}
+
+.root[data-embedded] {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px;
+  --row-bg: color-mix(in srgb, var(--surface) 45%, var(--bg));
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 0 8px;
+  background: var(--row-bg, var(--bg));
+}
+
+.empty {
+  margin: 0;
+  padding: 72px 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.sectionHeader {
+  margin: 0 0 2px;
+  padding: 4px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Rows reserve room for the hover delete button; align the day total with the row amounts. */
+  .sectionHeader {
+    padding-right: 38px;
+  }
+}
+
+.list {
+  list-style: none;
+  margin: 0 -8px;
+  padding: 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--divider);
+}

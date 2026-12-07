@@ -1,0 +1,82 @@
+// SF Symbol name → lucide icon. Unknown names fall back to a question-mark circle.
+
+import {
+  Banknote,
+  Book,
+  Car,
+  ChartLine,
+  CircleDollarSign,
+  CircleEllipsis,
+  CircleQuestionMark,
+  Coffee,
+  CreditCard,
+  Gamepad2,
+  Gift,
+  Heart,
+  HeartPulse,
+  House,
+  Landmark,
+  Mail,
+  PawPrint,
+  Phone,
+  Plane,
+  Popcorn,
+  Shirt,
+  ShoppingBag,
+  ShoppingCart,
+  Smile,
+  Utensils,
+  type LucideIcon,
+} from 'lucide-react'
+
+export const SF_SYMBOL_ICONS: Record<string, LucideIcon> = {
+  'fork.knife': Utensils,
+  'car.fill': Car,
+  'heart.text.square.fill': HeartPulse,
+  'popcorn.fill': Popcorn,
+  'cart.fill': ShoppingCart,
+  'book.closed.fill': Book,
+  'creditcard.and.123': CreditCard,
+  'wonsign.circle.fill': CircleDollarSign,
+  'gift.fill': Gift,
+  'ellipsis.circle.fill': CircleEllipsis,
+  'house.fill': House,
+  'bag.fill': ShoppingBag,
+  'cup.and.saucer.fill': Coffee,
+  'heart.fill': Heart,
+  'gamecontroller.fill': Gamepad2,
+  airplane: Plane,
+  'pawprint.fill': PawPrint,
+  'tshirt.fill': Shirt,
+  'phone.fill': Phone,
+  'creditcard.fill': CreditCard,
+  'banknote.fill': Banknote,
+  'building.columns.fill': Landmark,
+  'envelope.fill': Mail,
+  'chart.line.uptrend.xyaxis': ChartLine,
+  'face.smiling.fill': Smile,
+}
+
+/** Icon choices for custom categories (iOS CategoryEditView.iconChoices). */
+export const CATEGORY_ICON_CHOICES: readonly string[] = [
+  'fork.knife',
+  'car.fill',
+  'cart.fill',
+  'house.fill',
+  'bag.fill',
+  'cup.and.saucer.fill',
+  'gift.fill',
+  'heart.fill',
+  'book.closed.fill',
+  'gamecontroller.fill',
+  'airplane',
+  'pawprint.fill',
+  'tshirt.fill',
+  'phone.fill',
+  'creditcard.fill',
+  'wonsign.circle.fill',
+]
+
+export function iconForSymbol(name: string): LucideIcon {
+  return SF_SYMBOL_ICONS[name] ?? CircleQuestionMark
+}

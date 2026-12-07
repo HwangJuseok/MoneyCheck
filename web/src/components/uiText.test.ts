@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { budgetCaption, monthTitle, signedAmount } from './uiText'
+
+describe('uiText', () => {
+  it('formats the month title like iOS', () => {
+    const today = new Date(2026, 11, 7)
+    expect(monthTitle(new Date(2026, 8, 1), today)).toBe('9월')
+    expect(monthTitle(new Date(2025, 11, 1), today)).toBe('2025년 12월')
+  })
+
+  it('formats the budget caption', () => {
+    const base = { startKey: '', endKey: '' }
+    expect(budgetCaption({ ...base, budget: 1_000_000, spent: 250_000, progress: 0.25, remaining: 750_000 })).toBe(
+      '예산 25% 사용 · 남은 금액 750,000원',
+    )
+    expect(budgetCaption({ ...base, budget: 100_000, spent: 120_000, progress: 1.2, remaining: -20_000 })).toBe(
+      '예산 120% 사용 · 20,000원 초과',
+    )
+    expect(budgetCaption({ ...base, budget: 0, spent: 0, progress: 0, remaining: 0 })).toBe('예산이 설정되지 않았어요')
+  })
+
+  it('signs amounts by type', () => {
+    expect(signedAmount('수입', 1234)).toBe('+1,234원')
+    expect(signedAmount('고정 지출', 1234)).toBe('-1,234원')
+  })
+})

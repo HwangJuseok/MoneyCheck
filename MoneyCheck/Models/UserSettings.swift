@@ -64,12 +64,35 @@ public final class CategoryDefinition {
     public var iconName: String
     @Attribute(.externalStorage) public var photoData: Data?
     private var kindRawValue: String
+    /// "#RRGGBB" (없으면 표시할 때 팔레트 색 사용)
+    public var colorHex: String? = nil
+    public var sortOrder: Int = 0
 
-    public init(name: String, iconName: String, kind: ManagedCategoryKind = .expense, photoData: Data? = nil) {
+    // 동기화 메타데이터
+    public var needsSync: Bool = true
+    public var modifiedMs: Int = 0
+
+    public init(
+        name: String,
+        iconName: String,
+        kind: ManagedCategoryKind = .expense,
+        photoData: Data? = nil,
+        colorHex: String? = nil,
+        sortOrder: Int = 0,
+        id: UUID = UUID()
+    ) {
+        self.id = id
         self.name = name
         self.iconName = iconName
         self.kindRawValue = kind.rawValue
         self.photoData = photoData
+        self.colorHex = colorHex
+        self.sortOrder = sortOrder
+    }
+
+    /// 내역에 저장하는 카테고리 키: "custom:<uuid 소문자>"
+    public var categoryKey: String {
+        ResolvedCategory.customKey(id)
     }
 
     public var kind: ManagedCategoryKind {
@@ -103,7 +126,12 @@ public final class SavingsAccount {
     private var kindRawValue: String
     public var amount: Double
 
-    public init(name: String, kind: SavingsAccountKind, amount: Double) {
+    // 동기화 메타데이터
+    public var needsSync: Bool = true
+    public var modifiedMs: Int = 0
+
+    public init(name: String, kind: SavingsAccountKind, amount: Double, id: UUID = UUID()) {
+        self.id = id
         self.name = name
         self.kindRawValue = kind.rawValue
         self.amount = amount
@@ -114,3 +142,6 @@ public final class SavingsAccount {
         set { kindRawValue = newValue.rawValue }
     }
 }
+
+extension CategoryDefinition: SyncTrackable {}
+extension SavingsAccount: SyncTrackable {}
