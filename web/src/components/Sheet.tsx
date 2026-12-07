@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { PHONE_QUERY } from '../hooks/useMediaQuery'
+import { SheetBarContext, type SheetBarSlots } from './sheetBar'
 import styles from './Sheet.module.css'
 
 interface SheetProps {
@@ -28,6 +29,13 @@ export function Sheet({ title, onClose, children, actions }: SheetProps) {
   const dragStart = useRef<number | null>(null)
   const [dragY, setDragY] = useState(0)
   const onCloseRef = useRef(onClose)
+  // Title-bar slots for SheetTopBar (edit form: [삭제] title [저장]).
+  const [leading, setLeading] = useState<HTMLElement | null>(null)
+  const [trailing, setTrailing] = useState<HTMLElement | null>(null)
+  const [claims, setClaims] = useState(0)
+  const claim = useCallback((on: boolean) => setClaims((n) => Math.max(0, n + (on ? 1 : -1))), [])
+  const bar = useMemo<SheetBarSlots>(() => ({ leading, trailing, claim }), [leading, trailing, claim])
+  const custom = claims > 0
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -109,21 +117,49 @@ export function Sheet({ title, onClose, children, actions }: SheetProps) {
           onPointerCancel={onPointerUp}
         >
           <span className={styles.handle} aria-hidden="true" />
-          <div className={styles.titleBar}>
+          <div className={styles.titleBar} data-custom={custom || undefined}>
+            <div ref={setLeading} className={styles.barSlot} data-side="leading" />
             <h2 id={titleId} className={styles.title}>
               {title}
             </h2>
-            <div className={styles.titleActions}>
-              {actions}
-              <button type="button" className={styles.close} aria-label="닫기" onClick={onClose}>
-                <X size={18} strokeWidth={2.6} aria-hidden="true" />
-              </button>
-            </div>
+            <div ref={setTrailing} className={styles.barSlot} data-side="trailing" />
+            {!custom && (
+              <div className={styles.titleActions}>
+                {actions}
+                <button type="button" className={styles.close} aria-label="닫기" onClick={onClose}>
+                  <X size={18} strokeWidth={2.6} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body}>
+          <SheetBarContext.Provider value={bar}>{children}</SheetBarContext.Provider>
+        </div>
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * Puts buttons on the left and right of the enclosing Sheet's title (the close X is hidden while mounted;
+ * the sheet still closes with Esc, the backdrop and, on phones, a drag down). Renders nothing outside a Sheet,
+ * so callers should check `useInSheet()` (./sheetBar) and keep a fallback.
+ */
+export function SheetTopBar({ leading, trailing }: { leading?: ReactNode; trailing?: ReactNode }) {
+  const bar = useContext(SheetBarContext)
+  const claim = bar?.claim
+  useLayoutEffect(() => {
+    if (!claim) return
+    claim(true)
+    return () => claim(false)
+  }, [claim])
+  if (!bar) return null
+  return (
+    <>
+      {bar.leading && leading != null && createPortal(leading, bar.leading)}
+      {bar.trailing && trailing != null && createPortal(trailing, bar.trailing)}
+    </>
   )
 }

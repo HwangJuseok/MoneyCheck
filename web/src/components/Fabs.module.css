@@ -8,6 +8,21 @@
   z-index: 10;
 }
 
+/* Single-column layout (<1024px): the page scrolls, so the buttons float over the viewport.
+   Tablet (>=768px) centers the column at 560px; keep the buttons inside it. */
+@media (max-width: 1023.98px) {
+  .fabs {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .fabs {
+    right: max(16px, calc(50% - 280px + 16px));
+  }
+}
+
 .fab {
   border-radius: 50%;
   display: inline-flex;

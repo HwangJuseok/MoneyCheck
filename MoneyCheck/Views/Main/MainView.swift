@@ -25,17 +25,23 @@ public struct MainView: View {
                 Color.appBackground
                     .ignoresSafeArea()
 
-                VStack(spacing: 8) {
-                    topAppBar
-                    DashboardView(viewModel: viewModel)
-                    if !viewModel.paymentSources.isEmpty {
-                        PaymentSourceFilterBar(viewModel: viewModel)
+                // 화면 전체가 스크롤됩니다. 작은 아이폰(SE 등)에서 달력 아래 내역 목록이 높이 0으로 눌려
+                // 보이지 않던 문제를 막습니다. 내용이 화면에 다 들어가면 스크롤(바운스)하지 않습니다.
+                ScrollView(.vertical) {
+                    VStack(spacing: 8) {
+                        topAppBar
+                        DashboardView(viewModel: viewModel)
+                        if !viewModel.paymentSources.isEmpty {
+                            PaymentSourceFilterBar(viewModel: viewModel)
+                        }
+                        CustomCalendarView(viewModel: viewModel)
+                        selectedDateTransactions
                     }
-                    CustomCalendarView(viewModel: viewModel)
-                    selectedDateTransactions
+                    .frame(maxWidth: .infinity, alignment: .top)
+                    // 떠 있는 버튼(높이 58 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
+                    .padding(.bottom, 88)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.bottom, 72)
+                .scrollBounceBehavior(.basedOnSize)
 
                 floatingActions
             }
@@ -178,28 +184,26 @@ public struct MainView: View {
                     .foregroundColor(.gray)
                     .frame(maxWidth: .infinity, minHeight: 72)
             } else {
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(selectedTransactions) { transaction in
-                            Button {
-                                transactionToEdit = transaction
-                            } label: {
-                                TransactionListRow(transaction: transaction, viewModel: viewModel)
-                            }
-                            .buttonStyle(.plain)
+                // 바깥 화면이 스크롤되므로 목록은 모든 행을 그대로 보여 줍니다.
+                LazyVStack(spacing: 0) {
+                    ForEach(selectedTransactions) { transaction in
+                        Button {
+                            transactionToEdit = transaction
+                        } label: {
+                            TransactionListRow(transaction: transaction, viewModel: viewModel)
+                        }
+                        .buttonStyle(.plain)
 
-                            if transaction.id != selectedTransactions.last?.id {
-                                Divider().background(Color.appDivider)
-                            }
+                        if transaction.id != selectedTransactions.last?.id {
+                            Divider().background(Color.appDivider)
                         }
                     }
                 }
-                .frame(maxHeight: .infinity)
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var floatingActions: some View {

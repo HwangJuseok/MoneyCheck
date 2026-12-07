@@ -61,11 +61,15 @@ public struct CustomCalendarView: View {
     }
 
     private var monthSwipeGesture: some Gesture {
+        // 좌우로 밀면 달이 바뀝니다(왼쪽 = 다음 달). 세로 드래그는 화면 스크롤에 양보합니다.
         DragGesture(minimumDistance: 24, coordinateSpace: .local)
             .onEnded { value in
-                if value.translation.height < -30 {
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) > abs(dy) * 1.2 else { return }
+                if dx < -40 {
                     moveMonth(by: 1)
-                } else if value.translation.height > 30 {
+                } else if dx > 40 {
                     moveMonth(by: -1)
                 }
             }

@@ -171,7 +171,7 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 - 매월 항상 6주(42일) 그리드를 생성해 캘린더 UI 높이가 달마다 흔들리지 않도록 고정합니다.
 - 사용자 설정(`calendarStartWeekday`: 일요일/월요일 시작)에 따라 그리드 시작 오프셋을 동적으로 계산합니다.
 - 각 날짜 셀에는 해당일의 수입/지출 합계가 `+1.2K`, `-500K`처럼 **K/M 단위로 축약 표기**되어 렌더링됩니다(`formatCompact`).
-- `DragGesture`로 상/하 스와이프 시 월 전환 애니메이션(`easeInOut`)이 트리거됩니다.
+- 달력을 좌/우로 밀면(`DragGesture`) 월이 바뀝니다. 세로 드래그는 화면 스크롤에 쓰입니다.
 
 ### 5. 🧮 인앱 계산기 키패드 (`CalculatorPad`)
 

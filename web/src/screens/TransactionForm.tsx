@@ -1,4 +1,4 @@
-import { createElement, useId, useMemo, useState } from 'react'
+import { createElement, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Calculator, CalendarPlus, NotebookPen, Repeat, Trash2 } from 'lucide-react'
 import {
   availableCategories,
@@ -20,7 +20,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { iconForSymbol } from '../components/icons'
 import { MultiDatePicker } from '../components/MultiDatePicker'
 import { SegmentedControl } from '../components/SegmentedControl'
-import { Sheet } from '../components/Sheet'
+import { Sheet, SheetTopBar } from '../components/Sheet'
+import { useInSheet } from '../components/sheetBar'
 import { Switch } from '../components/Switch'
 import type { SheetProps } from '../sheets/types'
 import {
@@ -102,6 +103,9 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
   const [directInput, setDirectInput] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  // Editing inside a sheet: 삭제 / 저장 live in the sheet's title bar (always visible) instead of the form's end.
+  const topBar = useInSheet() && editingId != null
 
   const customDefs = useApp((s) => s.categories)
   const theme = useApp((s) => s.prefs.theme)
@@ -121,6 +125,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
     memo: useId(),
     repeat: useId(),
     repeatCaption: useId(),
+    form: useId(),
   }
 
   const color = typeColor(values.type)
@@ -129,6 +134,11 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
     setValues((v) => ({ ...v, ...patch }))
     setError(null)
   }
+
+  // The message can be far from the button that triggered it (top-bar 저장 vs. a long form).
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [error])
 
   const changeType = (type: TransactionType) => {
     const next = availableCategories(type, customDefs, theme)
@@ -159,6 +169,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
 
   return (
     <form
+      id={ids.form}
       className={styles.form}
       onSubmit={(e) => {
         // Also stop the React event: this form can sit inside another form's tree through a portal (search).
@@ -167,6 +178,28 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
         save()
       }}
     >
+      {topBar && (
+        <SheetTopBar
+          leading={
+            <button type="button" className={styles.barDelete} onClick={() => setConfirmDelete(true)}>
+              삭제
+            </button>
+          }
+          trailing={
+            // Submit button of the form (form attribute): Enter in a field still saves. Never truly disabled, so
+            // a tap with no amount shows the validation message like the bottom button does.
+            <button type="submit" form={ids.form} className={styles.barSave} aria-disabled={!canSave} data-disabled={!canSave || undefined}>
+              저장
+            </button>
+          }
+        />
+      )}
+      {topBar && error && (
+        <p ref={errorRef} className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+
       <SegmentedControl label="내역 종류" options={TYPE_OPTIONS} value={values.type} onChange={changeType} selectedColor={typeColor} />
 
       <section className={styles.card} aria-labelledby={ids.amount}>
@@ -355,23 +388,25 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
         </div>
       </section>
 
-      {error && (
-        <p className={styles.error} role="alert">
+      {!topBar && error && (
+        <p ref={errorRef} className={styles.error} role="alert">
           {error}
         </p>
       )}
 
-      <button
-        type="submit"
-        className={styles.save}
-        aria-disabled={!canSave}
-        style={{ background: canSave ? color : undefined }}
-        data-disabled={!canSave || undefined}
-      >
-        {editingId ? '수정 완료' : '저장하기'}
-      </button>
+      {!topBar && (
+        <button
+          type="submit"
+          className={styles.save}
+          aria-disabled={!canSave}
+          style={{ background: canSave ? color : undefined }}
+          data-disabled={!canSave || undefined}
+        >
+          {editingId ? '수정 완료' : '저장하기'}
+        </button>
+      )}
 
-      {editingId && (
+      {!topBar && editingId && (
         <button type="button" className={styles.delete} onClick={() => setConfirmDelete(true)}>
           <Trash2 size={16} aria-hidden="true" />
           내역 삭제

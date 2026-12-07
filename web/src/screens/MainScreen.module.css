@@ -1,26 +1,28 @@
 /* Phone (<768px): full-width single column like the iPhone app.
    Tablet (768–1023px): same column, centered at 560px.
-   Desktop (>=1024px): left column (top bar, dashboard, chips, calendar) + right panel. */
+   Desktop (>=1024px): left column (top bar, dashboard, chips, calendar) + right panel.
+
+   Single column: the whole page scrolls (no fixed 100dvh box). A fixed-height box squeezed the
+   selected-day list to ~0px on short phone viewports (Safari with its address bar), hiding the rows.
+   The bottom padding keeps the floating buttons (Fabs, fixed in this layout) off the last row. */
 
 .screen {
-  height: 100dvh;
+  min-height: 100dvh;
   width: 100%;
   margin: 0 auto;
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   position: relative;
-  overflow: hidden;
 }
 
 .main {
   position: relative;
-  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: calc(72px + env(safe-area-inset-bottom));
-  min-height: 0;
+  /* FAB height (58) + its bottom offset (14) + 16px air */
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
@@ -30,6 +32,8 @@
 }
 
 .screen[data-layout='desktop'] {
+  height: 100dvh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(440px, 560px) minmax(380px, 1fr);
   gap: 28px;
@@ -38,6 +42,8 @@
 }
 
 .screen[data-layout='desktop'] .main {
+  height: 100%;
+  min-height: 0;
   padding-bottom: 0;
   overflow-y: auto;
 }

@@ -39,7 +39,8 @@ export function Calendar() {
   const headers = weekdayHeaders(startWeekday)
   const today = new Date()
 
-  // Vertical swipe / drag (touch, pen, mouse) and mouse wheel change the month.
+  // 좌우로 밀면 달이 바뀝니다(왼쪽 = 다음 달). 세로 드래그는 페이지 스크롤에 양보합니다.
+  // 마우스 휠로 달을 넘기는 것은 페이지가 스크롤되지 않는 데스크탑 2열 화면에서만 합니다.
   const drag = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
   const wheel = useRef({ acc: 0, last: 0 })
@@ -54,9 +55,9 @@ export function Calendar() {
     if (!start) return
     const dy = e.clientY - start.y
     const dx = e.clientX - start.x
-    if (Math.abs(dy) > SWIPE_THRESHOLD && Math.abs(dy) > Math.abs(dx)) {
+    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.2) {
       swiped.current = true
-      actions().moveMonth(dy < 0 ? 1 : -1)
+      actions().moveMonth(dx < 0 ? 1 : -1)
     }
   }
   const onClickCapture = (e: React.MouseEvent) => {
@@ -67,6 +68,7 @@ export function Calendar() {
     }
   }
   const onWheel = (e: React.WheelEvent) => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) return
     const w = wheel.current
     const now = performance.now()
     if (now - w.last < WHEEL_COOLDOWN_MS) return

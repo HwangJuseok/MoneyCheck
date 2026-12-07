@@ -135,10 +135,9 @@ public struct TransactionFormView: View {
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
 
-                        saveButton
-
-                        if isEditingSaved {
-                            deleteButton
+                        // 저장된 내역 편집은 저장·삭제가 위쪽 툴바에 있습니다. 새 내역(과 OCR 항목)만 아래 버튼을 씁니다.
+                        if !isEditingSaved {
+                            saveButton
                         }
                     }
                     .padding(.vertical)
@@ -158,6 +157,28 @@ public struct TransactionFormView: View {
                         }
                         .fontWeight(.medium)
                         .foregroundColor(.primary)
+                    }
+                }
+
+                if isEditingSaved {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .destructive) {
+                            showingDeleteConfirm = true
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .accessibilityLabel("삭제")
+                    }
+
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button {
+                            saveTransaction()
+                        } label: {
+                            Text("저장")
+                                .fontWeight(.bold)
+                        }
+                        .disabled(amount <= 0)
                     }
                 }
             }
@@ -577,23 +598,6 @@ public struct TransactionFormView: View {
         .padding(.horizontal)
         .padding(.top, 8)
         .disabled(amount <= 0)
-    }
-
-    private var deleteButton: some View {
-        Button(role: .destructive) {
-            showingDeleteConfirm = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "trash")
-                Text("내역 삭제")
-            }
-            .font(.subheadline)
-            .fontWeight(.semibold)
-            .foregroundColor(.red)
-            .frame(maxWidth: .infinity)
-            .frame(height: 44)
-        }
-        .padding(.horizontal)
     }
 
     private func deleteTransaction() {

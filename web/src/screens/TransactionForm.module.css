@@ -294,3 +294,37 @@
 .delete:hover {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
+
+/* Edit mode: buttons in the sheet's title bar (SheetTopBar). */
+.barDelete,
+.barSave {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.barDelete {
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.barSave {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.barSave[data-disabled] {
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.barDelete:hover {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+.barSave:not([data-disabled]):hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}

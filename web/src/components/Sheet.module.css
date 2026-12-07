@@ -60,6 +60,32 @@
   font-weight: 700;
 }
 
+/* Custom bar (SheetTopBar): [leading] centered title [trailing], no close X. */
+.barSlot {
+  display: none;
+}
+
+.titleBar[data-custom] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding: 2px 8px 8px;
+  gap: 8px;
+}
+
+.titleBar[data-custom] .title {
+  text-align: center;
+}
+
+.titleBar[data-custom] .barSlot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.titleBar[data-custom] .barSlot[data-side='trailing'] {
+  justify-content: flex-end;
+}
+
 .titleActions {
   display: flex;
   align-items: center;

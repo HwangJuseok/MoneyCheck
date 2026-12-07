@@ -17,11 +17,12 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
     <section className={styles.dayList} aria-label="선택한 날짜의 내역">
       {showHeader && (
         <div className={styles.header}>
-          <div className={styles.headerText}>
-            <span className={styles.caption}>선택한 날짜</span>
+          <span className={styles.caption}>선택한 날짜</span>
+          {/* Count sits right after the date (not at the far right, where the phone's floating buttons are). */}
+          <div className={styles.titleRow}>
             <h2 className={styles.date}>{koreanDateAndWeekday(selectedDate)}</h2>
+            <span className={styles.count}>{items.length}건</span>
           </div>
-          <span className={styles.count}>{items.length}건</span>
         </div>
       )}
 
