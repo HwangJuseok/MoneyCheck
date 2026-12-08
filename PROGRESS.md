@@ -57,6 +57,13 @@
   - [x] L5 최종 검토 반영(MUST 2·SHOULD 5). DB 65·웹 395 테스트, 빌드·린트 통과. iOS 컴파일 미검증 → 푸시 후 Actions
   - [ ] L6 사용자 승인 후 푸시 → iOS Actions 확인 → 0004 적용(사용자) → main 병합·배포
 
+- 야간 무인 작업 (2026-12-08 밤 시작, 선택 창 없이 진행, 임시 결정은 DECISIONS.md "[야간 임시 결정 — 아침 확인 필요]")
+  - 금지: main 병합·푸시, 운영 DB 적용, 유료 API·결제 키·외부 서비스 설정, 삭제·강제 푸시. 0004는 고치지 않고 0005부터
+  - [ ] N1 launch-readiness 보완: operator.ts(사용자 답변이 예시 그대로 → [채워야 함] 유지), 만 14세 미만 법정대리인 동의(0005), 푸시·iOS Actions(최대 5회)
+  - [ ] N2 feature/app-store-prep: PrivacyInfo.xcprivacy, docs/app-store-privacy-label.md, docs/app-store-submission.md, 쉬운 deprecated 경고, 푸시·iOS 빌드
+  - [ ] N3 feature/subscription-plans: 요금제·구독 DB(0006), 요금제별 AI 한도, 결제 뼈대(mock, PAYMENTS_ENABLED=false), 화면, docs/payments-setup.md, 푸시·iOS 빌드
+  - [ ] N4 docs/overnight-report.md + 폰 알림 1회
+
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
 - (완료) Supabase 프로젝트·SQL·Google 로그인 설정 확인(권한 차단 정상, google 활성화), web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합
