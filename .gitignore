@@ -17,3 +17,6 @@ supabase/node_modules/
 
 # 루트에 실수로 생긴 폴더
 /node_modules/
+
+# 모델 실측용 실제 영수증 사진(커밋 금지)
+web/bench/private/

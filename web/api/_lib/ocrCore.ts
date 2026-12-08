@@ -2,9 +2,15 @@
 // Used by api/ocr.ts (Vercel Node function). Files under api/_lib are not deployed as functions.
 // Nothing under web/src may import this file or @anthropic-ai/sdk: the API key stays on the server.
 
+import { randomUUID } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
+import { parseEffort, type AiConfig, type Effort } from './aiConfig.js'
+import { costUsd, MODEL_CATALOG, toKrw, worstCaseCostKrw, type TokenUsage } from './pricing.js'
+import type { FinalizeRow, UsageStore } from './usageStore.js'
+
+export { parseEffort, type Effort }
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -15,6 +21,10 @@ export const MAX_IMAGES_PER_REQUEST = 5
 export const MAX_IMAGE_BYTES = 4.5 * 1024 * 1024
 export const MAX_TOTAL_IMAGE_BYTES = 4.5 * 1024 * 1024
 export const MAX_CATEGORIES = 200
+/** JSON.stringify(categories).length cap (the list goes into every prompt). */
+export const MAX_CATEGORIES_JSON_CHARS = 12_000
+/** Clients downscale to 1600 px on the long side; anything above this did not come from our apps. */
+export const MAX_IMAGE_LONG_SIDE = 2000
 
 export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 export type MediaType = (typeof MEDIA_TYPES)[number]
@@ -74,6 +84,75 @@ function matchesMediaType(data: string, mediaType: MediaType): boolean {
   }
 }
 
+export interface ImageSize {
+  width: number
+  height: number
+}
+
+const u16be = (b: Uint8Array, i: number) => (b[i] << 8) | b[i + 1]
+const u16le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8)
+const u24le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)
+const u32be = (b: Uint8Array, i: number) => ((b[i] << 24) >>> 0) + ((b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3])
+const ascii = (b: Uint8Array, i: number, len: number) => String.fromCharCode(...b.subarray(i, i + len))
+
+function jpegSize(b: Uint8Array): ImageSize | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null
+  let i = 2
+  while (i + 3 < b.length) {
+    if (b[i] !== 0xff) return null
+    const marker = b[i + 1]
+    if (marker === 0xff) {
+      i++ // fill byte
+      continue
+    }
+    // Standalone markers (no length).
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2
+      continue
+    }
+    if (marker === 0xd9 || marker === 0xda) return null // end of image / start of scan before any SOF
+    const length = u16be(b, i + 2)
+    if (length < 2) return null
+    // SOF0..SOF15 except DHT (C4), JPG (C8) and DAC (CC).
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (i + 8 >= b.length) return null
+      return { height: u16be(b, i + 5), width: u16be(b, i + 7) }
+    }
+    i += 2 + length
+  }
+  return null
+}
+
+function pngSize(b: Uint8Array): ImageSize | null {
+  if (b.length < 24 || ascii(b, 12, 4) !== 'IHDR') return null
+  return { width: u32be(b, 16), height: u32be(b, 20) }
+}
+
+function webpSize(b: Uint8Array): ImageSize | null {
+  if (b.length < 30 || ascii(b, 0, 4) !== 'RIFF' || ascii(b, 8, 4) !== 'WEBP') return null
+  switch (ascii(b, 12, 4)) {
+    case 'VP8X':
+      return { width: u24le(b, 24) + 1, height: u24le(b, 27) + 1 }
+    case 'VP8 ':
+      // Frame tag (3 bytes) + start code 9D 01 2A, then 14-bit width / height.
+      if (b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null
+      return { width: u16le(b, 26) & 0x3fff, height: u16le(b, 28) & 0x3fff }
+    case 'VP8L': {
+      if (b[20] !== 0x2f) return null
+      const bits = (b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24)) >>> 0
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 }
+    }
+    default:
+      return null
+  }
+}
+
+/** Pixel size from the image header (JPEG SOF, PNG IHDR, WebP VP8/VP8L/VP8X), or null when unreadable. */
+export function readImageSize(bytes: Uint8Array, mediaType: MediaType): ImageSize | null {
+  const size = mediaType === 'image/jpeg' ? jpegSize(bytes) : mediaType === 'image/png' ? pngSize(bytes) : webpSize(bytes)
+  return size && size.width > 0 && size.height > 0 ? size : null
+}
+
 const bad = (message: string): Validation<never> => ({ ok: false, status: 400, message })
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -100,6 +179,11 @@ export function validateOcrRequest(body: unknown): Validation<OcrRequest> {
     if (!matchesMediaType(data, mediaType as MediaType)) return bad('사진 데이터가 형식과 맞지 않아요.')
     const bytes = base64DecodedBytes(data)
     if (bytes > MAX_IMAGE_BYTES) return bad('사진이 너무 커요. 4.5MB 이하로 줄여 주세요.')
+    const size = readImageSize(Buffer.from(data, 'base64'), mediaType as MediaType)
+    if (!size) return bad('사진 크기를 확인할 수 없어요.')
+    if (Math.max(size.width, size.height) > MAX_IMAGE_LONG_SIDE) {
+      return bad(`사진이 너무 커요. 긴 변을 ${MAX_IMAGE_LONG_SIDE}px 이하로 줄여 주세요.`)
+    }
     total += bytes
     parsedImages.push({ mediaType: mediaType as MediaType, data })
   }
@@ -123,6 +207,7 @@ export function validateOcrRequest(body: unknown): Validation<OcrRequest> {
     }
     parsedCategories.push({ key: c.key, name: c.name, kind: c.kind })
   }
+  if (JSON.stringify(parsedCategories).length > MAX_CATEGORIES_JSON_CHARS) return bad('카테고리 목록이 너무 길어요.')
 
   return { ok: true, value: { images: parsedImages, today, selectedDate, categories: parsedCategories } }
 }
@@ -249,29 +334,45 @@ function userText(request: OcrRequest): string {
   ].join('\n')
 }
 
-/** Our own failures (refusal, truncated or unparsable output), mapped to an HTTP response. */
+export type OcrErrorCode = 'refusal' | 'max_tokens' | 'parse'
+
+/**
+ * Our own failures (refusal, truncated or unparsable output), mapped to an HTTP response. They happen
+ * after Claude answered, so they carry the response's usage and model: the call is still billed.
+ */
 export class OcrError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  readonly code: OcrErrorCode | null
+  readonly usage: TokenUsage | null
+  readonly model: string | null
+  constructor(status: number, message: string, details: { code?: OcrErrorCode; usage?: TokenUsage | null; model?: string | null } = {}) {
     super(message)
     this.name = 'OcrError'
     this.status = status
+    this.code = details.code ?? null
+    this.usage = details.usage ?? null
+    this.model = details.model ?? null
   }
-}
-
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
-const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
-
-export function parseEffort(value: string | undefined): Effort {
-  const v = value?.trim().toLowerCase()
-  return v && (EFFORTS as readonly string[]).includes(v) ? (v as Effort) : 'medium'
 }
 
 export interface ClaudeOptions {
   model: string
   effort: Effort
-  /** Server-side refusal fallback (beta server-side-fallback-2026-07-01, fallbacks: "default"). */
+  /** Server-side refusal fallback (beta server-side-fallback-2026-07-01, fallbacks: "default"); sent only for models that support it. */
   fallbacks: boolean
+  maxTokens: number
+}
+
+export function claudeOptionsFrom(config: Pick<AiConfig, 'model' | 'effort' | 'fallbacks' | 'maxTokens'>): ClaudeOptions {
+  return { model: config.model, effort: config.effort, fallbacks: config.fallbacks, maxTokens: config.maxTokens }
+}
+
+export interface ClaudeExtraction {
+  extraction: Extraction
+  /** response.model (may differ from the requested model after a server-side fallback). */
+  model: string
+  usage: TokenUsage
+  stopReason: string | null
 }
 
 const outputFormat = betaZodOutputFormat(ExtractionSchema)
@@ -286,10 +387,10 @@ export async function extractWithClaude(
   image: OcrImageInput,
   request: OcrRequest,
   options: ClaudeOptions,
-): Promise<{ extraction: Extraction; model: string }> {
+): Promise<ClaudeExtraction> {
   const base = {
     model: options.model,
-    max_tokens: 16000,
+    max_tokens: options.maxTokens,
     system: [{ type: 'text' as const, text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' as const } }],
     messages: [
       {
@@ -304,7 +405,7 @@ export async function extractWithClaude(
   }
 
   let response: Anthropic.Beta.BetaMessage
-  if (options.fallbacks) {
+  if (options.fallbacks && MODEL_CATALOG[options.model]?.supportsServerFallback) {
     try {
       response = await client.beta.messages.create({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
     } catch (error) {
@@ -318,25 +419,28 @@ export async function extractWithClaude(
     response = await client.beta.messages.create(base)
   }
 
+  const usage: TokenUsage = response.usage ?? {}
+  const billed = { usage, model: response.model }
   if (response.stop_reason === 'refusal') {
     console.warn('[ocr] refusal', response.stop_details?.category ?? null)
-    throw new OcrError(422, '이 사진은 AI가 처리하지 못했어요.')
+    throw new OcrError(422, '이 사진은 AI가 처리하지 못했어요.', { code: 'refusal', ...billed })
   }
   if (response.stop_reason === 'max_tokens') {
-    throw new OcrError(502, '내역이 너무 많아 다 읽지 못했어요. 사진을 나눠서 찍어 주세요.')
+    throw new OcrError(502, '내역이 너무 많아 다 읽지 못했어요. 사진을 나눠서 찍어 주세요.', { code: 'max_tokens', ...billed })
   }
 
+  const unreadable = () => new OcrError(502, 'AI 응답을 읽지 못했어요.', { code: 'parse', ...billed })
   const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text
-  if (!text) throw new OcrError(502, 'AI 응답을 읽지 못했어요.')
+  if (!text) throw unreadable()
   let json: unknown
   try {
     json = JSON.parse(text)
   } catch {
-    throw new OcrError(502, 'AI 응답을 읽지 못했어요.')
+    throw unreadable()
   }
   const parsed = ExtractionSchema.safeParse(json)
-  if (!parsed.success) throw new OcrError(502, 'AI 응답을 읽지 못했어요.')
-  return { extraction: parsed.data, model: response.model }
+  if (!parsed.success) throw unreadable()
+  return { extraction: parsed.data, model: response.model, usage, stopReason: response.stop_reason ?? null }
 }
 
 // ---------------------------------------------------------------------------
@@ -376,7 +480,7 @@ export const RETRY_LATER = '잠시 후 다시 시도해 주세요'
 export function mapError(error: unknown): { status: number; message: string } {
   if (error instanceof OcrError) return { status: error.status, message: error.message }
   if (error instanceof Anthropic.EnforcedSpendLimitReachedError) {
-    return { status: 429, message: '이번 달 AI 사용 한도에 도달했어요. 기기 안에서 인식할게요.' }
+    return { status: 429, message: '이번 달 AI 사용 한도에 도달했어요.' }
   }
   if (error instanceof Anthropic.RateLimitError) return { status: 429, message: RETRY_LATER }
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
@@ -403,6 +507,96 @@ function logError(error: unknown): void {
 }
 
 // ---------------------------------------------------------------------------
+// Usage limits and billing rows
+// ---------------------------------------------------------------------------
+
+export const USAGE_UNAVAILABLE = 'AI 인식을 잠시 쓸 수 없어요.'
+
+/** 429 messages for ai_usage_reserve codes. The clients append their own "on-device" sentence. */
+export function limitMessage(code: string, limit: number | null): string {
+  switch (code) {
+    case 'user_daily':
+      return `오늘 쓸 수 있는 AI 인식 ${limit ?? ''}장을 다 썼어요. 내일 다시 쓸 수 있어요.`
+    case 'user_monthly':
+      return `이번 달 AI 인식 ${limit ?? ''}장을 다 썼어요. 다음 달에 다시 쓸 수 있어요.`
+    case 'household_daily':
+      return `가족이 함께 쓰는 오늘 AI 인식 ${limit ?? ''}장을 다 썼어요.`
+    case 'household_monthly':
+      return `가족이 함께 쓰는 이번 달 AI 인식 ${limit ?? ''}장을 다 썼어요.`
+    case 'user_daily_attempts':
+      return '오늘 AI 인식 시도가 너무 많았어요. 내일 다시 시도해 주세요.'
+    case 'service_paused':
+      return '지금은 AI 인식을 잠시 쉬고 있어요.'
+    default:
+      return `AI 인식 사용 한도에 도달했어요. ${RETRY_LATER}`
+  }
+}
+
+/** Short error_code for an ai_usage row. */
+export function usageErrorCode(error: unknown): string {
+  if (error instanceof OcrError) return error.code ?? 'unknown'
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return 'timeout'
+  if (error instanceof Anthropic.APIConnectionError) return 'connection'
+  if (error instanceof Anthropic.APIError && typeof error.status === 'number') {
+    if (error.status === 529) return 'overloaded'
+    return error.status >= 500 ? 'api_5xx' : 'api_4xx'
+  }
+  return 'unknown'
+}
+
+export interface BillingContext {
+  requestedModel: string
+  krwPerUsd: number
+  /** Reserved worst case per image (KRW), charged when we cannot know the real cost. */
+  reservedCostKrw: number
+}
+
+/**
+ * ai_usage_finalize row for one image.
+ * - success, or a failure after Claude answered (refusal / max_tokens / parse): billable, real cost.
+ * - Anthropic status error (4xx / 5xx before generation): not billable, cost 0.
+ * - timeout, connection or unexpected error (no usage): billable at the reserved cost, since Claude
+ *   may have generated (and charged for) a response we never received.
+ */
+export function usageRow(id: string, outcome: PromiseSettledResult<ClaudeExtraction>, latencyMs: number, ctx: BillingContext): FinalizeRow {
+  const base = { id, krw_per_usd: ctx.krwPerUsd, latency_ms: Math.max(0, Math.round(latencyMs)) }
+  const fromUsage = (model: string, usage: TokenUsage) => {
+    const usd = costUsd(model, usage)
+    return {
+      model,
+      input_tokens: usage.input_tokens ?? 0,
+      output_tokens: usage.output_tokens ?? 0,
+      cache_read_tokens: usage.cache_read_input_tokens ?? 0,
+      cache_creation_tokens: usage.cache_creation_input_tokens ?? 0,
+      cost_usd: usd,
+      cost_krw: toKrw(usd, ctx.krwPerUsd),
+    }
+  }
+  const noTokens = { model: ctx.requestedModel, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0 }
+
+  if (outcome.status === 'fulfilled') {
+    return { ...base, status: 'success', billable: true, error_code: null, ...fromUsage(outcome.value.model, outcome.value.usage) }
+  }
+  const error: unknown = outcome.reason
+  const error_code = usageErrorCode(error)
+  if (error instanceof OcrError && error.usage) {
+    return { ...base, status: 'failed', billable: true, error_code, ...fromUsage(error.model ?? ctx.requestedModel, error.usage) }
+  }
+  if (error instanceof Anthropic.APIError && !(error instanceof Anthropic.APIConnectionError) && typeof error.status === 'number') {
+    return { ...base, status: 'failed', billable: false, error_code, ...noTokens, cost_usd: 0, cost_krw: 0 }
+  }
+  return {
+    ...base,
+    status: 'failed',
+    billable: true,
+    error_code,
+    ...noTokens,
+    cost_usd: Math.round((ctx.reservedCostKrw / ctx.krwPerUsd) * 1e6) / 1e6,
+    cost_krw: ctx.reservedCostKrw,
+  }
+}
+
+// ---------------------------------------------------------------------------
 // HTTP handler
 // ---------------------------------------------------------------------------
 
@@ -411,8 +605,13 @@ export interface HandlerDeps {
   verifyUser(token: string): Promise<string | null>
   /** Returns null when ANTHROPIC_API_KEY is missing. */
   getClient(): Anthropic | null
+  /** Usage ledger; null (or a throw) when SUPABASE_SECRET_KEY / URL are missing → 503, no Claude call. */
+  getUsageStore(): UsageStore | null
+  /** Per-instance burst limiter (config.burst). */
   rateLimiter: RateLimiter
-  options: ClaudeOptions
+  config: AiConfig
+  now?: () => number
+  newRequestId?: () => string
 }
 
 export function json(status: number, body: unknown): Response {
@@ -422,14 +621,29 @@ export function json(status: number, body: unknown): Response {
   })
 }
 
-const errorBody = (status: number, message: string) => json(status, { error: message })
+const errorBody = (status: number, message: string, extra: { code?: string; limit?: number } = {}) => json(status, { error: message, ...extra })
 
 export function bearerToken(header: string | null): string | null {
   const m = header ? /^Bearer\s+(\S+)$/i.exec(header.trim()) : null
   return m ? m[1] : null
 }
 
+/** How long the handler waits for ai_usage_finalize before answering anyway. */
+export const FINALIZE_TIMEOUT_MS = 4000
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
 export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promise<Response> {
+  const now = deps.now ?? Date.now
+  const newRequestId = deps.newRequestId ?? randomUUID
+  const options = claudeOptionsFrom(deps.config)
+
   return async (request) => {
     if (request.method !== 'POST') {
       return new Response(JSON.stringify({ error: 'POST만 지원해요.' }), {
@@ -457,27 +671,89 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
     const validation = validateOcrRequest(body)
     if (!validation.ok) return errorBody(validation.status, validation.message)
 
+    if (!deps.rateLimiter.hit(userId)) return errorBody(429, `요청이 너무 많아요. ${RETRY_LATER}`)
+    if (deps.config.disabled) return errorBody(429, limitMessage('service_paused', null), { code: 'service_paused' })
+
     const client = deps.getClient()
     if (!client) {
       console.warn('[ocr] ANTHROPIC_API_KEY is not set')
       return errorBody(500, CONFIG_ERROR)
     }
-    if (!deps.rateLimiter.hit(userId)) return errorBody(429, `요청이 너무 많아요. ${RETRY_LATER}`)
 
     const req = validation.value
+    const billing: BillingContext = {
+      requestedModel: options.model,
+      krwPerUsd: deps.config.krwPerUsd,
+      reservedCostKrw: worstCaseCostKrw(options.model, options.maxTokens, deps.config.krwPerUsd),
+    }
+
+    // Reserve one ai_usage row per image before calling Claude. No ledger → no AI call.
+    let store: UsageStore | null
+    let ids: string[]
     try {
-      const outputs = await Promise.all(req.images.map((image) => extractWithClaude(client, image, req, deps.options)))
-      const results: OcrImageResult[] = outputs.map((o, imageIndex) => ({
-        imageIndex,
-        imageKind: o.extraction.imageKind,
-        transactions: sanitizeExtraction(o.extraction, req),
-      }))
-      const response: OcrResponse = { results, model: outputs[0]?.model ?? deps.options.model }
-      return json(200, response)
+      store = deps.getUsageStore()
+      if (!store) {
+        console.warn('[ocr] usage store is not configured (SUPABASE_SECRET_KEY)')
+        return errorBody(503, USAGE_UNAVAILABLE, { code: 'usage_unavailable' })
+      }
+      const reserved = await store.reserve({
+        userId,
+        feature: 'receipt_ocr',
+        images: req.images.length,
+        requestedModel: options.model,
+        reservedCostKrw: billing.reservedCostKrw,
+        limits: deps.config.limits,
+        requestId: newRequestId(),
+      })
+      if (!reserved.ok) {
+        return errorBody(429, limitMessage(reserved.code, reserved.limit), {
+          code: reserved.code,
+          ...(reserved.limit !== null ? { limit: reserved.limit } : {}),
+        })
+      }
+      ids = reserved.ids
     } catch (error) {
-      logError(error)
-      const mapped = mapError(error)
+      console.warn('[ocr] usage reserve failed', error instanceof Error ? error.message : typeof error)
+      return errorBody(503, USAGE_UNAVAILABLE, { code: 'usage_unavailable' })
+    }
+
+    const latencies: number[] = []
+    const settled = await Promise.allSettled(
+      req.images.map(async (image, i) => {
+        const started = now()
+        try {
+          return await extractWithClaude(client, image, req, options)
+        } finally {
+          latencies[i] = now() - started
+        }
+      }),
+    )
+
+    try {
+      // Bounded wait: a stuck finalize must not keep a finished result from the user (rows stay pending
+      // and keep counting, which is the conservative side).
+      await withTimeout(
+        store.finalize(settled.map((outcome, i) => usageRow(ids[i], outcome, latencies[i] ?? 0, billing))),
+        FINALIZE_TIMEOUT_MS,
+        'ai_usage_finalize timed out',
+      )
+    } catch (error) {
+      console.warn('[ocr] usage finalize failed', error instanceof Error ? error.message : typeof error)
+    }
+
+    const failure = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected')
+    if (failure) {
+      logError(failure.reason)
+      const mapped = mapError(failure.reason)
       return errorBody(mapped.status, mapped.message)
     }
+    const outputs = settled.map((s) => (s as PromiseFulfilledResult<ClaudeExtraction>).value)
+    const results: OcrImageResult[] = outputs.map((o, imageIndex) => ({
+      imageIndex,
+      imageKind: o.extraction.imageKind,
+      transactions: sanitizeExtraction(o.extraction, req),
+    }))
+    const response: OcrResponse = { results, model: outputs[0]?.model ?? options.model }
+    return json(200, response)
   }
 }

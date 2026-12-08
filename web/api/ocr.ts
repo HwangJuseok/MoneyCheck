@@ -4,17 +4,20 @@
 // Env (server only, set in Vercel → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY          required, read by the SDK. Never put it in a VITE_ variable or the iOS app.
 //   SUPABASE_URL               (falls back to VITE_SUPABASE_URL)
-//   SUPABASE_PUBLISHABLE_KEY   (falls back to VITE_SUPABASE_ANON_KEY)
-//   CLAUDE_OCR_MODEL           default claude-opus-5-5
-//   CLAUDE_OCR_EFFORT          low | medium | high | xhigh | max, default medium
-//   CLAUDE_OCR_FALLBACKS       "off" disables the server-side refusal fallback
+//   SUPABASE_PUBLISHABLE_KEY   (falls back to VITE_SUPABASE_ANON_KEY) — verifies the user's token
+//   SUPABASE_SECRET_KEY        sb_secret_… — required for the usage ledger (ai_usage_reserve / _finalize).
+//                              Without it every request gets 503 usage_unavailable and Claude is not called.
+//   CLAUDE_OCR_MODEL, CLAUDE_OCR_EFFORT, CLAUDE_OCR_FALLBACKS, AI_KRW_PER_USD, AI_LIMITS, AI_OCR_DISABLED
+//                              see ./_lib/aiConfig.ts
 //
 // Local dev: `npm run dev` (Vite) does not serve /api. Use `vercel dev` in web/ to run it locally;
 // otherwise the web client gets a 404 here and falls back to on-device OCR.
 
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
-import { createOcrHandler, createRateLimiter, parseEffort } from './_lib/ocrCore.js'
+import { loadAiConfig } from './_lib/aiConfig.js'
+import { createOcrHandler, createRateLimiter } from './_lib/ocrCore.js'
+import { createUsageStoreFromEnv, type UsageStore } from './_lib/usageStore.js'
 
 const env = (name: string): string => process.env[name]?.trim() ?? ''
 
@@ -28,7 +31,11 @@ const supabase =
       })
     : null
 
+const config = loadAiConfig(process.env)
+
 let anthropic: Anthropic | null = null
+// Created on first use so a missing / malformed env never breaks loading this module.
+let usageStore: UsageStore | null | undefined
 
 const handler = createOcrHandler({
   async verifyUser(token) {
@@ -39,17 +46,19 @@ const handler = createOcrHandler({
   },
   getClient() {
     if (!env('ANTHROPIC_API_KEY')) return null
-    // Reads ANTHROPIC_API_KEY from the environment. Short timeout + one retry so we answer before the
-    // function's maxDuration (vercel.json) and the client can fall back to on-device OCR.
-    anthropic ??= new Anthropic({ timeout: 50_000, maxRetries: 1 })
+    // Reads ANTHROPIC_API_KEY from the environment. The function may run 60 s (vercel.json maxDuration).
+    // Worst case per image: 27 s + one retry of 27 s + the SDK's short backoff ≈ 55 s, plus auth and the
+    // usage ledger. So we still answer before the limit and the client can fall back to on-device OCR.
+    // (A retry-after header longer than a few seconds on a 429 / 529 could still push past it.)
+    anthropic ??= new Anthropic({ timeout: 27_000, maxRetries: 1 })
     return anthropic
   },
-  rateLimiter: createRateLimiter(20, 10 * 60 * 1000),
-  options: {
-    model: env('CLAUDE_OCR_MODEL') || 'claude-opus-5-5',
-    effort: parseEffort(process.env.CLAUDE_OCR_EFFORT),
-    fallbacks: env('CLAUDE_OCR_FALLBACKS').toLowerCase() !== 'off',
+  getUsageStore() {
+    if (usageStore === undefined) usageStore = createUsageStoreFromEnv(process.env)
+    return usageStore
   },
+  rateLimiter: createRateLimiter(config.burst.requests, config.burst.windowMs),
+  config,
 })
 
 export function POST(request: Request): Promise<Response> {

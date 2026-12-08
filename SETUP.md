@@ -244,7 +244,7 @@
    | `ANTHROPIC_API_KEY` | 3번에서 복사한 키 |
    | `SUPABASE_URL` | `VITE_SUPABASE_URL`과 같은 값 |
    | `SUPABASE_PUBLISHABLE_KEY` | `VITE_SUPABASE_ANON_KEY`와 같은 값(공개 키) |
-   | `CLAUDE_OCR_MODEL` (선택) | 기본값 `claude-opus-5-5` |
+   | `CLAUDE_OCR_MODEL` (선택) | 기본값 `claude-haiku-5-5`(실측으로 결정, `docs/model-benchmark.md`). 가격표처럼 애매한 사진까지 읽게 하려면 `claude-opus-5-5`(장당 약 17.5원) |
    | `CLAUDE_OCR_EFFORT` (선택) | `low` / `medium` / `high` 중 하나, 기본값 `medium`(낮을수록 빠르고 저렴, 높을수록 꼼꼼) |
    | `CLAUDE_OCR_FALLBACKS` (선택) | `off`로 두면 거절 시 다른 모델로 다시 시도하는 기능을 끕니다. 보통은 넣지 않습니다. |
 
@@ -258,4 +258,36 @@
 
 **내 컴퓨터에서 시험할 때**: `npm run dev`(Vite)는 `/api`를 실행하지 않아서 웹은 자동으로 기기 안 인식을 씁니다. 서버까지 시험하려면 4번 환경 변수에 **Development**도 체크한 뒤 `cd web` → `npx vercel link` → `npx vercel dev`를 씁니다(`vercel dev`가 Development 값을 직접 받아 쓰므로 키를 파일로 저장할 필요가 없습니다).
 
-**제한**: 한 사람당 10분에 20번까지(서버 인스턴스마다 따로 세는 대략적인 제한), 한 번에 사진 5장까지, 사진은 앱이 긴 변 1600px JPEG로 줄여서 보냅니다. 아주 긴 스크롤 캡처는 글자가 작아져 잘 못 읽을 수 있으니 나눠서 캡처하세요.
+**제한**: 한 번에 사진 5장까지, 사진은 앱이 긴 변 1600px JPEG로 줄여서 보냅니다(서버는 긴 변 2000px 넘는 사진을 거절). 아주 긴 스크롤 캡처는 글자가 작아져 잘 못 읽을 수 있으니 나눠서 캡처하세요. 사용 한도는 아래 12-1을 보세요.
+
+### 12-1. AI 사용량 기록과 한도(0003)
+
+AI 인식 1장마다 사용자·가계부·모델·토큰 수·비용(원)을 `ai_usage` 표에 기록하고, 이 기록으로 한도를 셉니다. 서버가 재시작되거나 여러 개 떠도 한도가 유지됩니다. 한도를 넘으면 "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. … 기기 안에서 인식했어요."처럼 안내하고 기기 안 인식으로 넘어갑니다.
+
+**적용 순서(순서가 틀리면 AI 인식이 꺼지고 기기 안 인식만 동작합니다)**
+
+1. Supabase → **SQL Editor** → `supabase/migrations/0003_ai_usage.sql` 내용을 붙여 넣고 **Run**. 다시 실행해도 안전합니다.
+2. 확인: **Table Editor**에 `ai_usage` 표가 보이면 됩니다.
+3. Supabase → **Project Settings → API Keys** → **Secret keys**의 키(`sb_secret_...`)를 복사해 Vercel 환경 변수 `SUPABASE_SECRET_KEY`로 추가합니다(**Production**과 **Preview**). 이 키는 모든 데이터에 접근할 수 있으므로 **Vercel 환경 변수에만** 넣고, `VITE_`로 시작하는 이름이나 파일·앱에는 절대 넣지 마세요.
+4. 새 코드를 main에 올리거나 **Redeploy** 합니다.
+5. 확인: AI 인식을 한 번 쓴 뒤 Table Editor의 `ai_usage`에 `success` 행이 생기면 정상입니다.
+
+**한도 기본값**(서버 코드 `web/api/_lib/aiConfig.ts` 한 곳)
+
+| 항목 | 기본값 |
+|---|---|
+| 한 사람 하루 / 한 달 | 20장 / 150장 |
+| 가계부(가족 합산) 하루 / 한 달 | 40장 / 300장 |
+| 한 사람 하루 시도(실패 포함) | 60회 |
+| 서비스 전체 하루 비용 | 5,000원 (호출 전에는 최악 비용으로 잡았다가 끝나면 실제 비용으로 바뀜) |
+| 순간 폭주 | 한 사람 10분에 20번 |
+
+바꾸려면 Vercel 환경 변수를 추가하고 Redeploy 합니다(필요한 항목만 적으면 나머지는 기본값).
+
+| 이름 | 예시 | 설명 |
+|---|---|---|
+| `AI_LIMITS` | `{"userDailyImages":30,"globalDailyCostKrw":10000}` | 한도 일부 바꾸기. 키: `userDailyImages`, `userMonthlyImages`, `householdDailyImages`, `householdMonthlyImages`, `userDailyAttempts`, `globalDailyCostKrw`. 값을 `null`로 주면 그 한도를 끔 |
+| `AI_OCR_DISABLED` | `1` | AI 인식을 즉시 끔(모두 기기 안 인식) |
+| `AI_KRW_PER_USD` | `1330` | 비용(원) 계산 환율 |
+
+모델별 단가는 `web/api/_lib/pricing.ts` 한 곳에 있습니다. 모델별 정확도·비용 비교는 `docs/model-benchmark.md`를 보세요(`cd web` → `node scripts/model-benchmark.mjs --dry-run`으로 예상 비용 확인, `--yes`로 실제 실행. 유료 호출입니다).

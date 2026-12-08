@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationSql = readFileSync(join(here, '..', 'migrations', '0001_init.sql'), 'utf8');
 const groupsSql = readFileSync(join(here, '..', 'migrations', '0002_groups.sql'), 'utf8');
+const aiUsageSql = readFileSync(join(here, '..', 'migrations', '0003_ai_usage.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -27,7 +28,7 @@ $$;
 
 grant usage on schema auth to anon, authenticated;
 grant execute on all functions in schema auth to anon, authenticated;
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
 
 -- Supabase 기본: public 에 새로 만드는 테이블/함수에 anon/authenticated 전체 권한
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -73,6 +74,16 @@ async function asAnon<T = any>(sql: string): Promise<T[]> {
   }
 }
 
+/** 서버(service_role)로 쿼리를 실행. 끝나면 superuser 로 돌아온다. */
+async function asService<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await db.exec('set role service_role');
+  try {
+    return (await db.query<T>(sql, params)).rows;
+  } finally {
+    await db.exec('reset role');
+  }
+}
+
 async function rpc(uid: string, fn: string, args = '', params: unknown[] = []): Promise<any> {
   const rows = await as<{ r: any }>(uid, `select public.${fn}(${args}) as r`, params);
   return rows[0].r;
@@ -89,9 +100,11 @@ beforeAll(async () => {
     ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com')`);
   await db.exec(migrationSql);
   await db.exec(groupsSql);
-  // 0001 → 0002 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(aiUsageSql);
+  // 0001 → 0002 → 0003 을 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
   await db.exec(groupsSql);
+  await db.exec(aiUsageSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
   hidA = h.id;
@@ -117,7 +130,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(10);
+    expect(rls.rows.length).toBe(11); // 0003 의 ai_usage 포함 (실시간 발행에는 없음)
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -768,5 +781,287 @@ describe('(11) pull_changes with groups', () => {
       expect(pullA[k].every((r: any) => r.household_id === hidA)).toBe(true);
     }
     expect(pullA.payment_groups.some((r: any) => r.id === g1)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0003_ai_usage: AI 사용량 기록 / 한도 RPC
+// ---------------------------------------------------------------------------
+
+describe('(12) ai_usage', () => {
+  const D = '00000000-0000-0000-0000-00000000000d'; // 가계부 없음
+  const E = '00000000-0000-0000-0000-00000000000e'; // 가계부 없음
+  const F = '00000000-0000-0000-0000-00000000000f'; // 가계부 없음
+  const MODEL = 'claude-opus-5-5';
+
+  type ReserveOpts = {
+    user: string;
+    images: number;
+    now: string;
+    limits?: Record<string, number>;
+    cost?: number;
+    requestId?: string;
+  };
+
+  const reserve = async (o: ReserveOpts): Promise<any> => {
+    const rows = await asService<{ r: any }>(
+      `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', $2::int, $3, $4::numeric, $5::jsonb, $6::uuid, $7::timestamptz) as r`,
+      [o.user, o.images, MODEL, o.cost ?? 10, JSON.stringify(o.limits ?? {}), o.requestId ?? crypto.randomUUID(), o.now],
+    );
+    return rows[0].r;
+  };
+
+  const finalize = async (rows: unknown[]) => {
+    await asService(`select public.ai_usage_finalize($1::jsonb)`, [JSON.stringify(rows)]);
+  };
+
+  const countRows = async (user: string, day: string): Promise<number> => {
+    const r = await db.query<{ n: number }>(
+      `select count(*)::int as n from ai_usage where user_id = $1 and usage_day = $2::date`, [user, day]);
+    return r.rows[0].n;
+  };
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id, email) values
+      ('${D}', 'd@example.com'), ('${E}', 'e@example.com'), ('${F}', 'f@example.com')`);
+  });
+
+  it('table has RLS, is not in realtime publication, mc_kst_day works', async () => {
+    const t = await db.query<any>(`select relrowsecurity from pg_class where oid = 'public.ai_usage'::regclass`);
+    expect(t.rows[0].relrowsecurity).toBe(true);
+    const pub = await db.query<any>(
+      `select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'ai_usage'`);
+    expect(pub.rows).toEqual([]);
+    const d = await db.query<any>(
+      `select to_char(public.mc_kst_day('2026-12-07T14:59:59Z'), 'YYYY-MM-DD') a,
+              to_char(public.mc_kst_day('2026-12-07T15:00:00Z'), 'YYYY-MM-DD') b`);
+    expect(d.rows[0]).toEqual({ a: '2026-12-07', b: '2026-12-08' });
+  });
+
+  it('authenticated cannot write ai_usage or execute RPCs; anon cannot select or execute', async () => {
+    const r = await reserve({ user: A, images: 1, now: '2026-01-04T03:00:00Z' });
+    expect(r.ok).toBe(true);
+    const id = r.ids[0];
+
+    await expect(
+      as(A, `insert into ai_usage (request_id, user_id, feature, requested_model, usage_day)
+             values (gen_random_uuid(), $1, 'receipt_ocr', 'x', '2026-01-04')`, [A]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(as(A, `update ai_usage set status = 'failed', billable = false where id = $1`, [id]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(A, `delete from ai_usage where id = $1`, [id])).rejects.toThrow(/permission denied/);
+
+    await expect(
+      as(A, `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', 1, 'x', 0, '{}'::jsonb, gen_random_uuid())`, [A]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(A, `select public.ai_usage_finalize($1::jsonb)`, [JSON.stringify([{ id, status: 'failed', billable: false }])]),
+    ).rejects.toThrow(/permission denied/);
+
+    await expect(asAnon(`select * from public.ai_usage`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.ai_usage_finalize('[]'::jsonb)`)).rejects.toThrow(/permission denied/);
+
+    const row = (await db.query<any>(`select status, billable from ai_usage where id = $1`, [id])).rows[0];
+    expect(row).toEqual({ status: 'pending', billable: true });
+  });
+
+  it('user sees only own rows, not household member rows', async () => {
+    const now = '2026-01-05T03:00:00Z';
+    const ra = await reserve({ user: A, images: 2, now });
+    const rb = await reserve({ user: B, images: 1, now });
+    expect(ra.ok && rb.ok).toBe(true);
+
+    const seenA = await as<any>(A, `select id, user_id from ai_usage`);
+    expect(seenA.length).toBeGreaterThanOrEqual(2);
+    expect(seenA.every((r) => r.user_id === A)).toBe(true);
+    expect(seenA.map((r) => r.id)).toEqual(expect.arrayContaining(ra.ids));
+    expect(seenA.some((r) => r.id === rb.ids[0])).toBe(false);
+
+    const seenB = await as<any>(B, `select id, user_id from ai_usage`);
+    expect(seenB.map((r) => r.id)).toEqual([rb.ids[0]]);
+
+    expect(await as(C, `select id from ai_usage`)).toEqual([]);
+  });
+
+  it('reserve fills household_id; user without household gets null; ids in image_index order', async () => {
+    const now = '2026-01-06T03:00:00Z';
+    const reqId = crypto.randomUUID();
+    const ra = await reserve({ user: A, images: 3, now, requestId: reqId, cost: 12.5 });
+    expect(ra).toMatchObject({ ok: true, household_id: hidA, usage_day: '2026-01-06' });
+    expect(ra.ids.length).toBe(3);
+    const rows = (await db.query<any>(
+      `select id, request_id, image_index, attempt, user_id, household_id, feature, status, billable,
+              requested_model, model, reserved_cost_krw, cost_krw, finalized_at,
+              to_char(usage_day, 'YYYY-MM-DD') as usage_day, created_at
+         from ai_usage where request_id = $1 order by image_index`, [reqId])).rows;
+    expect(rows.map((r) => r.id)).toEqual(ra.ids);
+    expect(rows.map((r) => r.image_index)).toEqual([0, 1, 2]);
+    for (const r of rows) {
+      expect(r).toMatchObject({
+        request_id: reqId, attempt: 1, user_id: A, household_id: hidA, feature: 'receipt_ocr',
+        status: 'pending', billable: true, requested_model: MODEL, model: null, cost_krw: null,
+        finalized_at: null, usage_day: '2026-01-06',
+      });
+      expect(Number(r.reserved_cost_krw)).toBe(12.5);
+      expect(new Date(r.created_at).toISOString()).toBe('2026-01-06T03:00:00.000Z');
+    }
+
+    const re = await reserve({ user: E, images: 1, now });
+    expect(re.ok).toBe(true);
+    expect(re.household_id).toBeNull();
+    const er = (await db.query<any>(`select household_id from ai_usage where id = $1`, [re.ids[0]])).rows[0];
+    expect(er.household_id).toBeNull();
+  });
+
+  it('user daily limit: over-limit request is rejected as a whole and inserts nothing', async () => {
+    const now = '2026-02-10T03:00:00Z';
+    const limits = { userDailyImages: 3 };
+    expect((await reserve({ user: D, images: 1, now, limits })).ok).toBe(true);
+    // 남은 2장인데 3장 요청 → 전체 거절
+    expect(await reserve({ user: D, images: 3, now, limits }))
+      .toEqual({ ok: false, code: 'user_daily', limit: 3, used: 1 });
+    expect(await countRows(D, '2026-02-10')).toBe(1);
+    expect((await reserve({ user: D, images: 2, now, limits })).ok).toBe(true);
+    expect(await reserve({ user: D, images: 1, now, limits }))
+      .toEqual({ ok: false, code: 'user_daily', limit: 3, used: 3 });
+    expect(await countRows(D, '2026-02-10')).toBe(3);
+    // 다른 날은 별도
+    expect((await reserve({ user: D, images: 3, now: '2026-02-11T03:00:00Z', limits })).ok).toBe(true);
+  });
+
+  it('household combined limit (A + B), other households unaffected', async () => {
+    const now = '2026-02-12T03:00:00Z';
+    const limits = { householdDailyImages: 3, householdMonthlyImages: 100 };
+    expect((await reserve({ user: A, images: 2, now, limits })).ok).toBe(true);
+    expect((await reserve({ user: B, images: 1, now, limits })).ok).toBe(true);
+    expect(await reserve({ user: B, images: 1, now, limits }))
+      .toEqual({ ok: false, code: 'household_daily', limit: 3, used: 3 });
+    expect(await reserve({ user: A, images: 1, now, limits }))
+      .toEqual({ ok: false, code: 'household_daily', limit: 3, used: 3 });
+    // C 는 다른 가계부, D 는 가계부 없음(가계부 한도 건너뜀)
+    expect((await reserve({ user: C, images: 3, now, limits })).ok).toBe(true);
+    expect((await reserve({ user: D, images: 3, now, limits: { householdDailyImages: 0 } })).ok).toBe(true);
+
+    // 가계부 월간 한도: 같은 달 다른 날 합산
+    const monthly = { householdMonthlyImages: 5 };
+    expect(await reserve({ user: B, images: 3, now: '2026-02-20T03:00:00Z', limits: monthly }))
+      .toEqual({ ok: false, code: 'household_monthly', limit: 5, used: 3 });
+    expect((await reserve({ user: B, images: 2, now: '2026-02-20T03:00:00Z', limits: monthly })).ok).toBe(true);
+  });
+
+  it('monthly limit counts only this KST month (last month excluded)', async () => {
+    const limits = { userMonthlyImages: 2 };
+    expect((await reserve({ user: E, images: 2, now: '2026-10-31T10:00:00Z', limits })).ok).toBe(true);
+    // 2026-10-31T15:30Z = KST 11월 1일 → 새 달
+    const nov = await reserve({ user: E, images: 2, now: '2026-10-31T15:30:00Z', limits });
+    expect(nov).toMatchObject({ ok: true, usage_day: '2026-11-01' });
+    expect(await reserve({ user: E, images: 1, now: '2026-11-20T03:00:00Z', limits }))
+      .toEqual({ ok: false, code: 'user_monthly', limit: 2, used: 2 });
+    // 10월은 여전히 꽉 참
+    expect(await reserve({ user: E, images: 1, now: '2026-10-01T03:00:00Z', limits }))
+      .toEqual({ ok: false, code: 'user_monthly', limit: 2, used: 2 });
+  });
+
+  it('KST day boundary: 14:59:59Z and 15:00:00Z are different usage_day', async () => {
+    const limits = { userDailyImages: 1 };
+    const r1 = await reserve({ user: F, images: 1, now: '2026-12-07T14:59:59Z', limits });
+    const r2 = await reserve({ user: F, images: 1, now: '2026-12-07T15:00:00Z', limits });
+    expect(r1).toMatchObject({ ok: true, usage_day: '2026-12-07' });
+    expect(r2).toMatchObject({ ok: true, usage_day: '2026-12-08' });
+    expect(await reserve({ user: F, images: 1, now: '2026-12-08T14:59:59Z', limits }))
+      .toMatchObject({ ok: false, code: 'user_daily' });
+  });
+
+  it('finalize: success recorded; failed+non-billable returns the image; failed+billable still counts; second call is a no-op', async () => {
+    const now = '2026-03-03T03:00:00Z';
+    const r = await reserve({ user: D, images: 3, now });
+    const [ok, freeFail, paidFail] = r.ids;
+    await finalize([
+      {
+        id: ok, status: 'success', billable: true, model: 'claude-opus-5-5-20261101',
+        input_tokens: 1500, output_tokens: 300, cache_read_tokens: 1000, cache_creation_tokens: 0,
+        cost_usd: 0.0123, cost_krw: 17.5, krw_per_usd: 1420.5, latency_ms: 4321, error_code: null,
+      },
+      { id: freeFail, status: 'failed', billable: false, model: null, latency_ms: 100, error_code: 'overloaded', cost_krw: 0 },
+      { id: paidFail, status: 'failed', billable: true, model: MODEL, input_tokens: 1500, output_tokens: 0, cost_krw: 9, error_code: 'parse_error' },
+    ]);
+
+    const rows = (await db.query<any>(`select * from ai_usage where request_id = (select request_id from ai_usage where id = $1)
+                                        order by image_index`, [ok])).rows;
+    expect(rows[0]).toMatchObject({
+      status: 'success', billable: true, model: 'claude-opus-5-5-20261101',
+      input_tokens: 1500, output_tokens: 300, cache_read_tokens: 1000, cache_creation_tokens: 0,
+      latency_ms: 4321, error_code: null,
+    });
+    expect(Number(rows[0].cost_usd)).toBe(0.0123);
+    expect(Number(rows[0].cost_krw)).toBe(17.5);
+    expect(Number(rows[0].krw_per_usd)).toBe(1420.5);
+    expect(rows[0].finalized_at).not.toBeNull();
+    expect(rows[1]).toMatchObject({ status: 'failed', billable: false, error_code: 'overloaded', latency_ms: 100 });
+    expect(rows[2]).toMatchObject({ status: 'failed', billable: true, error_code: 'parse_error' });
+
+    // 센 이미지 = success 1 + failed/billable 1 = 2
+    expect(await reserve({ user: D, images: 2, now, limits: { userDailyImages: 3 } }))
+      .toEqual({ ok: false, code: 'user_daily', limit: 3, used: 2 });
+
+    // 두 번째 finalize 는 무시
+    const before = rows[0].finalized_at;
+    await finalize([
+      { id: ok, status: 'failed', billable: false, model: 'x', cost_krw: 999, error_code: 'again' },
+      { id: paidFail, status: 'failed', billable: false, error_code: 'again' },
+    ]);
+    const after = (await db.query<any>(`select status, billable, model, cost_krw, error_code, finalized_at
+                                          from ai_usage where id in ($1, $2) order by image_index`, [ok, paidFail])).rows;
+    expect(after[0]).toMatchObject({ status: 'success', billable: true, model: 'claude-opus-5-5-20261101', error_code: null });
+    expect(Number(after[0].cost_krw)).toBe(17.5);
+    expect(after[0].finalized_at).toEqual(before);
+    expect(after[1]).toMatchObject({ status: 'failed', billable: true, error_code: 'parse_error' });
+
+    // 잘못된 status 는 거절
+    await expect(finalize([{ id: crypto.randomUUID(), status: 'pending' }])).rejects.toThrow(/invalid_rows/);
+  });
+
+  it('a pending row older than 1 hour still counts', async () => {
+    const limits = { userDailyImages: 1 };
+    expect((await reserve({ user: D, images: 1, now: '2026-03-04T01:00:00Z', limits })).ok).toBe(true);
+    // 3시간 뒤(같은 KST 날), 앞의 행은 여전히 pending
+    expect(await reserve({ user: D, images: 1, now: '2026-03-04T04:00:00Z', limits }))
+      .toEqual({ ok: false, code: 'user_daily', limit: 1, used: 1 });
+    const st = await db.query<any>(`select status from ai_usage where user_id = $1 and usage_day = '2026-03-04'`, [D]);
+    expect(st.rows.map((r: any) => r.status)).toEqual(['pending']);
+  });
+
+  it('global daily cost cap blocks other users too (service_paused)', async () => {
+    const now = '2026-06-15T03:00:00Z';
+    const limits = { globalDailyCostKrw: 250 };
+    const ra = await reserve({ user: A, images: 2, now, limits, cost: 100 });
+    expect(ra.ok).toBe(true);
+    // 200 + 100 > 250
+    expect(await reserve({ user: D, images: 1, now, limits, cost: 100 }))
+      .toEqual({ ok: false, code: 'service_paused', limit: 250, used: 200 });
+    expect(await countRows(D, '2026-06-15')).toBe(0);
+    // 실제 비용으로 확정되면 그 값으로 계산(20 + 100 <= 250)
+    await finalize(ra.ids.map((id: string) => ({ id, status: 'success', billable: true, cost_krw: 10 })));
+    expect((await reserve({ user: D, images: 1, now, limits, cost: 100 })).ok).toBe(true);
+    // 다른 날은 영향 없음
+    expect((await reserve({ user: E, images: 1, now: '2026-06-16T03:00:00Z', limits, cost: 100 })).ok).toBe(true);
+  });
+
+  it('userDailyAttempts counts failed non-billable rows too', async () => {
+    const now = '2026-03-05T03:00:00Z';
+    const r = await reserve({ user: D, images: 2, now });
+    await finalize(r.ids.map((id: string) => ({ id, status: 'failed', billable: false, error_code: 'timeout' })));
+    // 이미지 한도는 돌려받았지만(0/2), 시도 한도는 2 + 2 > 3
+    expect(await reserve({ user: D, images: 2, now, limits: { userDailyImages: 2, userDailyAttempts: 3 } }))
+      .toEqual({ ok: false, code: 'user_daily_attempts', limit: 3, used: 2 });
+    expect((await reserve({ user: D, images: 2, now, limits: { userDailyImages: 2, userDailyAttempts: 4 } })).ok).toBe(true);
+  });
+
+  it('p_images outside 1..10 raises', async () => {
+    const now = '2026-03-06T03:00:00Z';
+    await expect(reserve({ user: D, images: 0, now })).rejects.toThrow(/invalid_images/);
+    await expect(reserve({ user: D, images: 11, now })).rejects.toThrow(/invalid_images/);
+    expect(await countRows(D, '2026-03-06')).toBe(0);
+    expect((await reserve({ user: D, images: 10, now })).ids.length).toBe(10);
   });
 });

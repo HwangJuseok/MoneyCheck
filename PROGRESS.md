@@ -29,8 +29,17 @@
 
 - 웹 반복 생성 낮은 수정 시각 규칙(iOS와 일치) 완료. 최종: 웹 테스트 185, 서버 테스트 18, 빌드·린트 통과(직접 확인)
 
+- 공개·수익화 점검 보고서 완료(2026-12-08): docs/monetization-review.md
+
 ## 진행 중
-- 없음. 그룹 기능 + 시작 화면 배포 완료(2026-12-07): Supabase 0002 적용 확인, main 6a08be3, iOS 빌드 통과, 웹 반영 확인
+- AI 비용 안전장치 + 모델 실측 (보고서 "다음에 할 작업" 1번·4번, 2026-12-08 시작)
+  - [x] P0 계획(planner) — 설계는 DECISIONS.md "AI 비용 안전장치" 참고
+  - [x] C1 사용량 기록 테이블·RLS 마이그레이션(0003) 작성(서버 테스트 39 통과) — 실제 DB 적용은 사용자 승인 후
+  - [x] C2 서버 한도(DB 기준) + 입력 검증 + 사용량 기록 연동 (웹 테스트 311, 빌드·린트 통과)
+  - [x] C3 웹·iOS 한도 메시지 (웹 테스트 273 통과, iOS 컴파일 미검증)
+  - [x] B1 모델 실측 완료(66회 호출, 약 562원) → docs/model-benchmark.md
+  - [x] B2 기본 모델 Haiku 5.5 단독(사용자 선택) 적용, 테스트 311 통과
+  - [x] F1 수치 갱신, SETUP.md 12-1, planner 최종 검토(MUST-FIX 0, SHOULD-FIX 3 반영, 테스트 314) → 이후 배포(0003 적용 → Vercel SUPABASE_SECRET_KEY → main 푸시, 사용자 확인 필요)
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)

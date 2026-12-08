@@ -224,6 +224,7 @@ public struct OCRImportView: View {
         let cloud = CloudOCRService(auth: auth)
         var useCloud = CloudOCRService.isAvailable(auth: auth)
         var fellBack = false
+        var fallbackMessage = Self.cloudFallbackNotice
         var parsed: [OCRItem] = []
         var loadedData: [Data] = []
         let total = items.count
@@ -239,6 +240,7 @@ public struct OCRImportView: View {
                 } catch {
                     useCloud = false
                     fellBack = true
+                    fallbackMessage = Self.fallbackNotice(for: error)
                 }
             }
             await MainActor.run { progressText = "사진 분석 중 (\(index + 1)/\(total))" }
@@ -255,9 +257,24 @@ public struct OCRImportView: View {
             imageData = loadedData
             ocrItems = parsed
             isProcessing = false
-            if fellBack { notice = "AI 인식에 실패해 기기 안에서 인식했어요" }
+            if fellBack { notice = fallbackMessage }
             if parsed.isEmpty { errorMessage = "날짜나 금액을 인식하지 못했습니다. 더 선명한 사진을 선택해 주세요." }
         }
+    }
+
+    private static let cloudFallbackNotice = "AI 인식에 실패해 기기 안에서 인식했어요"
+
+    /// AI 인식이 실패해 기기 안에서 읽었을 때의 안내.
+    /// 사용량 한도(HTTP 429)면 서버 문장(예: "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") 뒤에 "기기 안에서 인식했어요."를 붙입니다.
+    private static func fallbackNotice(for error: Error) -> String {
+        guard let cloudError = error as? CloudOCRError,
+              case let .server(status, message) = cloudError,
+              status == 429,
+              let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !sentence.isEmpty
+        else { return cloudFallbackNotice }
+        let endsWithPunctuation = sentence.hasSuffix(".") || sentence.hasSuffix("!") || sentence.hasSuffix("?")
+        return (endsWithPunctuation ? sentence : sentence + ".") + " 기기 안에서 인식했어요."
     }
 
     /// 내역 편집 화면에서 고친 값을 OCR 목록에 반영합니다.

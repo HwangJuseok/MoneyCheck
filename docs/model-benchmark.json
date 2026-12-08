@@ -1,0 +1,2313 @@
+{
+  "date": "2026-12-08T07:51:41.708Z",
+  "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5"
+  ],
+  "runs": 2,
+  "effort": "medium",
+  "maxTokens": 16000,
+  "krwPerUsd": 1330,
+  "images": {
+    "synthetic": 6,
+    "real": 5
+  },
+  "skipped": [],
+  "summary": {
+    "claude-opus-5-5": {
+      "calls": 22,
+      "success": 22,
+      "successRate": 1,
+      "images": 22,
+      "expected": 42,
+      "amountAcc": 1,
+      "dateAcc": 1,
+      "merchantAcc": 1,
+      "exactAcc": 1,
+      "extra": 0,
+      "imageExact": 22,
+      "accuracyByKind": {
+        "bank_app": {
+          "images": 2,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 2
+        },
+        "card_app": {
+          "images": 10,
+          "expected": 26,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 10
+        },
+        "price_tag": {
+          "images": 4,
+          "expected": 4,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 4
+        },
+        "receipt": {
+          "images": 6,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 6
+        }
+      },
+      "agreement": {
+        "agreed": 11,
+        "compared": 11
+      },
+      "tokens": {
+        "input": 1957.7272727272727,
+        "output": 234.6818181818182,
+        "cacheRead": 1452.8181818181818,
+        "cacheWrite": 69.18181818181819
+      },
+      "maxOutputTokens": 411,
+      "costKrw": {
+        "byKind": {
+          "bank_app": {
+            "mean": 16.22,
+            "max": 16.22,
+            "n": 2
+          },
+          "card_app": {
+            "mean": 15.769,
+            "max": 19.68,
+            "n": 10
+          },
+          "price_tag": {
+            "mean": 21.0425,
+            "max": 21.76,
+            "n": 4
+          },
+          "receipt": {
+            "mean": 18.463333333333335,
+            "max": 25.97,
+            "n": 6
+          }
+        },
+        "total": 385.08000000000004
+      },
+      "latencyMs": {
+        "p50": 2917,
+        "max": 4764
+      },
+      "responseModels": [
+        "claude-opus-5-5"
+      ],
+      "receiptRule": {
+        "receipts": 6,
+        "oneTransaction": 6,
+        "totalMatch": 6
+      },
+      "errors": {}
+    },
+    "claude-sonnet-5-5": {
+      "calls": 22,
+      "success": 22,
+      "successRate": 1,
+      "images": 22,
+      "expected": 42,
+      "amountAcc": 0.9047619047619048,
+      "dateAcc": 0.9047619047619048,
+      "merchantAcc": 0.9047619047619048,
+      "exactAcc": 0.9047619047619048,
+      "extra": 0,
+      "imageExact": 18,
+      "accuracyByKind": {
+        "bank_app": {
+          "images": 2,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 2
+        },
+        "card_app": {
+          "images": 10,
+          "expected": 26,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 10
+        },
+        "price_tag": {
+          "images": 4,
+          "expected": 4,
+          "amountAcc": 0,
+          "dateAcc": 0,
+          "merchantAcc": 0,
+          "exactAcc": 0,
+          "extra": 0,
+          "imageExact": 0
+        },
+        "receipt": {
+          "images": 6,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 6
+        }
+      },
+      "agreement": {
+        "agreed": 11,
+        "compared": 11
+      },
+      "tokens": {
+        "input": 1957.7272727272727,
+        "output": 143.72727272727272,
+        "cacheRead": 1452.8181818181818,
+        "cacheWrite": 69.18181818181819
+      },
+      "maxOutputTokens": 311,
+      "costKrw": {
+        "byKind": {
+          "bank_app": {
+            "mean": 8.11,
+            "max": 8.11,
+            "n": 2
+          },
+          "card_app": {
+            "mean": 7.063999999999998,
+            "max": 9.36,
+            "n": 10
+          },
+          "price_tag": {
+            "mean": 6.72,
+            "max": 6.72,
+            "n": 4
+          },
+          "receipt": {
+            "mean": 8.705,
+            "max": 13.01,
+            "n": 6
+          }
+        },
+        "total": 165.96999999999997
+      },
+      "latencyMs": {
+        "p50": 1744,
+        "max": 2837
+      },
+      "responseModels": [
+        "claude-sonnet-5-5"
+      ],
+      "receiptRule": {
+        "receipts": 6,
+        "oneTransaction": 6,
+        "totalMatch": 6
+      },
+      "errors": {}
+    },
+    "claude-haiku-5-5": {
+      "calls": 22,
+      "success": 22,
+      "successRate": 1,
+      "images": 22,
+      "expected": 41,
+      "amountAcc": 0.9024390243902439,
+      "dateAcc": 0.9024390243902439,
+      "merchantAcc": 0.9024390243902439,
+      "exactAcc": 0.9024390243902439,
+      "extra": 0,
+      "imageExact": 18,
+      "accuracyByKind": {
+        "bank_app": {
+          "images": 2,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 2
+        },
+        "card_app": {
+          "images": 10,
+          "expected": 25,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 10
+        },
+        "price_tag": {
+          "images": 4,
+          "expected": 4,
+          "amountAcc": 0,
+          "dateAcc": 0,
+          "merchantAcc": 0,
+          "exactAcc": 0,
+          "extra": 0,
+          "imageExact": 0
+        },
+        "receipt": {
+          "images": 6,
+          "expected": 6,
+          "amountAcc": 1,
+          "dateAcc": 1,
+          "merchantAcc": 1,
+          "exactAcc": 1,
+          "extra": 0,
+          "imageExact": 6
+        }
+      },
+      "agreement": {
+        "agreed": 10,
+        "compared": 11
+      },
+      "tokens": {
+        "input": 1957.7272727272727,
+        "output": 342.1818181818182,
+        "cacheRead": 1452.8181818181818,
+        "cacheWrite": 69.18181818181819
+      },
+      "maxOutputTokens": 660,
+      "costKrw": {
+        "byKind": {
+          "bank_app": {
+            "mean": 0.61,
+            "max": 0.63,
+            "n": 2
+          },
+          "card_app": {
+            "mean": 0.578,
+            "max": 0.7,
+            "n": 10
+          },
+          "price_tag": {
+            "mean": 0.4175,
+            "max": 0.43,
+            "n": 4
+          },
+          "receipt": {
+            "mean": 0.4566666666666666,
+            "max": 0.65,
+            "n": 6
+          }
+        },
+        "total": 11.410000000000002
+      },
+      "latencyMs": {
+        "p50": 1984,
+        "max": 4151
+      },
+      "responseModels": [
+        "claude-haiku-5-5"
+      ],
+      "receiptRule": {
+        "receipts": 6,
+        "oneTransaction": 6,
+        "totalMatch": 6
+      },
+      "errors": {}
+    }
+  },
+  "calls": [
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 91,
+        "cacheRead": 0,
+        "cacheWrite": 1522
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2836,
+      "costKrw": 25.97
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 93,
+        "cacheRead": 0,
+        "cacheWrite": 1522
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2601,
+      "costKrw": 13.01
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 91,
+        "cacheRead": 0,
+        "cacheWrite": 1522
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1001,
+      "costKrw": 0.65
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 226,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3007,
+      "costKrw": 16.45
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 217,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3077,
+      "costKrw": 16.22
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3318,
+      "costKrw": 18.72
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 94,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2020,
+      "costKrw": 15.72
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 100,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1737,
+      "costKrw": 11.41
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2917,
+      "costKrw": 12.69
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 245,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 3412,
+      "costKrw": 19.42
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 411,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3844,
+      "costKrw": 19.68
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 333,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 4414,
+      "costKrw": 21.76
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 91,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1977,
+      "costKrw": 16.26
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 237,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 3342,
+      "costKrw": 19.21
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2664,
+      "costKrw": 18.72
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 226,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2913,
+      "costKrw": 16.45
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 217,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2683,
+      "costKrw": 16.22
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 94,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2088,
+      "costKrw": 15.72
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 100,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1791,
+      "costKrw": 11.41
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3214,
+      "costKrw": 12.69
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 403,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 4764,
+      "costKrw": 19.47
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 325,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 4068,
+      "costKrw": 21.55
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 321,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 4168,
+      "costKrw": 21.44
+    },
+    {
+      "model": "claude-opus-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-opus-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 188,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2092,
+      "costKrw": 17.9
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2837,
+      "costKrw": 9.36
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 226,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2817,
+      "costKrw": 8.23
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 217,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2079,
+      "costKrw": 8.11
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 94,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1110,
+      "costKrw": 7.86
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 97,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1463,
+      "costKrw": 5.67
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 100,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1715,
+      "costKrw": 5.71
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 20,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 800,
+      "costKrw": 6.72
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2832,
+      "costKrw": 6.35
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 20,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1711,
+      "costKrw": 6.72
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 92,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1735,
+      "costKrw": 7.67
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 93,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1982,
+      "costKrw": 8.16
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2086,
+      "costKrw": 9.36
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 94,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1051,
+      "costKrw": 7.86
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 217,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1967,
+      "costKrw": 8.11
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 226,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2418,
+      "costKrw": 8.23
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 100,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1617,
+      "costKrw": 5.71
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 97,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1744,
+      "costKrw": 5.67
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 311,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2121,
+      "costKrw": 6.35
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 20,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 956,
+      "costKrw": 6.72
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 20,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1872,
+      "costKrw": 6.72
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-sonnet-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 92,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1668,
+      "costKrw": 7.67
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 592,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3308,
+      "costKrw": 0.67
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 404,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2800,
+      "costKrw": 0.54
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 1,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 534,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3390,
+      "costKrw": 0.63
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 192,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 2779,
+      "costKrw": 0.47
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 596,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2657,
+      "costKrw": 0.52
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 543,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3181,
+      "costKrw": 0.59
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 148,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1322,
+      "costKrw": 0.43
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 99,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1034,
+      "costKrw": 0.4
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 108,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1424,
+      "costKrw": 0.4
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "receipt-cafe",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2525,
+        "output": 93,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1021,
+      "costKrw": 0.42
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 1,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 660,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 4151,
+      "costKrw": 0.67
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-dark",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 407,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1963,
+      "costKrw": 0.54
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-light",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 651,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2843,
+      "costKrw": 0.7
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "receipt-photo",
+      "real": false,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2409,
+        "output": 94,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 905,
+      "costKrw": 0.4
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "bank-income",
+      "real": false,
+      "imageKind": "bank_app",
+      "run": 2,
+      "expectedCount": 3,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1887,
+        "output": 486,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 3,
+      "score": {
+        "total": 3,
+        "amount": 3,
+        "date": 3,
+        "merchant": 3,
+        "exact": 3,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2333,
+      "costKrw": 0.59
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "card-list-1x",
+      "real": false,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 4,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 755,
+        "output": 575,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 4,
+      "score": {
+        "total": 4,
+        "amount": 4,
+        "date": 4,
+        "merchant": 4,
+        "exact": 4,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 2630,
+      "costKrw": 0.5
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-1",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 384,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 1984,
+      "costKrw": 0.48
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-2",
+      "real": true,
+      "imageKind": "card_app",
+      "run": 2,
+      "expectedCount": 0,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 1569,
+        "output": 507,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 0,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "card_app",
+      "latencyMs": 3034,
+      "costKrw": 0.57
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-3",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 120,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1248,
+      "costKrw": 0.41
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-4",
+      "real": true,
+      "imageKind": "price_tag",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 145,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 0,
+      "score": {
+        "total": 1,
+        "amount": 0,
+        "date": 0,
+        "merchant": 0,
+        "exact": 0,
+        "extra": 0,
+        "imageExact": false
+      },
+      "imageKindReturned": "other",
+      "latencyMs": 1854,
+      "costKrw": 0.43
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "imageId": "real-5",
+      "real": true,
+      "imageKind": "receipt",
+      "run": 2,
+      "expectedCount": 1,
+      "ok": true,
+      "responseModel": "claude-haiku-5-5",
+      "stopReason": "end_turn",
+      "usage": {
+        "input": 2349,
+        "output": 99,
+        "cacheRead": 1522,
+        "cacheWrite": 0
+      },
+      "resultCount": 1,
+      "score": {
+        "total": 1,
+        "amount": 1,
+        "date": 1,
+        "merchant": 1,
+        "exact": 1,
+        "extra": 0,
+        "imageExact": true
+      },
+      "imageKindReturned": "receipt",
+      "latencyMs": 1091,
+      "costKrw": 0.4
+    }
+  ]
+}

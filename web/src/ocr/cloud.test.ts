@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { customKey, makeDate, type CategoryDef, type PaymentSource } from '../domain'
 import {
   CLOUD_ENDPOINT,
+  CLOUD_FALLBACK,
   CloudOcrError,
   cloudCategories,
+  cloudFallbackNotice,
   itemsFromCloud,
   matchPaymentSource,
   requestCloudOcr,
@@ -181,5 +183,33 @@ describe('requestCloudOcr', () => {
     expect(server.message).toBe('잠시 후 다시 시도해 주세요')
     expect((await fails(async () => Promise.reject(new TypeError('Failed to fetch')))).status).toBeNull()
     await fails(async () => new Response(JSON.stringify({ nope: true }), { status: 200 }))
+  })
+
+  it('keeps the server message and code on a usage limit (429)', async () => {
+    const limited = { error: '오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. 내일 다시 쓸 수 있어요.', code: 'user_daily', limit: 20 }
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(limited), { status: 429 }))
+    const error = await requestCloudOcr(body, 'tok', fetchMock as unknown as typeof fetch).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(CloudOcrError)
+    expect((error as CloudOcrError).status).toBe(429)
+    expect((error as CloudOcrError).code).toBe('user_daily')
+    expect((error as CloudOcrError).message).toBe(limited.error)
+  })
+})
+
+describe('cloudFallbackNotice', () => {
+  it('shows the server sentence for a usage limit (429)', () => {
+    expect(cloudFallbackNotice(new CloudOcrError('오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. 내일 다시 쓸 수 있어요.', 429, 'user_daily'))).toBe(
+      '오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. 내일 다시 쓸 수 있어요. 기기 안에서 인식했어요.',
+    )
+    expect(cloudFallbackNotice(new CloudOcrError('지금은 AI 인식을 잠시 쉬고 있어요', 429, 'service_paused'))).toBe(
+      '지금은 AI 인식을 잠시 쉬고 있어요. 기기 안에서 인식했어요.',
+    )
+  })
+
+  it('keeps the generic notice for anything else', () => {
+    expect(cloudFallbackNotice(new CloudOcrError('HTTP 429', 429))).toBe(CLOUD_FALLBACK)
+    expect(cloudFallbackNotice(new CloudOcrError('잠시 후 다시 시도해 주세요', 503, 'usage_unavailable'))).toBe(CLOUD_FALLBACK)
+    expect(cloudFallbackNotice(new CloudOcrError('network'))).toBe(CLOUD_FALLBACK)
+    expect(cloudFallbackNotice(new Error('boom'))).toBe(CLOUD_FALLBACK)
   })
 })

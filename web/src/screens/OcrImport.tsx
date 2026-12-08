@@ -3,7 +3,7 @@ import { Check, ImagePlus, Plus, ScanText } from 'lucide-react'
 import { defaultPaymentSourceIdForTab, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
 import { actions, appMode, useApp } from '../data/appStore'
 import { currentSession } from '../data/auth'
-import { analyzeWithCloud, type CloudRunContext } from '../ocr/cloud'
+import { analyzeWithCloud, cloudFallbackNotice, type CloudRunContext } from '../ocr/cloud'
 import { getWorker } from '../ocr/engine'
 import { analyzeImage } from '../ocr/pipeline'
 import { useOcrStatus } from '../ocr/status'
@@ -27,7 +27,6 @@ const NOT_RECOGNIZED = '날짜나 금액을 인식하지 못했어요. 더 선�
 const ENGINE_FAILED = '인식 데이터를 준비하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.'
 const PRIVACY = '사진은 이 기기 안에서만 분석돼요'
 const PRIVACY_CLOUD = '사진은 내역 인식에만 쓰이고 저장되지 않아요'
-const CLOUD_FALLBACK = 'AI 인식에 실패해 기기 안에서 인식했어요'
 
 /**
  * Receipt / card-history import (iOS OCRImportView). Signed in (Supabase mode): photos are read by the
@@ -95,6 +94,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     // 1) AI (server). The first failure switches this and the remaining photos to on-device OCR.
     const local: Blob[] = []
     let fellBack = false
+    let fallbackNotice = ''
     if (cloudAvailable) {
       const ctx: CloudRunContext = {
         customDefs: s.categories,
@@ -113,8 +113,9 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
         setStage({ kind: 'cloud', index: i + 1, total: files.length })
         try {
           parsed.push(...(await analyzeWithCloud(files[i], ctx)))
-        } catch {
+        } catch (cloudError) {
           fellBack = true
+          fallbackNotice = cloudFallbackNotice(cloudError)
           local.push(files[i])
         }
       }
@@ -153,7 +154,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     if (id !== runId.current) return
     setItems(parsed)
     setStage({ kind: 'idle' })
-    if (fellBack) actions().showToast(CLOUD_FALLBACK)
+    if (fellBack) actions().showToast(fallbackNotice)
     if (parsed.length === 0) setError(NOT_RECOGNIZED)
   }
 

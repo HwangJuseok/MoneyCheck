@@ -71,11 +71,32 @@ export interface CloudResponse {
 export class CloudOcrError extends Error {
   /** HTTP status, or null for network / timeout / encoding errors. */
   readonly status: number | null
-  constructor(message: string, status: number | null = null) {
+  /** Server `code` (e.g. 'user_daily', 'service_paused', 'usage_unavailable'), when the body had one. */
+  readonly code: string | null
+  constructor(message: string, status: number | null = null, code: string | null = null) {
     super(message)
     this.name = 'CloudOcrError'
     this.status = status
+    this.code = code
   }
+}
+
+/** Generic notice when the cloud path failed and the photos were read on the device instead. */
+export const CLOUD_FALLBACK = 'AI 인식에 실패해 기기 안에서 인식했어요'
+
+/**
+ * Notice after falling back to on-device OCR. A usage limit (HTTP 429) shows the server's sentence
+ * (e.g. "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") followed by "기기 안에서 인식했어요."; anything else
+ * keeps the generic text.
+ */
+export function cloudFallbackNotice(error: unknown): string {
+  if (error instanceof CloudOcrError && error.status === 429) {
+    const sentence = error.message.trim()
+    if (sentence.length > 0 && !/^HTTP \d+$/.test(sentence)) {
+      return `${/[.!?。]$/.test(sentence) ? sentence : `${sentence}.`} 기기 안에서 인식했어요.`
+    }
+  }
+  return CLOUD_FALLBACK
 }
 
 // ---------------------------------------------------------------------------
@@ -241,8 +262,10 @@ export async function requestCloudOcr(body: CloudRequestBody, token: string, fet
     // 404 from a static host, HTML error pages…
   }
   if (!res.ok) {
-    const message = typeof (payload as { error?: unknown } | null)?.error === 'string' ? (payload as { error: string }).error : `HTTP ${res.status}`
-    throw new CloudOcrError(message, res.status)
+    const fields = (payload ?? {}) as { error?: unknown; code?: unknown }
+    const message = typeof fields.error === 'string' ? fields.error : `HTTP ${res.status}`
+    const code = typeof fields.code === 'string' ? fields.code : null
+    throw new CloudOcrError(message, res.status, code)
   }
   if (!isCloudResponse(payload)) throw new CloudOcrError('malformed response', res.status)
   return payload
