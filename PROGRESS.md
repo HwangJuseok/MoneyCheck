@@ -40,7 +40,9 @@
   - [x] B1 모델 실측 완료(66회 호출, 약 562원) → docs/model-benchmark.md
   - [x] B2 기본 모델 Haiku 5.5 단독(사용자 선택) 적용, 테스트 311 통과
   - [x] F1 수치 갱신, SETUP.md 12-1, planner 최종 검토(MUST-FIX 0, SHOULD-FIX 3 반영, 테스트 314) 
-  - [ ] D1 배포 대기: 커밋 ee55ee0(브랜치 feature/ai-usage-limits, 푸시 안 함). 사용자가 ① Supabase SQL Editor에서 0003 실행 ② Vercel에 SUPABASE_SECRET_KEY 등록(기존 CLAUDE_OCR_MODEL/EFFORT 있으면 삭제)을 마치면 → main에 병합·푸시(자동 배포) → ai_usage에 success 행 확인
+  - [x] D0 사용자 작업 완료(2026-12-08): 0003 실행, Vercel SUPABASE_SECRET_KEY 등록, Anthropic 키 교체(로컬 web/.env.local 포함), Console 한도 확인. CLAUDE_OCR_MODEL/EFFORT 없음
+  - [ ] D1 DB 적용 확인 → D2 feature 브랜치 푸시·iOS Actions·Vercel Preview 확인 → D3 main 병합·Production 확인 → D4 배포 후 동작 확인
+  - (이전 메모) 배포 대기: 커밋 ee55ee0(브랜치 feature/ai-usage-limits, 푸시 안 함). 사용자가 ① Supabase SQL Editor에서 0003 실행 ② Vercel에 SUPABASE_SECRET_KEY 등록(기존 CLAUDE_OCR_MODEL/EFFORT 있으면 삭제)을 마치면 → main에 병합·푸시(자동 배포) → ai_usage에 success 행 확인
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
