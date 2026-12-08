@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -9,6 +10,7 @@ const migrationSql = readFileSync(join(here, '..', 'migrations', '0001_init.sql'
 const groupsSql = readFileSync(join(here, '..', 'migrations', '0002_groups.sql'), 'utf8');
 const aiUsageSql = readFileSync(join(here, '..', 'migrations', '0003_ai_usage.sql'), 'utf8');
 const consentSql = readFileSync(join(here, '..', 'migrations', '0004_account_consent.sql'), 'utf8');
+const childSql = readFileSync(join(here, '..', 'migrations', '0005_child_consent.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -36,6 +38,27 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
 create publication supabase_realtime;
+`;
+
+// 테스트 전용(마이그레이션에는 없음): 0005 부터 가계부 만들기·참여에 만 14세 이상 확인이 필요하므로,
+// 기존 테스트 사용자는 auth.users 에 넣을 때 자동으로 adult 연령 행을 받는다.
+// 이메일이 '@noage.test' 로 끝나는 사용자는 연령 행 없이(unknown) 만든다(0005 자녀 동의 테스트용).
+const testAgeSupportSql = `
+create schema if not exists test_support;
+create or replace function test_support.auto_adult() returns trigger language plpgsql as $$
+begin
+  if coalesce(new.email, '') not like '%@noage.test' then
+    insert into public.user_age_checks (user_id, is_14_plus, confirmed_at, source)
+    values (new.id, true, now(), 'test') on conflict (user_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists test_auto_adult on auth.users;
+create trigger test_auto_adult after insert on auth.users for each row execute function test_support.auto_adult();
+insert into public.user_age_checks (user_id, is_14_plus, confirmed_at, source)
+select id, true, now(), 'test' from auth.users where coalesce(email, '') not like '%@noage.test'
+on conflict (user_id) do nothing;
 `;
 
 const A = '00000000-0000-0000-0000-00000000000a';
@@ -103,11 +126,14 @@ beforeAll(async () => {
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
   await db.exec(consentSql);
-  // 0001 → 0002 → 0003 → 0004 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(childSql);
+  // 0001 → 0002 → 0003 → 0004 → 0005 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
   await db.exec(consentSql);
+  await db.exec(childSql);
+  await db.exec(testAgeSupportSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
   hidA = h.id;
@@ -133,7 +159,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(12); // 0003 의 ai_usage, 0004 의 user_consents 포함 (실시간 발행에는 없음)
+    expect(rls.rows.length).toBe(15); // 0003 의 ai_usage, 0004 의 user_consents, 0005 의 3개 포함 (실시간 발행에는 없음)
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -1663,5 +1689,653 @@ describe('(16) leave_household / join_household delete an emptied household', ()
       expect(r.rows[0]).toEqual({ auth: true, anon: false });
     }
     await expect(asAnon(`select public.leave_household()`)).rejects.toThrow(/permission denied/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0005_child_consent: 연령 확인 / 만 14세 미만 보호자 동의 / 자녀 계정
+// ---------------------------------------------------------------------------
+
+describe('(17) child consent (0005)', () => {
+  const G1 = '00000000-0000-0000-0000-000000000201'; // 보호자(owner)
+  const G2 = '00000000-0000-0000-0000-000000000202'; // 같은 가계부 성인 멤버
+  const G3 = '00000000-0000-0000-0000-000000000203'; // 다른 보호자(졸업 테스트)
+  const G4 = '00000000-0000-0000-0000-000000000204'; // 다른 보호자(개수 제한)
+  const G5 = '00000000-0000-0000-0000-000000000205'; // 가계부 없는 성인(통지 기록)
+  const AD1 = '00000000-0000-0000-0000-000000000206'; // 가계부 없는 성인
+  const NA1 = '00000000-0000-0000-0000-000000000211'; // 연령 행 없음 → 본인 확인
+  const NA2 = '00000000-0000-0000-0000-000000000212'; // 연령 행 없음 유지
+  const K1 = '00000000-0000-0000-0000-000000000221'; // 자녀(G1)
+  const K2 = '00000000-0000-0000-0000-000000000222'; // 만료 코드 시도
+  const K3 = '00000000-0000-0000-0000-000000000223'; // 이미 쓴 코드 시도
+  const K4 = '00000000-0000-0000-0000-000000000224'; // 자녀(G3) → 졸업
+  const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const CODE_RE = /^[A-HJ-NP-Z2-9]{10}$/;
+
+  let hG: string;
+  let hG3: string;
+  let under14: string; // 10년 전
+  let justUnder: string; // 14년 전 이번 달 → 다음 달 1일부터 전환
+  let graduated: string; // 14년 1개월 전 → 이미 전환 가능
+  let future: string;
+  let link1: string;
+  let code1: string;
+  let link2: string;
+
+  const sha = (t: string) => createHash('sha256').update(t).digest('hex');
+  const svc = async (sql: string, params: unknown[] = []): Promise<any> =>
+    (await asService<{ r: any }>(sql, params))[0].r;
+  const request = (g: string, ym: string, token: string, ai = false, ver = 1) =>
+    svc(`select public.mc_child_consent_request($1::uuid, $2, $3::boolean, $4::int, $5, 'web') as r`,
+      [g, ym, ai, ver, sha(token)]);
+  const confirm = (token: string) => svc(`select public.mc_child_consent_confirm($1) as r`, [sha(token)]);
+  const check = (code: string | null) => svc(`select public.mc_child_invite_check($1) as r`, [code]);
+  const claim = (uid: string, code: string | null, name = '아이') =>
+    svc(`select public.mc_child_claim($1::uuid, $2, $3, $4) as r`, [uid, code, `${uid.slice(-3)}@kid.example`, name]);
+  const endLink = (g: string, link: string, reason: string | null = 'withdrawn') =>
+    svc(`select public.mc_child_end($1::uuid, $2::uuid, $3) as r`, [g, link, reason]);
+  const openChildren = (g: string) => svc(`select public.mc_guardian_open_children($1::uuid) as r`, [g]);
+  const reserve = (uid: string, limits: Record<string, unknown>) =>
+    svc(`select public.ai_usage_reserve($1::uuid, 'receipt_ocr', 1, 'claude-opus-5-5', 10, $2::jsonb, gen_random_uuid(),
+                                        '2027-04-01T03:00:00Z') as r`, [uid, JSON.stringify(limits)]);
+  const linkRow = async (id: string) => (await db.query<any>(`select * from child_links where id = $1`, [id])).rows[0];
+  const ageRow = async (uid: string) => (await db.query<any>(`select * from user_age_checks where user_id = $1`, [uid])).rows[0];
+  const addNoAge = async (...ids: string[]) => {
+    for (const id of ids) {
+      await db.query(`insert into auth.users (id, email) values ($1, $2) on conflict do nothing`, [id, `${id.slice(-3)}@noage.test`]);
+    }
+  };
+  const AGE = { requireAgeCheck: true };
+
+  beforeAll(async () => {
+    await addUsers(G1, G2, G3, G4, G5, AD1);
+    await addNoAge(NA1, NA2, K1, K2, K3, K4);
+    hG = await makeHousehold(G1, [G2], 'G집');
+    hG3 = await makeHousehold(G3, [], 'G3집');
+    await makeHousehold(G4, [], 'G4집');
+    const r = (await db.query<any>(
+      `select to_char(public.mc_kst_day(now()) - interval '10 years', 'YYYY-MM') a,
+              to_char(public.mc_kst_day(now()) - interval '14 years', 'YYYY-MM') b,
+              to_char(public.mc_kst_day(now()) - interval '14 years 1 month', 'YYYY-MM') c,
+              to_char(public.mc_kst_day(now()) + interval '1 month', 'YYYY-MM') d`)).rows[0];
+    [under14, justUnder, graduated, future] = [r.a, r.b, r.c, r.d];
+  });
+
+  it('tables have RLS, are not in realtime, and cannot be written by authenticated / read by anon', async () => {
+    for (const t of ['user_age_checks', 'child_links', 'notification_log']) {
+      const rls = await db.query<any>(`select relrowsecurity from pg_class where oid = $1::regclass`, [`public.${t}`]);
+      expect(rls.rows[0].relrowsecurity).toBe(true);
+      const pub = await db.query<any>(
+        `select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = $1`, [t]);
+      expect(pub.rows).toEqual([]);
+      await expect(asAnon(`select * from public.${t}`)).rejects.toThrow(/permission denied/);
+      await expect(as(G1, `delete from public.${t}`)).rejects.toThrow(/permission denied/);
+    }
+    await expect(as(NA2, `insert into user_age_checks (user_id, is_14_plus) values ($1, true)`, [NA2]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(G1, `update user_age_checks set is_14_plus = false where user_id = $1`, [G1]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(G1, `insert into child_links (household_id, guardian_id, child_birth_ym) values ($1, $2, '2020-01')`, [hG, G1]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(G1, `insert into notification_log (kind, provider, status) values ('guardian_consent_confirm', 'none', 'pending')`))
+      .rejects.toThrow(/permission denied/);
+  });
+
+  it('my_age_status unknown → confirm_age_14_plus → adult; create/join need the age check', async () => {
+    expect(await rpc(NA1, 'my_age_status')).toEqual({ status: 'unknown', confirmed_at: null, can_self_confirm: true, child: null });
+    await expect(rpc(NA1, 'create_household', `'x'`)).rejects.toThrow(/age_check_required/);
+    const codeG: string = await rpc(G1, 'create_invite_code');
+    await expect(rpc(NA1, 'join_household', `$1`, [codeG])).rejects.toThrow(/age_check_required/);
+    expect(await rpc(NA1, 'my_household')).toBeNull();
+
+    await expect(rpc(NA1, 'confirm_age_14_plus', `$1`, ['x'.repeat(21)])).rejects.toThrow(/invalid_source/);
+    const a = await rpc(NA1, 'confirm_age_14_plus', `'web'`);
+    expect(a).toMatchObject({ status: 'adult', can_self_confirm: false, child: null });
+    expect(a.confirmed_at).toMatch(ISO);
+    expect(await ageRow(NA1)).toMatchObject({ is_14_plus: true, source: 'web' });
+    // 다시 불러도 그대로(멱등)
+    expect(await rpc(NA1, 'confirm_age_14_plus')).toEqual(a);
+    expect(await rpc(NA1, 'my_age_status')).toEqual(a);
+    // 이제 만들 수 있다
+    const h = await rpc(NA1, 'create_household', `'NA1집'`);
+    expect(h.role).toBe('owner');
+    await rpc(NA1, 'leave_household');
+
+    // 본인 행만 보인다
+    expect((await as<any>(NA1, `select user_id from user_age_checks`)).map((r) => r.user_id)).toEqual([NA1]);
+    expect(await as(NA2, `select * from user_age_checks`)).toEqual([]);
+
+    // 로그인 없이(auth.uid() null)
+    await db.exec('set role authenticated');
+    try {
+      const r = await db.query<any>(`select public.my_age_status() as r`);
+      expect(r.rows[0].r).toEqual({ status: 'unknown', confirmed_at: null, can_self_confirm: false, child: null });
+      await expect(db.query(`select public.confirm_age_14_plus()`)).rejects.toThrow(/not_authenticated/);
+    } finally {
+      await db.exec('reset role');
+    }
+    await expect(asAnon(`select public.my_age_status()`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('consent request requires an adult household member, a valid under-14 birth month and a token hash', async () => {
+    await expect(request(NA2, under14, 't')).rejects.toThrow(/age_check_required/);
+    await expect(request(AD1, under14, 't')).rejects.toThrow(/not_member/);
+    for (const ym of ['bad', '2020-13', '2020-1', '', future]) {
+      await expect(request(G1, ym, 't')).rejects.toThrow(/invalid_birth_ym/);
+    }
+    await expect(request(G1, graduated, 't')).rejects.toThrow(/not_under_14/);
+    await expect(svc(`select public.mc_child_consent_request($1::uuid, $2, false, 1, 'abc', 'web') as r`, [G1, under14]))
+      .rejects.toThrow(/invalid_token_hash/);
+    await expect(svc(`select public.mc_child_consent_request($1::uuid, $2, false, 0, $3, 'web') as r`, [G1, under14, sha('t')]))
+      .rejects.toThrow(/invalid_version/);
+    expect((await db.query<any>(`select count(*)::int n from child_links where guardian_id = $1`, [G1])).rows[0].n).toBe(0);
+  });
+
+  it('request → confirm(token hash) → invite issued; invite valid only after confirm', async () => {
+    const r = await request(G1, under14, 'tok1');
+    expect(Object.keys(r)).toEqual(['link_id']);
+    link1 = r.link_id;
+    let row = await linkRow(link1);
+    expect(row).toMatchObject({
+      household_id: hG, guardian_id: G1, child_user_id: null, status: 'email_pending', child_birth_ym: under14,
+      consent_version: 1, guardian_declared: true, source: 'web', confirm_token_hash: sha('tok1'),
+      invite_code: null, ai_consent_version: null, ai_consent_at: null,
+    });
+    expect(JSON.stringify(row)).not.toContain('tok1'); // 원래 토큰은 저장하지 않는다
+
+    const mine = await rpc(G1, 'my_children');
+    expect(mine.length).toBe(1);
+    expect(Object.keys(mine[0]).sort()).toEqual([
+      'ai_consent', 'child_birth_ym', 'child_email', 'child_name', 'claimed_at', 'confirm_expires_at', 'confirmed_at',
+      'consented_at', 'entry_count', 'invite_code', 'invite_expires_at', 'link_id', 'notification_status', 'status',
+    ]);
+    expect(mine[0]).toMatchObject({
+      link_id: link1, status: 'email_pending', child_birth_ym: under14, child_name: null, child_email: null,
+      ai_consent: false, invite_code: null, invite_expires_at: null, notification_status: null,
+      confirmed_at: null, claimed_at: null, entry_count: 0,
+    });
+    expect(mine[0].confirm_expires_at).toMatch(ISO);
+    expect(mine[0].consented_at).toMatch(ISO);
+    // 같은 가계부의 다른 성인에게는 안 보인다
+    expect(await rpc(G2, 'my_children')).toEqual([]);
+    expect(await as(G2, `select * from child_links`)).toEqual([]);
+    expect((await as(G1, `select id from child_links`)).length).toBe(1);
+
+    // 통지 기록 상태가 my_children 에 반영된다(가장 최근 확인 메일 기록)
+    await svc(`select public.mc_notification_log('guardian_consent_confirm', $1::uuid, $2::uuid, 'g***@example.com', 'none', 'pending', null, 1) as r`, [G1, link1]);
+    expect((await rpc(G1, 'my_children'))[0].notification_status).toBe('pending');
+    await sleep(5);
+    await svc(`select public.mc_notification_log('guardian_consent_confirm', $1::uuid, $2::uuid, 'g***@example.com', 'resend', 'sent', null, 1) as r`, [G1, link1]);
+    expect((await rpc(G1, 'my_children'))[0].notification_status).toBe('sent');
+
+    // 확정 전에는 코드가 없다
+    expect(await check('')).toEqual({ valid: false });
+    expect(await check(null)).toEqual({ valid: false });
+
+    // 틀린 토큰
+    expect(await confirm('wrong')).toEqual({ ok: false, code: 'invalid_token' });
+    expect(await svc(`select public.mc_child_consent_confirm('not-a-hash') as r`)).toEqual({ ok: false, code: 'invalid_token' });
+    expect(await svc(`select public.mc_child_consent_confirm(null) as r`)).toEqual({ ok: false, code: 'invalid_token' });
+
+    // 확정
+    expect(await confirm('tok1')).toEqual({ ok: true, link_id: link1, guardian_id: G1, already: false });
+    row = await linkRow(link1);
+    // 토큰 해시는 남겨 둔다(같은 링크를 다시 누르면 already:true)
+    expect(row).toMatchObject({ status: 'confirmed', confirm_token_hash: sha('tok1') });
+    expect(row.confirmed_at).not.toBeNull();
+    expect(row.invite_code).toMatch(CODE_RE);
+    code1 = row.invite_code;
+    const days = await db.query<any>(
+      `select round(extract(epoch from invite_expires_at - now()) / 86400) as d from child_links where id = $1`, [link1]);
+    expect(Number(days.rows[0].d)).toBe(7);
+    // 두 번째 확인은 already:true 이고 초대 코드는 바뀌지 않는다
+    expect(await confirm('tok1')).toEqual({ ok: true, link_id: link1, guardian_id: G1, already: true });
+    expect((await linkRow(link1)).invite_code).toBe(code1);
+
+    expect(await check(code1)).toEqual({ valid: true });
+    expect(await check(` ${code1.slice(0, 5).toLowerCase()}-${code1.slice(5)} `)).toEqual({ valid: true });
+    expect(await check('ABCDEFGHJK')).toEqual({ valid: false });
+
+    const after = (await rpc(G1, 'my_children'))[0];
+    expect(after).toMatchObject({ status: 'confirmed', invite_code: code1, confirm_expires_at: null });
+    expect(after.invite_expires_at).toMatch(ISO);
+    expect(after.confirmed_at).toMatch(ISO);
+
+    // 이미 확정된 link 는 retoken 불가
+    await expect(svc(`select public.mc_child_consent_retoken($1::uuid, $2::uuid, $3) as r`, [G1, link1, sha('x')]))
+      .rejects.toThrow(/not_found/);
+  });
+
+  it('invite codes use the unambiguous 32-char alphabet', async () => {
+    const r = await db.query<any>(`select public.mc_child_new_invite_code() c from generate_series(1, 300)`);
+    const all = r.rows.map((x: any) => x.c).join('');
+    for (const c of r.rows) expect(c.c).toMatch(CODE_RE);
+    expect(all).not.toMatch(/[01OI]/);
+    expect(new Set(r.rows.map((x: any) => x.c)).size).toBe(300);
+  });
+
+  it('expired token → expired_token; retoken replaces it; reissue_child_invite rules; expired invite rejected', async () => {
+    link2 = (await request(G1, under14, 'tokE')).link_id;
+    await expect(rpc(G1, 'reissue_child_invite', `$1::uuid`, [link2])).rejects.toThrow(/invalid_status/);
+    await db.query(`update child_links set confirm_expires_at = now() - interval '1 minute' where id = $1`, [link2]);
+    expect(await confirm('tokE')).toEqual({ ok: false, code: 'expired_token' });
+
+    await expect(svc(`select public.mc_child_consent_retoken($1::uuid, $2::uuid, $3) as r`, [G2, link2, sha('tokE2')]))
+      .rejects.toThrow(/not_found/);
+    await expect(svc(`select public.mc_child_consent_retoken($1::uuid, $2::uuid, 'zz') as r`, [G1, link2]))
+      .rejects.toThrow(/invalid_token_hash/);
+    expect(await svc(`select public.mc_child_consent_retoken($1::uuid, $2::uuid, $3) as r`, [G1, link2, sha('tokE2')]))
+      .toEqual({ link_id: link2 });
+    expect(await confirm('tokE')).toEqual({ ok: false, code: 'invalid_token' }); // 옛 토큰은 무효
+    expect((await confirm('tokE2')).ok).toBe(true);
+
+    const old: string = (await linkRow(link2)).invite_code;
+    const mine = await rpc(G1, 'reissue_child_invite', `$1::uuid`, [link2]);
+    const fresh = mine.find((c: any) => c.link_id === link2).invite_code;
+    expect(fresh).toMatch(CODE_RE);
+    expect(fresh).not.toBe(old);
+    expect(await check(old)).toEqual({ valid: false });
+    expect(await check(fresh)).toEqual({ valid: true });
+    await expect(rpc(G2, 'reissue_child_invite', `$1::uuid`, [link2])).rejects.toThrow(/not_found/);
+    await expect(rpc(G1, 'reissue_child_invite', `gen_random_uuid()`)).rejects.toThrow(/not_found/);
+
+    // 초대 코드 만료 → 확인·가입 모두 거절
+    await db.query(`update child_links set invite_expires_at = now() - interval '1 minute' where id = $1`, [link2]);
+    expect(await check(fresh)).toEqual({ valid: false });
+    expect(await claim(K2, fresh)).toEqual({ ok: false, code: 'expired_code' });
+    expect(await ageRow(K2)).toBeUndefined();
+    expect(await rpc(K2, 'my_household')).toBeNull();
+    expect((await linkRow(link2)).status).toBe('confirmed');
+  });
+
+  it('claim without a valid code is rejected; adult-confirmed accounts get already_adult and are never changed', async () => {
+    expect(await claim(K1, 'WRONGCODE1')).toEqual({ ok: false, code: 'invalid_code' });
+    expect(await claim(K1, '')).toEqual({ ok: false, code: 'invalid_code' });
+    expect(await claim(K1, null)).toEqual({ ok: false, code: 'invalid_code' });
+    expect(await ageRow(K1)).toBeUndefined();
+
+    for (const adult of [AD1, NA1]) {
+      expect(await claim(adult, code1)).toEqual({ ok: false, code: 'already_adult' });
+      expect(await ageRow(adult)).toMatchObject({ is_14_plus: true });
+    }
+    // 이미 adult 인 G2(가계부 멤버)도 바뀌지 않는다
+    expect(await claim(G2, code1)).toEqual({ ok: false, code: 'already_adult' });
+    expect((await rpc(G2, 'my_household')).id).toBe(hG);
+    expect(await linkRow(link1)).toMatchObject({ status: 'confirmed', child_user_id: null, claimed_at: null });
+    await expect(svc(`select public.mc_child_claim(null, 'X', null, null) as r`)).rejects.toThrow(/invalid_user/);
+  });
+
+  it('before claim the child cannot read; claim makes the child a member who can read household data', async () => {
+    await as(G1, `insert into transactions (household_id, id, occurred_on, type, amount, category, client_updated_ms)
+                  values ($1, gen_random_uuid(), '2026-12-01', '지출', 500, '식비', 1)`, [hG]);
+    expect(await as(K1, `select * from transactions`)).toEqual([]);
+    expect(await as(K1, `select * from households`)).toEqual([]);
+    expect(await as(K1, `select * from child_links`)).toEqual([]);
+    expect(await rpc(K1, 'pull_changes')).toBeNull();
+
+    // 코드를 소문자·하이픈으로 입력해도 된다
+    const r = await claim(K1, `${code1.slice(0, 5).toLowerCase()}-${code1.slice(5)}`);
+    expect(r).toEqual({ ok: true, household_id: hG, link_id: link1 });
+
+    const h = await rpc(K1, 'my_household');
+    expect(h).toMatchObject({ id: hG, role: 'member' });
+    expect(h.members.find((m: any) => m.user_id === K1)).toMatchObject({ display_name: '아이', email: '221@kid.example', role: 'member' });
+    expect((await as(K1, `select id from transactions`)).length).toBeGreaterThanOrEqual(1);
+    expect((await rpc(K1, 'pull_changes')).household_id).toBe(hG);
+
+    expect(await rpc(K1, 'my_age_status')).toMatchObject({
+      status: 'child', can_self_confirm: false, child: { ai_consent: false },
+    });
+    expect(await ageRow(K1)).toMatchObject({ is_14_plus: false, source: 'child_claim' });
+    expect(await linkRow(link1)).toMatchObject({ status: 'active', child_user_id: K1, invite_code: code1 });
+    expect((await linkRow(link1)).claimed_at).not.toBeNull();
+
+    // 한 번 쓴 코드는 다시 못 쓴다. 같은 자녀의 재시도는 그대로 성공.
+    expect(await check(code1)).toEqual({ valid: false });
+    expect(await claim(K3, code1)).toEqual({ ok: false, code: 'invalid_code' });
+    expect(await ageRow(K3)).toBeUndefined();
+    expect(await claim(K1, code1)).toEqual({ ok: true, household_id: hG, link_id: link1 });
+
+    // 자녀는 자기 link 와 연령 행만 본다
+    expect((await as<any>(K1, `select id from child_links`)).map((x) => x.id)).toEqual([link1]);
+    expect((await as<any>(K1, `select user_id, is_14_plus from user_age_checks`))).toEqual([{ user_id: K1, is_14_plus: false }]);
+
+    const mine = (await rpc(G1, 'my_children')).find((c: any) => c.link_id === link1);
+    expect(mine).toMatchObject({ status: 'active', child_name: '아이', child_email: '221@kid.example', invite_code: null, invite_expires_at: null });
+    expect(mine.claimed_at).toMatch(ISO);
+
+    // 자녀는 보호자 동의 요청을 할 수 없다
+    await expect(request(K1, under14, 'k')).rejects.toThrow(/age_check_required/);
+  });
+
+  it('claim moves a user out of a household they were alone in (household deleted)', async () => {
+    // 0005 이전부터 있던 연령 미확인 사용자가 혼자 쓰던 가계부(직접 만든 상태를 흉내)
+    const K5 = '00000000-0000-0000-0000-000000000225';
+    await addNoAge(K5);
+    const solo = (await db.query<any>(`insert into households (name, created_by) values ('혼자', $1) returning id`, [K5])).rows[0].id;
+    await db.query(`insert into household_members (household_id, user_id, role) values ($1, $2, 'owner')`, [solo, K5]);
+    await rpc(K5, 'set_ai_consent', `true, 1, 'web'`);
+    const l = (await request(G3, under14, 'tok5')).link_id;
+    await confirm('tok5');
+    const c = (await linkRow(l)).invite_code;
+    expect(await claim(K5, c)).toEqual({ ok: true, household_id: hG3, link_id: l });
+    expect((await db.query<any>(`select 1 from households where id = $1`, [solo])).rows).toEqual([]);
+    expect((await rpc(K5, 'my_household')).id).toBe(hG3);
+    expect(await consentRow(K5)).toEqual([]); // 자녀 본인의 AI 동의는 지운다
+    // 정리: 이 link 는 바로 끝낸다
+    expect(await endLink(G3, l)).toEqual({ child_user_id: K5 });
+    await db.query(`delete from auth.users where id = $1`, [K5]);
+  });
+
+  it('claim never overwrites an age row confirmed as 14+ in the meantime (already_adult, nothing changed)', async () => {
+    // 동시 요청(confirm_age_14_plus 가 mc_child_claim 의 연령 확인 뒤에 끝남)은 한 연결로 재현할 수 없어서
+    // 연령 행 upsert 가 14세 이상 행을 덮어쓰지 않는 조건과 영향 행 0 → already_adult 처리를 정의에서 확인한다.
+    const def: string = (await db.query<any>(`select pg_get_functiondef('public.mc_child_claim'::regproc) d`)).rows[0].d;
+    expect(def).toMatch(/on conflict \(user_id\) do update[\s\S]*?where not public\.user_age_checks\.is_14_plus;/);
+    expect(def).toMatch(/get diagnostics v_rows = row_count;\s*if v_rows = 0 then\s*return jsonb_build_object\('ok', false, 'code', 'already_adult'\);/);
+    // 영향 행 0 경로: 연령 행 insert 를 건너뛰게(BEFORE INSERT 트리거가 null) 하면 already_adult 이고 아무것도 바뀌지 않는다.
+    const K6 = '00000000-0000-0000-0000-000000000226';
+    await addNoAge(K6);
+    const l = (await request(G3, under14, 'tok6')).link_id;
+    await confirm('tok6');
+    const c = (await linkRow(l)).invite_code;
+    await db.exec(`
+      create function public.test_skip_age() returns trigger language plpgsql as $f$
+      begin
+        if new.user_id = '${K6}'::uuid then return null; end if;
+        return new;
+      end $f$;
+      create trigger test_skip_age before insert on public.user_age_checks
+        for each row execute function public.test_skip_age();`);
+    try {
+      expect(await claim(K6, c)).toEqual({ ok: false, code: 'already_adult' });
+    } finally {
+      await db.exec(`drop trigger test_skip_age on public.user_age_checks; drop function public.test_skip_age();`);
+    }
+    expect(await ageRow(K6)).toBeUndefined();
+    expect(await linkRow(l)).toMatchObject({ status: 'confirmed', child_user_id: null, claimed_at: null });
+    expect(await rpc(K6, 'my_household')).toBeNull();
+    expect(await endLink(G3, l, 'cancelled')).toEqual({ child_user_id: null });
+    await db.query(`delete from auth.users where id = $1`, [K6]);
+  });
+
+  it('my_children drops an active link whose child deleted their own account', async () => {
+    const K7 = '00000000-0000-0000-0000-000000000227';
+    await addNoAge(K7);
+    const l = (await request(G3, under14, 'tok7')).link_id;
+    await confirm('tok7');
+    expect((await claim(K7, (await linkRow(l)).invite_code)).ok).toBe(true);
+    expect((await rpc(G3, 'my_children')).map((x: any) => x.link_id)).toContain(l);
+    // 자녀가 직접 계정을 지웠다(계정 삭제 API → auth 사용자 삭제 → child_user_id null)
+    await svc(`select public.mc_delete_account_data($1::uuid, false, false) as r`, [K7]);
+    await db.query(`delete from auth.users where id = $1`, [K7]);
+    expect(await linkRow(l)).toMatchObject({ status: 'active', child_user_id: null });
+    expect((await rpc(G3, 'my_children')).map((x: any) => x.link_id)).not.toContain(l);
+    expect(await openChildren(G3)).toBe(0);
+    expect(await endLink(G3, l, 'cancelled')).toEqual({ child_user_id: null });
+  });
+
+  it('child cannot set_ai_consent, leave, join, create_invite_code, create_household or self-confirm early', async () => {
+    await expect(rpc(K1, 'set_ai_consent', `true, 1, 'web'`)).rejects.toThrow(/child_not_allowed/);
+    await expect(rpc(K1, 'leave_household')).rejects.toThrow(/child_not_allowed/);
+    const codeG3: string = await rpc(G3, 'create_invite_code');
+    await expect(rpc(K1, 'join_household', `$1`, [codeG3])).rejects.toThrow(/child_not_allowed/);
+    await expect(rpc(K1, 'create_invite_code')).rejects.toThrow(/child_not_allowed/);
+    await expect(rpc(K1, 'create_household', `'x'`)).rejects.toThrow(/age_check_required/);
+    await expect(rpc(K1, 'confirm_age_14_plus', `'web'`)).rejects.toThrow(/child_not_allowed/);
+    expect((await rpc(K1, 'my_household')).id).toBe(hG);
+    expect(await ageRow(K1)).toMatchObject({ is_14_plus: false });
+    expect(await consentRow(K1)).toEqual([]);
+  });
+
+  it('ai_usage_reserve requireAgeCheck: age_check_required / guardian_ai_consent_required / ok after set_child_ai_consent', async () => {
+    const before = (await db.query<any>(`select count(*)::int n from ai_usage where user_id in ($1, $2)`, [NA2, K1])).rows[0].n;
+    expect(await reserve(NA2, AGE)).toEqual({ ok: false, code: 'age_check_required', limit: null, used: null });
+    expect(await reserve(NA2, { ...AGE, requireConsent: true })).toMatchObject({ code: 'age_check_required' });
+    // 플래그가 없으면 0004 와 같다
+    expect((await reserve(NA2, {})).ok).toBe(true);
+
+    const NEED = { ok: false, code: 'guardian_ai_consent_required', limit: null, used: null };
+    expect(await reserve(K1, AGE)).toEqual(NEED);
+    expect(await reserve(K1, { ...AGE, requireConsent: true })).toEqual(NEED);
+    expect(await reserve(K1, { requireConsent: true })).toMatchObject({ code: 'consent_required' }); // 플래그 없음 → 0004
+
+    await expect(rpc(G2, 'set_child_ai_consent', `$1::uuid, true, 1`, [link1])).rejects.toThrow(/not_found/);
+    await expect(rpc(G1, 'set_child_ai_consent', `$1::uuid, true, 0`, [link1])).rejects.toThrow(/invalid_version/);
+    await expect(rpc(G1, 'set_child_ai_consent', `$1::uuid, null, 1`, [link1])).rejects.toThrow(/invalid_granted/);
+    const mine = await rpc(G1, 'set_child_ai_consent', `$1::uuid, true, 1`, [link1]);
+    expect(mine.find((c: any) => c.link_id === link1).ai_consent).toBe(true);
+    expect((await rpc(K1, 'my_age_status')).child).toEqual({ ai_consent: true });
+
+    const ok = await reserve(K1, { ...AGE, requireConsent: true });
+    expect(ok).toMatchObject({ ok: true, household_id: hG });
+    expect(await reserve(K1, { ...AGE, requireConsent: true, consentMinVersion: 2 })).toEqual(NEED);
+    // 한도는 그대로 적용
+    expect(await reserve(K1, { ...AGE, userDailyImages: 1 })).toMatchObject({ ok: false, code: 'user_daily' });
+
+    // 철회 → 다시 거절, v2 로 다시 동의 → 최소 버전 2 통과
+    await rpc(G1, 'set_child_ai_consent', `$1::uuid, false, 1`, [link1]);
+    expect((await linkRow(link1)).ai_revoked_at).not.toBeNull();
+    expect(await reserve(K1, AGE)).toEqual(NEED);
+    expect((await rpc(K1, 'my_age_status')).child).toEqual({ ai_consent: false });
+    await rpc(G1, 'set_child_ai_consent', `$1::uuid, true, 2`, [link1]);
+    expect((await reserve(K1, { ...AGE, consentMinVersion: 2 })).ok).toBe(true);
+
+    // 성인은 0004 와 같다(user_consents)
+    expect(await reserve(G2, { ...AGE, requireConsent: true, consentMinVersion: 5 })).toMatchObject({ code: 'consent_required' });
+    expect((await reserve(G2, AGE)).ok).toBe(true);
+
+    const after = (await db.query<any>(`select count(*)::int n from ai_usage where user_id in ($1, $2)`, [NA2, K1])).rows[0].n;
+    expect(after - before).toBe(3); // NA2 1 + K1 2
+  });
+
+  it('my_children entry_count counts the child\'s non-deleted transactions only', async () => {
+    const t1 = crypto.randomUUID();
+    for (const id of [t1, crypto.randomUUID(), crypto.randomUUID()]) {
+      await as(K1, `insert into transactions (household_id, id, occurred_on, type, amount, category, client_updated_ms)
+                    values ($1, $2, '2026-12-02', '지출', 100, '간식', 1)`, [hG, id]);
+    }
+    await as(K1, `update transactions set deleted = true, client_updated_ms = 2 where household_id = $1 and id = $2`, [hG, t1]);
+    const mine = (await rpc(G1, 'my_children')).find((c: any) => c.link_id === link1);
+    expect(mine.entry_count).toBe(2);
+  });
+
+  it('guardian with open children cannot leave or move to another household', async () => {
+    expect(await openChildren(G1)).toBe(2); // link1(active, 자녀 있음) + link2(confirmed)
+    expect(await openChildren(G2)).toBe(0);
+    await expect(rpc(G1, 'leave_household')).rejects.toThrow(/guardian_has_children/);
+    const codeG3: string = await rpc(G3, 'create_invite_code');
+    await expect(rpc(G1, 'join_household', `$1`, [codeG3])).rejects.toThrow(/guardian_has_children/);
+    // 자기 가계부 코드로 join 은 이동이 아니므로 그대로
+    const codeG: string = await rpc(G1, 'create_invite_code');
+    expect((await rpc(G1, 'join_household', `$1`, [codeG])).id).toBe(hG);
+    expect((await rpc(G1, 'my_household')).role).toBe('owner');
+  });
+
+  it('too_many_children: at most 5 open children; ending one frees a slot', async () => {
+    const links: string[] = [];
+    for (let i = 0; i < 5; i++) links.push((await request(G4, under14, `m${i}`)).link_id);
+    await expect(request(G4, under14, 'm5')).rejects.toThrow(/too_many_children/);
+    expect(await openChildren(G4)).toBe(5);
+    // 아직 가입 전인 link 를 취소 → 자녀 id 없음
+    expect(await endLink(G4, links[0], 'cancelled')).toEqual({ child_user_id: null });
+    expect(await linkRow(links[0])).toMatchObject({ status: 'ended', ended_reason: 'cancelled', confirm_token_hash: null });
+    expect(await confirm('m0')).toEqual({ ok: false, code: 'invalid_token' });
+    expect((await request(G4, under14, 'm5')).link_id).toBeTruthy();
+    expect((await rpc(G4, 'my_children')).length).toBe(5);
+  });
+
+  it('mc_child_end removes the child membership; the child loses access', async () => {
+    await expect(endLink(G2, link1)).rejects.toThrow(/not_found/);
+    await expect(endLink(G1, link1, 'graduated')).rejects.toThrow(/invalid_reason/);
+    const kept = (await db.query<any>(
+      `select count(*)::int n from transactions where household_id = $1 and created_by = $2`, [hG, K1])).rows[0].n;
+
+    expect(await endLink(G1, link1, null)).toEqual({ child_user_id: K1 }); // 기본 사유 withdrawn
+    expect(await linkRow(link1)).toMatchObject({ status: 'ended', ended_reason: 'withdrawn', child_user_id: K1 });
+    expect(await rpc(K1, 'my_household')).toBeNull();
+    expect(await as(K1, `select * from transactions`)).toEqual([]);
+    expect(await as(K1, `select * from households`)).toEqual([]);
+    // 자녀가 적은 내역은 가족 가계부에 남는다
+    expect((await db.query<any>(
+      `select count(*)::int n from transactions where household_id = $1 and created_by = $2`, [hG, K1])).rows[0].n).toBe(kept);
+    // AI 사용 기록은 가계부에서 떼어 낸다
+    expect((await db.query<any>(`select count(*)::int n from ai_usage where user_id = $1 and household_id is not null`, [K1])).rows[0].n).toBe(0);
+    expect(await reserve(K1, AGE)).toEqual({ ok: false, code: 'child_inactive', limit: null, used: null });
+    // 철회했지만 자녀 계정 삭제가 아직 안 끝났으면 my_children 에 status 'ended' 로 남는다(보호자가 다시 시도)
+    expect((await rpc(G1, 'my_children')).map((c: any) => [c.link_id, c.status])).toEqual([[link1, 'ended'], [link2, 'confirmed']]);
+    expect((await linkRow(link1)).confirm_token_hash).toBeNull(); // 철회하면 확인 토큰 해시도 지운다
+    expect(await confirm('tok1')).toEqual({ ok: false, code: 'invalid_token' });
+    expect(await openChildren(G1)).toBe(1);
+    await expect(rpc(G1, 'set_child_ai_consent', `$1::uuid, true, 1`, [link1])).rejects.toThrow(/not_found/);
+
+    // 다시 불러도 같은 결과(서버 삭제 재시도용)
+    expect(await endLink(G1, link1)).toEqual({ child_user_id: K1 });
+    // 서버가 auth 사용자를 지우면 link 의 child_user_id 는 null, 연령 행은 cascade
+    await db.query(`delete from auth.users where id = $1`, [K1]);
+    expect((await linkRow(link1)).child_user_id).toBeNull();
+    expect(await ageRow(K1)).toBeUndefined();
+    expect(await endLink(G1, link1)).toEqual({ child_user_id: null });
+    expect((await rpc(G1, 'my_children')).map((c: any) => c.link_id)).toEqual([link2]);
+
+    expect(await endLink(G1, link2, 'cancelled')).toEqual({ child_user_id: null });
+    expect(await openChildren(G1)).toBe(0);
+    expect((await rpc(G1, 'my_household')).id).toBe(hG); // 가계부는 그대로
+  });
+
+  it('graduation: a child may self-confirm only from the 1st of the month after turning 14 (child_birth_ym)', async () => {
+    const d = (await db.query<any>(
+      `select to_char(public.mc_child_graduation_day('2012-12'), 'YYYY-MM-DD') a,
+              to_char(public.mc_child_graduation_day('2012-01'), 'YYYY-MM-DD') b,
+              public.mc_child_graduation_day('2012-13') c`)).rows[0];
+    expect(d).toEqual({ a: '2027-01-01', b: '2026-02-01', c: null });
+
+    // justUnder: 14년 전 이번 달 생 → 다음 달 1일부터 → 아직 미만
+    const l = (await request(G3, justUnder, 'tokG')).link_id;
+    await confirm('tokG');
+    expect((await claim(K4, (await linkRow(l)).invite_code)).ok).toBe(true);
+    expect((await rpc(K4, 'my_age_status')).can_self_confirm).toBe(false);
+    await expect(rpc(K4, 'confirm_age_14_plus', `'web'`)).rejects.toThrow(/child_not_allowed/);
+    expect(await openChildren(G3)).toBe(1);
+
+    // 한 달이 지난 것으로(생년월을 한 달 이르게): 이제 전환 가능
+    await db.query(`update child_links set child_birth_ym = $2 where id = $1`, [l, graduated]);
+    expect(await rpc(K4, 'my_age_status')).toMatchObject({ status: 'child', can_self_confirm: true });
+    const a = await rpc(K4, 'confirm_age_14_plus', `'web'`);
+    expect(a).toMatchObject({ status: 'adult', can_self_confirm: false, child: null });
+    expect(await ageRow(K4)).toMatchObject({ is_14_plus: true });
+    expect(await linkRow(l)).toMatchObject({ status: 'ended', ended_reason: 'graduated', child_user_id: K4 });
+    expect((await rpc(K4, 'my_household')).id).toBe(hG3); // 가계부에는 그대로 남는다
+    expect(await openChildren(G3)).toBe(0);
+    // 졸업한 계정의 id 는 절대 돌려주지 않는다(서버가 삭제하지 않도록)
+    expect(await endLink(G3, l)).toEqual({ child_user_id: null });
+    expect((await rpc(K4, 'my_household')).id).toBe(hG3);
+    // 이제 성인 기능을 쓸 수 있다
+    expect((await rpc(K4, 'set_ai_consent', `true, 1, 'web'`)).granted).toBe(true);
+    expect(await claim(K4, 'ANYCODE234')).toEqual({ ok: false, code: 'already_adult' });
+  });
+
+  it('notification_log: written via mc_notification_log, own rows only, deleted with the guardian account', async () => {
+    const id = await svc(
+      `select public.mc_notification_log('guardian_consent_done', $1::uuid, null, 'g***@example.com', 'none', 'pending', null, 1) as r`, [G5]);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    await sleep(5);
+    await svc(`select public.mc_notification_log('guardian_consent_withdrawn', $1::uuid, null, 'g***@example.com', 'resend', 'failed', 'http_500', 2) as r`, [G5]);
+    await expect(svc(`select public.mc_notification_log('marketing', $1::uuid, null, 'x', 'none', 'pending', null, 1) as r`, [G5]))
+      .rejects.toThrow(/check constraint/);
+    await expect(svc(`select public.mc_notification_log('guardian_consent_done', $1::uuid, null, 'x', 'smtp', 'pending', null, 1) as r`, [G5]))
+      .rejects.toThrow(/check constraint/);
+    await expect(svc(`select public.mc_notification_log('guardian_consent_done', $1::uuid, null, 'x', 'none', 'queued', null, 1) as r`, [G5]))
+      .rejects.toThrow(/check constraint/);
+
+    const seen = await as<any>(G5, `select kind, to_masked, provider, status, error_code, template_version from notification_log order by created_at`);
+    expect(seen).toEqual([
+      { kind: 'guardian_consent_done', to_masked: 'g***@example.com', provider: 'none', status: 'pending', error_code: null, template_version: 1 },
+      { kind: 'guardian_consent_withdrawn', to_masked: 'g***@example.com', provider: 'resend', status: 'failed', error_code: 'http_500', template_version: 2 },
+    ]);
+    const seenG1 = await as<any>(G1, `select user_id from notification_log`);
+    expect(seenG1.length).toBe(2);
+    expect(seenG1.every((r) => r.user_id === G1)).toBe(true);
+    expect(await as(G2, `select * from notification_log`)).toEqual([]);
+
+    // link 가 지워지면 link_id 만 null
+    await db.query(`delete from child_links where id = $1`, [link1]);
+    expect((await db.query<any>(`select link_id from notification_log where user_id = $1`, [G1])).rows)
+      .toEqual([{ link_id: null }, { link_id: null }]);
+
+    // 보호자 계정 삭제 → 그 사람의 기록도 삭제(on delete cascade)
+    await db.query(`delete from auth.users where id = $1`, [G5]);
+    expect((await db.query<any>(`select count(*)::int n from notification_log where user_id = $1`, [G5])).rows[0].n).toBe(0);
+    expect((await db.query<any>(`select count(*)::int n from notification_log where user_id is null`)).rows[0].n).toBe(0);
+    expect((await db.query<any>(`select count(*)::int n from notification_log where user_id = $1`, [G1])).rows[0].n).toBe(2);
+  });
+
+  it('service-only functions are not executable by authenticated / anon; authenticated RPCs are not executable by anon', async () => {
+    const serviceOnly = [
+      'public.mc_child_consent_request(uuid, text, boolean, int, text, text)',
+      'public.mc_child_consent_retoken(uuid, uuid, text)',
+      'public.mc_child_consent_confirm(text)',
+      'public.mc_child_invite_check(text)',
+      'public.mc_child_claim(uuid, text, text, text)',
+      'public.mc_child_end(uuid, uuid, text)',
+      'public.mc_guardian_open_children(uuid)',
+      'public.mc_notification_log(text, uuid, uuid, text, text, text, text, int)',
+      'public.mc_iso_utc(timestamptz)',
+      'public.mc_is_child(uuid)',
+      'public.mc_is_adult(uuid)',
+      'public.mc_child_graduation_day(text)',
+      'public.mc_child_new_invite_code()',
+      'public.mc_child_normalize_code(text)',
+      'public.mc_child_issue_invite(uuid)',
+      'public.ai_usage_reserve(uuid, text, int, text, numeric, jsonb, uuid, timestamptz)',
+    ];
+    for (const sig of serviceOnly) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon,
+                has_function_privilege('service_role', '${sig}', 'execute') as svc`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: false, anon: false, svc: true });
+    }
+    const authRpcs = [
+      'public.my_age_status()', 'public.confirm_age_14_plus(text)', 'public.my_children()',
+      'public.set_child_ai_consent(uuid, boolean, int)', 'public.reissue_child_invite(uuid)',
+      'public.set_ai_consent(boolean, int, text)', 'public.create_household(text)', 'public.create_invite_code()',
+      'public.join_household(text)', 'public.leave_household()',
+    ];
+    for (const sig of authRpcs) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: true, anon: false });
+    }
+    await expect(as(G1, `select public.mc_child_claim($1::uuid, 'X', null, null)`, [G1])).rejects.toThrow(/permission denied/);
+    await expect(as(G1, `select public.mc_child_invite_check('X')`)).rejects.toThrow(/permission denied/);
+    await expect(as(G1, `select public.mc_child_end($1::uuid, gen_random_uuid(), null)`, [G1])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_child_invite_check('X')`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_child_consent_confirm('x')`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.my_children()`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('re-running 0005 keeps data; re-running 0004 then 0005 restores the 0005 checks', async () => {
+    const counts = async () => (await db.query<any>(
+      `select (select count(*)::int from child_links) l, (select count(*)::int from user_age_checks) a,
+              (select count(*)::int from notification_log) n`)).rows[0];
+    const before = await counts();
+    await db.exec(childSql);
+    expect(await counts()).toEqual(before);
+    const fk = await db.query<any>(
+      `select confdeltype from pg_constraint where conname = 'notification_log_user_id_fkey'`);
+    expect(fk.rows).toEqual([{ confdeltype: 'c' }]);
+
+    // 0004 를 다시 실행하면 set_ai_consent 가 예전 버전(자녀 확인 없음)으로 돌아간다 → 0005 를 다시 실행하면 복구
+    await db.query(`insert into user_age_checks (user_id, is_14_plus, source) values ($1, false, 'test')`, [NA2]);
+    await db.exec(consentSql);
+    expect((await rpc(NA2, 'set_ai_consent', `true, 1, 'web'`)).granted).toBe(true);
+    await db.exec(childSql);
+    await expect(rpc(NA2, 'set_ai_consent', `true, 1, 'web'`)).rejects.toThrow(/child_not_allowed/);
+    await db.query(`delete from user_age_checks where user_id = $1`, [NA2]);
+    await db.query(`delete from user_consents where user_id = $1`, [NA2]);
+    await expect(rpc(NA2, 'create_household', `'x'`)).rejects.toThrow(/age_check_required/);
+    expect(await counts()).toEqual(before);
   });
 });

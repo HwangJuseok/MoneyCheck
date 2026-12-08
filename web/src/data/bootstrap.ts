@@ -1,5 +1,7 @@
 // Wires the store to auth, realtime and focus refresh. Called once from <App/>.
 
+import { signOutDeletedAccount } from './accountCleanup'
+import { ageGate, CHILD_SIGNUP_BLOCKED_MESSAGE } from './ageGate'
 import { appMode, appStore } from './appStore'
 import { onSessionChange } from './auth'
 import { aiConsent } from './consent'
@@ -13,6 +15,18 @@ export function startApp(): () => void {
     void appStore.getState().enterDemo(DEMO_HOUSEHOLD)
     cleanups.push(startFocusRefresh(appStore))
   } else if (appMode === 'supabase') {
+    // One 가계부 lookup at a time (session events and the age check can both ask for it).
+    let householdLoading: Promise<void> | null = null
+    const loadHousehold = () => {
+      if (householdLoading) return
+      householdLoading = appStore
+        .getState()
+        .loadHousehold()
+        .finally(() => {
+          householdLoading = null
+        })
+    }
+
     cleanups.push(
       onSessionChange((session) => {
         const state = appStore.getState()
@@ -21,10 +35,29 @@ export function startApp(): () => void {
         // AI receipt-reading consent of this user (cached for OCR / settings; cleared on sign-out).
         aiConsent.setUser(session?.user.id ?? null)
         if (!session) {
+          ageGate.setUser(null)
           state.reset()
           return
         }
-        if (userChanged || !appStore.getState().householdChecked) void appStore.getState().loadHousehold()
+        // Age check (만 14세) before the 가계부 loads; see data/ageGate.ts.
+        void ageGate.start(session.user.id).then((next) => {
+          if (appStore.getState().session?.user.id !== session.user.id) return
+          if (next === 'deleted') {
+            void signOutDeletedAccount([CHILD_SIGNUP_BLOCKED_MESSAGE])
+            return
+          }
+          if (next !== 'continue') return
+          if (userChanged || !appStore.getState().householdChecked) loadHousehold()
+        })
+      }),
+    )
+
+    // The age-check screen finished (14+ confirmed, or the child invite claimed): load the 가계부 now.
+    cleanups.push(
+      ageGate.store.subscribe((next, prev) => {
+        if (next.phase !== 'ready' || prev.phase === 'ready') return
+        const state = appStore.getState()
+        if (state.session && next.userId === state.session.user.id.toLowerCase() && prev.phase === 'ask') loadHousehold()
       }),
     )
 

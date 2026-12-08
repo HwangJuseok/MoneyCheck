@@ -38,6 +38,21 @@ enum AppConfig {
     static var accountDeleteURL: URL? {
         webURL("/api/account-delete")
     }
+
+    /// 자녀 초대 코드 확인 API (로그인 없이)
+    static var childInviteCheckURL: URL? {
+        webURL("/api/child-invite-check")
+    }
+
+    /// 자녀 초대 코드로 가입 마치기 API (Bearer)
+    static var childClaimURL: URL? {
+        webURL("/api/child-claim")
+    }
+
+    /// 웹 설정의 자녀 계정 화면 (웹이 `?open=children`을 받아 설정 → 자녀 계정을 엶)
+    static var childrenSettingsURL: URL? {
+        webURL("/?open=children")
+    }
 }
 
 // MARK: - 서버 JSON (web/api/_lib/ocrCore.ts와 같은 모양, camelCase)
@@ -150,6 +165,27 @@ nonisolated enum CloudOCRError: Error, Equatable {
             return true
         }
         return false
+    }
+
+    /// 서버가 연령·자녀 제한으로 거절했는지 (403 age_check_required / child_inactive / guardian_ai_consent_required)
+    var isAgeRestricted: Bool {
+        if case let .server(status, _, code) = self, status == 403,
+           ["age_check_required", "child_inactive", "guardian_ai_consent_required"].contains(code ?? "") {
+            return true
+        }
+        return false
+    }
+
+    /// 연령·자녀 제한으로 기기 안에서 읽었을 때의 안내: "<서버 문장> 기기 안에서 인식했어요."
+    /// 연령·자녀 제한이 아니거나 서버 문장이 없으면 nil
+    var ageRestrictedNotice: String? {
+        guard isAgeRestricted,
+              case let .server(_, message, _) = self,
+              let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !sentence.isEmpty
+        else { return nil }
+        let endsWithPunctuation = sentence.hasSuffix(".") || sentence.hasSuffix("!") || sentence.hasSuffix("?")
+        return (endsWithPunctuation ? sentence : sentence + ".") + " 기기 안에서 인식했어요."
     }
 }
 

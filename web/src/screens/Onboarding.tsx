@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useIsChild } from '../data/ageGate'
 import { signOut } from '../data/auth'
 import { actions, useApp } from '../data/appStore'
 import styles from './AuthScreens.module.css'
@@ -10,6 +11,8 @@ export function Onboarding() {
   const [name, setName] = useState('우리 가계부')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<'create' | 'join' | null>(null)
+  // Child accounts (만 14세 미만) join only through the guardian's invite; they cannot create / join here.
+  const child = useIsChild()
 
   const create = async (e: FormEvent) => {
     e.preventDefault()
@@ -32,6 +35,22 @@ export function Onboarding() {
     } catch (error) {
       actions().showToast(error instanceof Error ? error.message : String(error), 'error')
     }
+  }
+
+  if (child) {
+    return (
+      <div className={styles.center}>
+        <div className={styles.card}>
+          <h1 className={styles.heading}>가계부 연결</h1>
+          <p className={styles.lead}>
+            {email ? `${email} 계정으로 로그인했어요. ` : ''}보호자의 가계부에 연결되어 있지 않아요. 보호자에게 물어봐 주세요.
+          </p>
+          <button type="button" className={styles.textButton} onClick={logout}>
+            다른 계정으로 로그인
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (

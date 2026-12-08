@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { getDeletedNotice, setDeletedNotice } from '../data/accountDelete'
+import { checkChildInvite, clearAgeGate, inviteCheckMessage, isChildCodeComplete, saveAgeGate, type AgeAnswer } from '../data/ageGate'
 import { appleSignInEnabled, signInWithApple, signInWithGoogle } from '../data/auth'
 import { LEGAL_PATHS } from '../legal/route'
 import { actions, useApp } from '../data/appStore'
+import { browserStorage } from '../data/storage'
+import { AgeQuestion } from './AgeQuestion'
 import styles from './AuthScreens.module.css'
 
 function GoogleMark() {
@@ -34,12 +37,32 @@ export function LoginScreen() {
   // Shown once right after the account was deleted (memory only).
   const [deletedNotice] = useState(getDeletedNotice)
 
+  // 만 14세 question first (docs/CHILD_CONSENT_PLAN.md §3-1): sign-in stays disabled until answered;
+  // under 14 needs a valid guardian invite code. The answer is kept for 30 min (mc.ageGate).
+  const [answer, setAnswer] = useState<AgeAnswer | null>(null)
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const ready = answer === 'adult' || (answer === 'child' && isChildCodeComplete(code))
+
   const signIn = async (provider: Provider) => {
+    if (!answer || !ready) return
     setDeletedNotice(null)
+    setCodeError(null)
     setBusy(provider)
+    const storage = browserStorage()
+    if (answer === 'child') {
+      const message = inviteCheckMessage(await checkChildInvite(code))
+      if (message) {
+        setCodeError(message)
+        setBusy(null)
+        return
+      }
+    }
+    saveAgeGate(storage, answer, answer === 'child' ? code : null, Date.now())
     try {
       await (provider === 'apple' ? signInWithApple() : signInWithGoogle())
     } catch (error) {
+      clearAgeGate(storage)
       actions().showToast(error instanceof Error ? error.message : String(error), 'error')
       setBusy(null)
     }
@@ -65,12 +88,27 @@ export function LoginScreen() {
           </div>
         )}
 
-        <button type="button" className={styles.google} onClick={() => void signIn('google')} disabled={!configured || busy !== null}>
+        <AgeQuestion
+          answer={answer}
+          onAnswer={(next) => {
+            setAnswer(next)
+            setCodeError(null)
+          }}
+          code={code}
+          onCode={(next) => {
+            setCode(next)
+            setCodeError(null)
+          }}
+          error={codeError}
+          disabled={busy !== null}
+        />
+
+        <button type="button" className={styles.google} onClick={() => void signIn('google')} disabled={!configured || !ready || busy !== null}>
           <GoogleMark />
           {busy === 'google' ? '이동 중…' : 'Google로 계속하기'}
         </button>
         {showApple && (
-          <button type="button" className={styles.apple} onClick={() => void signIn('apple')} disabled={!configured || busy !== null}>
+          <button type="button" className={styles.apple} onClick={() => void signIn('apple')} disabled={!configured || !ready || busy !== null}>
             <AppleMark />
             {busy === 'apple' ? '이동 중…' : 'Apple로 계속하기'}
           </button>

@@ -1,6 +1,7 @@
 // POST /api/account-delete — deletes the signed-in user's account (App Store Guideline 5.1.1(v)).
-// Used by api/account-delete.ts. Flow: auth → confirm phrase → rate limit → Apple revoke (best effort)
-// → mc_delete_account_data (supabase/migrations/0004, idempotent) → auth.admin.deleteUser.
+// Used by api/account-delete.ts. Flow: auth → confirm phrase → rate limit → open children check
+// (mc_guardian_open_children, 0005) → Apple revoke (best effort) → mc_delete_account_data
+// (supabase/migrations/0004, idempotent) → auth.admin.deleteUser.
 // Logs carry only short codes: never tokens, keys or database messages.
 
 import { DELETE_CONFIRM_PHRASE, DELETE_CREATED_ROWS, OWNER_DELETES_HOUSEHOLD } from './accountConfig.js'
@@ -42,6 +43,7 @@ const MESSAGES = {
   rateLimited: '잠시 후 다시 시도해 주세요.',
   unavailable: '지금은 계정을 삭제할 수 없어요. 잠시 후 다시 시도해 주세요.',
   failed: '계정을 삭제하지 못했어요. 다시 시도해 주세요.',
+  guardianHasChildren: '자녀 계정을 먼저 정리해 주세요.',
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -110,6 +112,28 @@ export function createAccountDeleteHandler(deps: AccountDeleteDeps): (request: R
 
     const apple = parseAppleInput(body.apple)
     if (apple === undefined) return errorBody(400, MESSAGES.badRequest, 'bad_request')
+
+    // A guardian with open child links (pending consent or an active child) must end them first, so no
+    // child account is left without its guardian. PGRST202 = function missing (0005 not applied yet, so
+    // there can be no child links) → go on.
+    try {
+      const { data, error } = await client.rpc('mc_guardian_open_children', { p_user_id: user.id })
+      if (error && !(isRecord(error) && error.code === 'PGRST202')) {
+        console.warn('[account-delete] mc_guardian_open_children failed', errorCode(error))
+        return errorBody(500, MESSAGES.failed, 'delete_failed', { retryable: true })
+      }
+      if (!error) {
+        const open = typeof data === 'number' ? data : typeof data === 'string' && /^\d+$/.test(data) ? Number(data) : NaN
+        if (!Number.isFinite(open)) {
+          console.warn('[account-delete] mc_guardian_open_children returned an unexpected shape')
+          return errorBody(500, MESSAGES.failed, 'delete_failed', { retryable: true })
+        }
+        if (open > 0) return errorBody(409, MESSAGES.guardianHasChildren, 'guardian_has_children')
+      }
+    } catch {
+      console.warn('[account-delete] mc_guardian_open_children threw')
+      return errorBody(500, MESSAGES.failed, 'delete_failed', { retryable: true })
+    }
 
     // Best effort: a failed revoke does not block deletion (the user can still remove the app in
     // Settings → Apple ID → Sign in with Apple).

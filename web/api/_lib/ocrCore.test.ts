@@ -409,7 +409,7 @@ describe('createOcrHandler', () => {
       images: 1,
       requestedModel: 'claude-opus-5-5',
       reservedCostKrw: worstCaseCostKrw('claude-opus-5-5', 16000, 1330),
-      limits: { ...DEFAULT_AI_CONFIG.limits, requireConsent: true, consentMinVersion: 1 },
+      limits: { ...DEFAULT_AI_CONFIG.limits, requireConsent: true, consentMinVersion: 1, requireAgeCheck: true },
       requestId: '00000000-0000-4000-8000-000000000001',
     })
     expect(finalize).toHaveBeenCalledTimes(1)
@@ -496,7 +496,33 @@ describe('createOcrHandler', () => {
   it('passes the consent settings inside the limits (off → requireConsent false)', async () => {
     const { handler, reserve } = setup({}, { consentRequired: false, consentMinVersion: 3 })
     expect((await handler(post(validBody))).status).toBe(200)
-    expect(reserve.mock.calls[0][0].limits).toEqual({ ...DEFAULT_AI_CONFIG.limits, requireConsent: false, consentMinVersion: 3 })
+    expect(reserve.mock.calls[0][0].limits).toEqual({ ...DEFAULT_AI_CONFIG.limits, requireConsent: false, consentMinVersion: 3, requireAgeCheck: true })
+  })
+
+  it('passes the age check setting inside the limits (off → requireAgeCheck false)', async () => {
+    const { handler, reserve } = setup({}, { ageCheckRequired: false })
+    expect((await handler(post(validBody))).status).toBe(200)
+    expect(reserve.mock.calls[0][0].limits).toMatchObject({ requireAgeCheck: false })
+  })
+
+  it('403 with Korean messages for the age / guardian codes; Claude is not called', async () => {
+    const cases: [string, string][] = [
+      ['age_check_required', '만 14세 이상인지 먼저 확인해 주세요.'],
+      ['child_inactive', '보호자 동의가 끝나야 쓸 수 있어요.'],
+      ['guardian_ai_consent_required', 'AI 영수증 인식은 보호자가 허락해야 쓸 수 있어요.'],
+    ]
+    for (const [code, error] of cases) {
+      const usageStore = fakeStore({ reserve: async () => ({ ok: false, code, limit: null, used: null }) })
+      const { handler, create } = setup({ getUsageStore: () => usageStore.store })
+      const res = await handler(post(validBody))
+      expect(res.status).toBe(403)
+      expect(await res.json()).toEqual({ error, code })
+      expect(create).not.toHaveBeenCalled()
+      expect(usageStore.finalize).not.toHaveBeenCalled()
+    }
+    // A code that only looks like an object key is still a 429 limit code.
+    const usageStore = fakeStore({ reserve: async () => ({ ok: false, code: 'toString', limit: null, used: null }) })
+    expect((await setup({ getUsageStore: () => usageStore.store }).handler(post(validBody))).status).toBe(429)
   })
 
   it('503 usage_unavailable when the store is missing or reserve throws; Claude is not called', async () => {

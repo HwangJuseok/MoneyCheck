@@ -52,12 +52,17 @@ export class AccountDeleteError extends Error {
 // ---------------------------------------------------------------------------
 // Pure helpers
 
+/** 409 guardian_has_children: a guardian with open child accounts cannot leave / delete the account. */
+export const GUARDIAN_HAS_CHILDREN_MESSAGE =
+  '자녀 계정이 연결되어 있어서 할 수 없어요. 먼저 설정 → 계정 및 가족 공유 → 자녀 계정에서 동의를 철회해 주세요.'
+
 const ERROR_MESSAGES: Record<string, string> = {
   confirm_mismatch: `확인 문구가 맞지 않아요. '${ACCOUNT_DELETE_CONFIRM}'를 정확히 입력해 주세요.`,
   unauthorized: '로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요.',
   rate_limited: '잠시 뒤에 다시 시도해 주세요.',
   delete_failed: '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
   delete_unavailable: '지금은 계정을 삭제할 수 없어요. 잠시 후 다시 시도해 주세요.',
+  guardian_has_children: GUARDIAN_HAS_CHILDREN_MESSAGE,
 }
 export const NETWORK_ERROR_MESSAGE = '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.'
 
@@ -67,6 +72,7 @@ export function accountDeleteErrorMessage(code: string | null | undefined, statu
   if (status == null) return NETWORK_ERROR_MESSAGE
   if (status === 400) return ERROR_MESSAGES.confirm_mismatch
   if (status === 401 || status === 403) return ERROR_MESSAGES.unauthorized
+  if (status === 409) return ERROR_MESSAGES.guardian_has_children
   if (status === 429) return ERROR_MESSAGES.rate_limited
   if (status === 503) return ERROR_MESSAGES.delete_unavailable
   return ERROR_MESSAGES.delete_failed

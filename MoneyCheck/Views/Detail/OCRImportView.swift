@@ -342,6 +342,10 @@ public struct OCRImportView: View {
         if let cloudError = error as? CloudOCRError, cloudError.isConsentRequired {
             return consentRequiredNotice
         }
+        // 연령 확인·보호자 동의 관련 403(age_check_required / child_inactive / guardian_ai_consent_required)
+        if let cloudError = error as? CloudOCRError, let restricted = cloudError.ageRestrictedNotice {
+            return restricted
+        }
         guard let cloudError = error as? CloudOCRError,
               case let .server(status, message, _) = cloudError,
               status == 429,

@@ -222,3 +222,71 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 | 500 | `delete_failed` | 삭제 중 오류. `retryable: true`(데이터 정리가 멱등이라 다시 시도해도 안전) |
 
 - 성공 후 클라이언트는 로그아웃하고, 가계부에 연결된 기기의 로컬 데이터(아이폰은 사진 포함)를 지운다. 연결된 적 없는 아이폰의 로컬 내역은 유일한 사본이라 남긴다.
+
+## 9. 만 14세 미만 법정대리인 동의 계약 (`0005_child_consent.sql`, 2026-12-08)
+
+0004까지 실행한 DB에 추가로 실행한다. 0005는 `ai_usage_reserve`·`set_ai_consent`(0004), `create_household`·`create_invite_code`(0001), `join_household`·`leave_household`(0004)를 같은 시그니처로 다시 정의하므로, 0001·0003·0004 중 하나라도 다시 실행했다면 0005도 다시 실행한다. 설계와 화면 문구는 `docs/CHILD_CONSENT_PLAN.md`.
+
+**표** (모두 RLS 본인 select만, 쓰기는 RPC(security definer)·service_role만, Realtime 발행 없음)
+- `user_age_checks(user_id pk → auth.users on delete cascade, is_14_plus bool, confirmed_at, source, updated_at)`. select: `user_id = auth.uid()`.
+- `child_links(id, household_id, guardian_id, child_user_id unique null → auth.users on delete set null, status, ended_reason, child_birth_ym 'YYYY-MM', consent_version, guardian_declared, consented_at, source, confirm_token_hash unique, confirm_expires_at, confirmed_at, invite_code unique, invite_expires_at, claimed_at, ai_consent_version, ai_consent_at, ai_revoked_at, ended_at, created_at, updated_at)`. select: `guardian_id = auth.uid() or child_user_id = auth.uid()`.
+  - status: `email_pending`(메일 확인 대기) → `confirmed`(초대 코드 발급) → `active`(자녀 가입) → `ended`(ended_reason `withdrawn` 철회 | `cancelled` 취소 | `graduated` 만 14세 도달).
+  - "열린 자녀" = status in (`email_pending`, `confirmed`) 또는 (`active` and `child_user_id` not null). 보호자당 5명까지.
+- `notification_log(id, kind in ('guardian_consent_confirm','guardian_consent_done','guardian_consent_withdrawn'), user_id → auth.users on delete cascade, link_id → child_links on delete set null, to_masked, provider in ('resend','none'), status in ('pending','sent','failed'), error_code, template_version, created_at)`. 가린 주소만 저장, 본문·전체 주소 없음. select: `user_id = auth.uid()`.
+
+**authenticated RPC** (시각은 UTC ISO 8601 문자열)
+| 함수 | 반환 | 예외 |
+|---|---|---|
+| `my_age_status() returns json` | `{status: 'unknown'\|'adult'\|'child', confirmed_at: string\|null, can_self_confirm: bool, child: null\|{ai_consent: bool}}`. can_self_confirm: unknown → true, adult → false, child → 생년월 기준 만 14세가 된 달의 다음 달 1일(KST)부터 true. child.ai_consent: active link에 보호자의 AI 동의가 있고 철회되지 않음 | — |
+| `confirm_age_14_plus(p_source text default null) returns json` | `my_age_status()` 모양. 행 없음 → 14세 이상으로 기록, 이미 adult → 그대로, child → 위 날짜부터만 허용(link는 `ended`/`graduated`, 행은 true) | `not_authenticated`, `invalid_source`(20자 초과), `child_not_allowed`(날짜 전) |
+| `my_children() returns json` | `[{link_id, status, child_birth_ym, child_name, child_email, ai_consent, invite_code, invite_expires_at, confirm_expires_at, notification_status, consented_at, confirmed_at, claimed_at, entry_count}]`(만든 순). invite_code·invite_expires_at은 confirmed(미사용)일 때만, confirm_expires_at은 email_pending일 때만. notification_status = 이 link의 최근 `guardian_consent_confirm` 기록 status, 없으면 null. entry_count = 자녀가 `created_by`인 미삭제 내역 수 | 로그인 안 함 → `[]` |
+| `set_child_ai_consent(p_link_id uuid, p_granted boolean, p_version int) returns json` | `my_children()` 모양. 동의: ai_consent_version = p_version, ai_revoked_at = null. 철회: ai_revoked_at = now(). 웹은 p_version에 `AI_CONSENT_VERSION`을 넘김 | `not_found`(보호자 본인의 ended 아닌 link가 아님), `invalid_granted`, `invalid_version` |
+| `reissue_child_invite(p_link_id uuid) returns json` | `my_children()` 모양. 새 코드, 7일 | `not_found`, `invalid_status`(confirmed·미사용이 아님) |
+
+- **my_children의 `status: 'ended'` = 자녀 계정 삭제 대기.** ended link는 원래 빠지지만, 철회·취소(graduated 아님)인데 `child_user_id`가 남아 있고 그 계정이 14세 이상 확인이 아니면 `ended`로 보인다(자녀 계정 삭제가 끝나지 않음). 웹은 "삭제 마무리 필요"로 표시하고 `/api/child-consent {action:'end'}`를 다시 불러 마무리한다. active인데 `child_user_id`가 null(자녀가 직접 계정을 지움)이면 목록에서 뺀다.
+
+**service_role 전용** (`mc_*`, anon·authenticated 실행 불가)
+- `mc_child_consent_request(p_guardian_id, p_birth_ym, p_ai_consent, p_consent_version, p_token_hash, p_source)` → `{link_id}`. 예외 `age_check_required`, `not_member`, `invalid_birth_ym`, `not_under_14`, `too_many_children`.
+- `mc_child_consent_retoken(p_guardian_id, p_link_id, p_token_hash)` → `{link_id}`. email_pending인 본인 link만, 아니면 `not_found`. 토큰 만료를 7일로 다시 잡는다.
+- `mc_child_consent_confirm(p_token_hash)` → `{ok:true, link_id, guardian_id, already:bool}` | `{ok:false, code:'invalid_token'|'expired_token'}`. 처음 확정하면 confirmed + 초대 코드 발급. **토큰 해시는 확정 뒤에도 남겨** 같은 링크를 다시 누르면 `already:true`(코드는 다시 만들지 않음). 해시는 `mc_child_end`에서 지우고, ended link의 토큰은 `invalid_token`.
+- `mc_child_invite_check(p_code)` → `{valid:bool}`(confirmed·미사용·만료 전).
+- `mc_child_claim(p_user_id, p_code, p_email, p_display_name)` → `{ok:true, household_id, link_id}` | `{ok:false, code:'invalid_code'|'expired_code'|'already_adult'}`. 연령 행(false)·구성원 추가·link active를 한 트랜잭션으로. 다른 가계부에 있던 사용자는 옮기고(떠난 가계부가 비면 삭제, 남으면 owner 승계), 자녀 본인의 `user_consents`는 지운다. 같은 사용자·같은 코드로 다시 부르면 ok.
+- `mc_child_end(p_guardian_id, p_link_id, p_reason 'withdrawn'|'cancelled')` → `{child_user_id: uuid|null}`. ended로 바꾸고 active였으면 자녀의 구성원 행을 지운다(내역은 남음). 14세 이상 확인 계정·graduated의 id는 돌려주지 않는다. 이미 ended면 상태는 두고 같은 규칙으로 id를 돌려준다(삭제 재시도).
+- `mc_guardian_open_children(p_user_id)` → int. `mc_notification_log(p_kind, p_user_id, p_link_id, p_to_masked, p_provider, p_status, p_error_code, p_template_version)` → id.
+- 내부 도우미 `mc_is_child`, `mc_is_adult`, `mc_iso_utc`, `mc_child_graduation_day`, `mc_child_new_invite_code`, `mc_child_normalize_code`, `mc_child_issue_invite`.
+
+**재정의 함수의 추가 확인**
+- `set_ai_consent`: 자녀면 `child_not_allowed`(자녀의 AI 동의는 `set_child_ai_consent`).
+- `create_household`: 14세 이상 확인이 없으면 `age_check_required`. `create_invite_code`: 자녀면 `child_not_allowed`.
+- `join_household`: 자녀면 `child_not_allowed`, 14세 이상 확인이 없으면 `age_check_required`, 다른 가계부로 옮기는데 열린 자녀가 있으면 `guardian_has_children`.
+- `leave_household`: 자녀면 `child_not_allowed`(계정 삭제는 가능), 열린 자녀가 있으면 `guardian_has_children`.
+- `ai_usage_reserve`: `p_limits.requireAgeCheck`가 true면 동의·한도 확인보다 먼저(행을 넣지 않고 `{ok:false, code, limit:null, used:null}`): 연령 행 없음 → `age_check_required`, 자녀인데 active link 없음 → `child_inactive`, 자녀는 `user_consents` 대신 link의 AI 동의(`ai_consent_version >= consentMinVersion`, 미철회)를 보고 없으면 `guardian_ai_consent_required`. 성인과 requireAgeCheck 없음·false는 0004와 같다.
+
+**`POST /api/ocr`**: 환경 변수 `AGE_CHECK_REQUIRED`(기본 켬, `off`면 끔, `aiConfig.ageCheckRequired`)를 `requireAgeCheck`로 넘긴다. 위 세 코드는 **403** `{error, code}`: `age_check_required` "만 14세 이상인지 먼저 확인해 주세요." / `child_inactive` "보호자 동의가 끝나야 쓸 수 있어요." / `guardian_ai_consent_required` "AI 영수증 인식은 보호자가 허락해야 쓸 수 있어요." 클라이언트는 기기 안 인식으로 넘어간다.
+
+**`POST /api/account-delete` 추가**: `mc_guardian_open_children > 0`이면 **409** `guardian_has_children`(함수가 없으면 확인을 건너뜀).
+
+**자녀 동의 엔드포인트** (`web/api/child-*.ts`, 로직·테스트 `web/api/_lib/childConsent.ts`)
+
+공통: 오류 본문 `{error: 한국어 문구, code}`. 405 `method_not_allowed`, 401 `unauthorized`, 400 `bad_request`, 429 `rate_limited`(10분 10회, 인증 없는 곳은 IP, 나머지는 사용자 기준, 인스턴스 메모리), 503 `auth_unavailable`. `SUPABASE_SECRET_KEY`가 없거나 RPC가 없으면 엔드포인트별 503, 그 밖의 오류는 500 + `retryable: true`.
+
+| 엔드포인트 (maxDuration) | 요청 | 응답 |
+|---|---|---|
+| `POST /api/child-invite-check` (10, 인증 없음) | `{code}` | 200 `{valid: bool}`(형식이 틀려도 200 false) / 503 `check_unavailable` |
+| `POST /api/child-claim` (30, Bearer) | `{code: string\|null, deleteIfInvalid?: bool, confirmDelete?: bool}`(둘 다 기본 false) | 200 `{ok:true, householdId}` / 409 `already_adult` / 400 `invalid_code`(만료면 `expired:true` 추가) / 409 `delete_confirm_required` / 403 `child_invite_required` + `accountDeleted:true` / 503 `claim_unavailable` / 500 `claim_failed` |
+| `POST /api/child-consent` (30, Bearer) | `{action:'request', birthYm, isGuardian:true, aiConsent, consentVersion, source}` \| `{action:'resend', linkId}` \| `{action:'end', linkId, confirm:'자녀 계정 삭제'}` | request·resend 200 `{ok:true, linkId, notification:'sent'\|'pending'\|'failed'}` / end 200 `{ok:true, childDeleted: bool}` / 400 `bad_request`(생년월 형식·미래 포함)·`guardian_check_required`·`not_under_14`·`confirm_mismatch` / 403 `age_check_required`·`not_member` / 404 `not_found` / 409 `too_many_children` / 503 `consent_unavailable` / 500 `consent_failed` |
+| `POST /api/child-consent-confirm` (30, 인증 없음) | `{token}` | 200 `{ok:true, already: bool}` / 400 `invalid_token` / 410 `expired_token` / 503 `confirm_unavailable` / 500 `confirm_failed` |
+
+- **child-claim 순서**: 유효한 코드 → `mc_child_claim` → 200. 코드가 없거나 틀리거나 만료: `deleteIfInvalid` false → 400 `invalid_code`(계정 그대로). true → 연령 행 true면 409 `already_adult`(**14세 이상 확인 계정은 절대 삭제 안 함**), false(이미 자녀)면 400 `invalid_code`, 행 없음 + 가계부 구성원 + `confirmDelete` 아님 → **409 `delete_confirm_required`**(기존 구성원은 `confirmDelete:true` 없이 지우지 않음), 그 밖에는 `mc_delete_account_data` → `auth.admin.deleteUser` → 403 `child_invite_required` + `accountDeleted:true`. 클라이언트는 로그인 직후 자동 처리에서 `confirmDelete`를 보내지 않고, 연령 확인 화면의 "코드가 없어요"를 두 번 확인한 뒤에만 `confirmDelete:true`를 보낸다.
+- **child-consent end 순서**: `mc_child_end` → `child_user_id`가 있고 14세 이상 확인이 아니면 계정 삭제(`childDeleted:true`) → `guardian_consent_withdrawn` 메일(실패해도 진행). 삭제가 실패하면 500이고, 다시 부르면 마무리된다.
+- **child-consent-confirm**: 처음 확정(`already:false`)일 때만 `guardian_consent_done` 메일(실패해도 진행). 다시 누르면 `already:true`.
+- **토큰과 코드**: 확인 토큰은 32바이트 base64url, DB에는 sha256 hex(64자)만. 링크 `{APP_BASE_URL}/guardian-confirm?token=…`(기본 `https://mnck.vercel.app`), 7일. 초대 코드는 10자(0·O·1·I를 뺀 대문자+숫자 32자), 7일, 1회용. 입력은 공백·하이픈을 빼고 대문자로 맞춘다.
+- **메일**(`web/api/_lib/notifier.ts`): `RESEND_API_KEY`와 `NOTIFY_FROM_EMAIL`이 모두 있으면 Resend(`https://api.resend.com/emails`), 없으면 보내지 않고 `pending`/`none`. 시도마다 `mc_notification_log` 한 행(`error_code`는 `http_403`, `timeout`, `network` 같은 짧은 코드만).
+- **동의 버전**: `GUARDIAN_CONSENT_VERSION = 1`(`web/src/legal/guardianConsentText.ts`). 뜻이 바뀌면 올린다.
+
+**클라이언트 저장 키와 로그인 뒤 순서**
+- 웹 localStorage `mc.ageGate` = `{answer: 'adult'|'child', code: string|null, at: ms}`. 로그인 화면에서 저장, 로그인 처리 뒤 삭제, **30분**(`AGE_GATE_TTL_MS`)이 지나면 무시. `mc.ageStatus` = `{userId, status, aiConsent}`(빠른 시작용 캐시), `mc.childIntroSeen.<userId>`(자녀 첫 안내).
+- iOS UserDefaults `mc.ageGate.answer`('adult'|'child'), `mc.ageGate.code`, `mc.ageGate.at`(1970 기준 초, Double), **30분**(`ageGateAnswerMaxAgeSeconds`). `mc.childIntroShown`(Bool).
+- 로그인 뒤(가계부 로드 전): `my_age_status` → adult/child면 끝 / unknown + 저장 adult → `confirm_age_14_plus` / unknown + 저장 child + 가계부 없음 → `child-claim {code, deleteIfInvalid:true}` / unknown + 저장 child + 이미 가계부 있음(또는 확인 실패) → 자동으로 옮기지 않고 코드를 채운 연령 확인 화면 / unknown + 저장 없음(기존 사용자)·30분 지남 → 연령 확인 화면 / RPC 실패 → 이번 실행은 통과.
+- 로그인 화면은 만 14세 미만 + 코드면 로그인 전에 `child-invite-check`로 코드를 확인한다(틀리면 계정을 만들지 않음).
+- iOS 보호자 메뉴는 웹 `/?open=children`(설정 → 자녀 계정)으로 연결한다(`AppConfig.childrenSettingsURL`).

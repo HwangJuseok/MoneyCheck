@@ -53,6 +53,22 @@ struct AccountSettingsView: View {
     @State private var showingDeletionDone = false
     @State private var deletionDoneMessage = ""
 
+    /// 로그인 화면의 연령 선택 (docs/CHILD_CONSENT_PLAN.md §3 화면 1)
+    private enum AgeAnswer: Equatable {
+        case adult
+        case child
+    }
+
+    @State private var ageAnswer: AgeAnswer? = nil
+    @State private var childCodeInput = ""
+    /// "코드 확인"으로 확인한 자녀 초대 코드 (입력을 바꾸면 nil)
+    @State private var verifiedChildCode: String? = nil
+    @State private var childCodeError: String? = nil
+    @State private var isCheckingChildCode = false
+    /// 자녀 계정: "만 14세가 됐어요" 확인 창 / 서버에 기록하는 중
+    @State private var showingSelfConfirm = false
+    @State private var isSelfConfirming = false
+
     var body: some View {
         List {
             if !SupabaseConfig.isConfigured {
@@ -64,11 +80,27 @@ struct AccountSettingsView: View {
             }
         }
         .screenSettingsStyle(title: "계정 및 가족 공유")
+        .ageGatePresentations()
+        .onChange(of: auth.isSignedIn) { _, signedIn in
+            if signedIn {
+                resetAgeAnswer()
+            }
+        }
         .task {
             await loadHouseholdIfNeeded()
+            if SupabaseConfig.isConfigured, auth.isSignedIn {
+                // 자녀가 만 14세가 됐는지(can_self_confirm) 등 연령 상태를 화면을 열 때마다 새로 읽습니다.
+                await sync.refreshAgeStatus()
+            }
             if SupabaseConfig.isConfigured, auth.isSignedIn, sync.aiConsentGranted == nil {
                 await sync.refreshAIConsent()
             }
+        }
+        .alert(AgeGateText.selfConfirmTitle, isPresented: $showingSelfConfirm) {
+            Button(AgeGateText.adultChoice) { confirmSelfAge14Plus() }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text(AgeGateText.selfConfirmFooter)
         }
         .sheet(item: $deletionContext, onDismiss: { showDeletionNoticeIfNeeded() }) { context in
             AccountDeletionSheet(context: context) { notice in
@@ -130,9 +162,24 @@ struct AccountSettingsView: View {
         }
     }
 
+    @ViewBuilder
     private var signedOutSection: some View {
+        if let notice = sync.ageGateNotice, !notice.isEmpty {
+            Section {
+                Text(notice)
+                    .font(.subheadline)
+                    .foregroundColor(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 4)
+                    .listRowBackground(Theme.cardBackgroundColor)
+            }
+        }
+        ageQuestionSection
+        if ageAnswer == AgeAnswer.child {
+            childInviteSection
+        }
         Section {
-            Text("로그인하면 아이폰과 웹, 가족이 같은 가계부를 함께 써요. 이 기기의 내역은 그대로 남아요.")
+            Text(signInIntroText)
                 .font(.footnote)
                 .foregroundColor(Theme.secondaryTextColor)
                 .padding(.vertical, 6)
@@ -152,11 +199,20 @@ struct AccountSettingsView: View {
         }
     }
 
+    /// 로그인 버튼 위 안내. 만 14세 미만을 골랐고 이 기기에 내역이 있으면 보호자의 가계부에 합쳐진다고 알립니다.
+    private var signInIntroText: String {
+        if ageAnswer == AgeAnswer.child && sync.localTransactionCount > 0 {
+            return "로그인하면 아이폰과 웹, 가족이 같은 가계부를 함께 써요. 이 기기의 내역은 보호자의 가계부에 합쳐져요."
+        }
+        return "로그인하면 아이폰과 웹, 가족이 같은 가계부를 함께 써요. 이 기기의 내역은 그대로 남아요."
+    }
+
     /// Apple로 로그인 (AppConfig.appleSignInEnabled일 때만 표시)
     private var appleSignInButton: some View {
         SignInWithAppleButton(
             .signIn,
             onRequest: { request in
+                storeAgeAnswerForSignIn()
                 auth.configureAppleRequest(request)
             },
             onCompletion: { result in
@@ -165,8 +221,150 @@ struct AccountSettingsView: View {
         )
         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
         .frame(height: 44)
+        .disabled(auth.isSigningIn || !canStartSignIn)
+        .listRowBackground(Theme.cardBackgroundColor)
+    }
+
+    // MARK: - 만 14세 확인 (로그인 전)
+
+    private var ageQuestionSection: some View {
+        Section {
+            ageChoiceRow(.adult, title: AgeGateText.adultChoice)
+            ageChoiceRow(.child, title: AgeGateText.childChoice)
+        } header: {
+            Text(AgeGateText.question)
+        }
+    }
+
+    private func ageChoiceRow(_ answer: AgeAnswer, title: String) -> some View {
+        Button {
+            ageAnswer = answer
+        } label: {
+            HStack {
+                Text(title)
+                    .foregroundColor(.primary)
+                Spacer()
+                if ageAnswer == answer {
+                    Image(systemName: "checkmark")
+                        .foregroundColor(Theme.accentColor)
+                }
+            }
+        }
         .disabled(auth.isSigningIn)
         .listRowBackground(Theme.cardBackgroundColor)
+    }
+
+    private var childInviteSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AgeGateText.childGuideTitle)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Text(AgeGateText.childGuideBody)
+                    .font(.subheadline)
+                    .foregroundColor(Theme.secondaryTextColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            .listRowBackground(Theme.cardBackgroundColor)
+            TextField("자녀 초대 코드 10자리", text: $childCodeInput)
+                .font(.system(.body, design: .monospaced))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .onChange(of: childCodeInput) { _, value in
+                    let normalized = Self.normalizedChildCode(value)
+                    if normalized != value {
+                        childCodeInput = normalized
+                    }
+                    if verifiedChildCode != normalized {
+                        verifiedChildCode = nil
+                    }
+                    childCodeError = nil
+                }
+                .disabled(auth.isSigningIn)
+                .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                checkChildCode()
+            } label: {
+                HStack {
+                    Text("코드 확인")
+                        .foregroundColor(.primary)
+                    Spacer()
+                    if isCheckingChildCode {
+                        ProgressView()
+                    } else if verifiedChildCode != nil {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                    }
+                }
+            }
+            .disabled(isCheckingChildCode || auth.isSigningIn || Self.normalizedChildCode(childCodeInput).count != 10)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } footer: {
+            if let childCodeError, !childCodeError.isEmpty {
+                Text(childCodeError)
+                    .foregroundColor(.red)
+            } else if verifiedChildCode != nil {
+                Text("코드를 확인했어요. 아래에서 로그인해 주세요.")
+            }
+        }
+    }
+
+    /// 로그인 버튼을 누를 수 있는지: 만 14세 이상을 골랐거나, 미만이면 자녀 초대 코드를 확인함
+    private var canStartSignIn: Bool {
+        switch ageAnswer {
+        case .some(.adult):
+            return true
+        case .some(.child):
+            return verifiedChildCode != nil
+        case .none:
+            return false
+        }
+    }
+
+    /// 로그인 직전에 고른 연령(과 확인한 코드)을 저장합니다. 저장하지 못하면 false
+    @discardableResult
+    private func storeAgeAnswerForSignIn() -> Bool {
+        switch ageAnswer {
+        case .some(.adult):
+            sync.storeAgeGateAnswer(isAdult: true, code: nil)
+            return true
+        case .some(.child):
+            guard let code = verifiedChildCode else { return false }
+            sync.storeAgeGateAnswer(isAdult: false, code: code)
+            return true
+        case .none:
+            return false
+        }
+    }
+
+    private func resetAgeAnswer() {
+        ageAnswer = nil
+        childCodeInput = ""
+        verifiedChildCode = nil
+        childCodeError = nil
+    }
+
+    private func checkChildCode() {
+        let code = Self.normalizedChildCode(childCodeInput)
+        guard code.count == 10, !isCheckingChildCode else { return }
+        isCheckingChildCode = true
+        childCodeError = nil
+        Task {
+            do {
+                let valid = try await sync.checkChildInvite(code: code)
+                if valid {
+                    verifiedChildCode = code
+                } else {
+                    verifiedChildCode = nil
+                    childCodeError = AgeGateText.codeMismatch
+                }
+            } catch {
+                verifiedChildCode = nil
+                childCodeError = error.localizedDescription
+            }
+            isCheckingChildCode = false
+        }
     }
 
     /// 로그인 버튼 아래 약관 안내 (목록 행이 아닌 footer라 링크를 각각 누를 수 있음)
@@ -188,6 +386,7 @@ struct AccountSettingsView: View {
 
     private var signInButton: some View {
         Button {
+            guard storeAgeAnswerForSignIn() else { return }
             Task { await sync.signInWithGoogle() }
         } label: {
             HStack(spacing: 12) {
@@ -203,7 +402,7 @@ struct AccountSettingsView: View {
                 Spacer()
             }
         }
-        .disabled(auth.isSigningIn)
+        .disabled(auth.isSigningIn || !canStartSignIn)
         .listRowBackground(Theme.cardBackgroundColor)
     }
 
@@ -213,17 +412,104 @@ struct AccountSettingsView: View {
         if let household = sync.household {
             householdSection(household)
             membersSection(household)
-            inviteSection(household)
+            // 자녀 계정은 초대·참여·나가기를 할 수 없어요 [N10]
+            if !sync.isChildAccount {
+                inviteSection(household)
+            }
+            if sync.isAdultConfirmed {
+                guardianChildrenSection
+            }
         } else if isLoadingHousehold {
             loadingSection
-        } else {
+        } else if !sync.isChildAccount {
             createHouseholdSection
             joinHouseholdSection
         }
         syncStatusSection
-        aiConsentSection
+        if sync.isChildAccount {
+            childAIConsentSection
+            if sync.ageStatus?.canSelfConfirm == true {
+                childSelfConfirmSection
+            }
+        } else {
+            aiConsentSection
+        }
         signOutSection
+        // 자녀도 스스로 계정을 지울 수 있어요 [N10]
         deleteAccountSection
+    }
+
+    // MARK: - 자녀 계정 (보호자 메뉴는 웹으로 연결 [N7])
+
+    private var guardianChildrenSection: some View {
+        Section {
+            if let url = AppConfig.childrenSettingsURL {
+                Link(destination: url) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "figure.and.child.holdinghands")
+                            .frame(width: 24)
+                            .foregroundColor(.primary.opacity(0.8))
+                        Text("자녀 계정")
+                            .foregroundColor(.primary)
+                        Spacer()
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.footnote)
+                            .foregroundColor(Theme.secondaryTextColor)
+                    }
+                }
+                .listRowBackground(Theme.cardBackgroundColor)
+            }
+        } footer: {
+            Text(AgeGateText.guardianChildrenFooter)
+        }
+    }
+
+    /// 자녀 계정: AI 영수증 인식은 보호자가 정함 (토글 대신 안내)
+    private var childAIConsentSection: some View {
+        Section {
+            Text(AgeGateText.childAIByGuardian)
+                .foregroundColor(.primary)
+                .listRowBackground(Theme.cardBackgroundColor)
+        } header: {
+            Text("영수증 인식")
+        }
+    }
+
+    /// 자녀 계정: 만 14세가 되면(can_self_confirm) 직접 확인해 일반 계정으로 바꿈
+    private var childSelfConfirmSection: some View {
+        Section {
+            Button {
+                showingSelfConfirm = true
+            } label: {
+                HStack {
+                    Text(AgeGateText.selfConfirmButton)
+                        .foregroundColor(.primary)
+                    Spacer()
+                    if isSelfConfirming {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isSelfConfirming)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } footer: {
+            Text(AgeGateText.selfConfirmFooter)
+        }
+    }
+
+    private func confirmSelfAge14Plus() {
+        guard !isSelfConfirming else { return }
+        isSelfConfirming = true
+        Task {
+            do {
+                try await sync.confirmAge14Plus()
+                // 일반 계정이 되면 AI 인식 동의를 보호자 기준 대신 본인 동의(my_ai_consent)로 다시 읽습니다.
+                await sync.refreshAIConsent()
+            } catch {
+                errorMessage = Self.ageRuleMessage(for: error) ?? error.localizedDescription
+            }
+            isSelfConfirming = false
+        }
     }
 
     // MARK: - AI 영수증 인식 동의
@@ -415,14 +701,16 @@ struct AccountSettingsView: View {
                     .foregroundColor(Theme.secondaryTextColor)
             }
             .listRowBackground(Theme.cardBackgroundColor)
-            Button(role: .destructive) {
-                requestLeave()
-            } label: {
-                Text("가계부 나가기")
-                    .foregroundColor(.red)
+            if !sync.isChildAccount {
+                Button(role: .destructive) {
+                    requestLeave()
+                } label: {
+                    Text("가계부 나가기")
+                        .foregroundColor(.red)
+                }
+                .disabled(isWorking)
+                .listRowBackground(Theme.cardBackgroundColor)
             }
-            .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
         }
     }
 
@@ -754,7 +1042,7 @@ struct AccountSettingsView: View {
                 if let supabaseError = error as? SupabaseError, supabaseError == .cancelled {
                     // 사용자가 취소한 경우는 알리지 않습니다.
                 } else {
-                    errorMessage = error.localizedDescription
+                    errorMessage = Self.ageRuleMessage(for: error) ?? error.localizedDescription
                 }
             }
             isWorking = false
@@ -771,6 +1059,29 @@ struct AccountSettingsView: View {
 
     static func inviteShareText(_ code: String) -> String {
         "MoneyCheck 가계부 초대 코드: \(code) (7일간 유효)"
+    }
+
+    /// 자녀 초대 코드: 영문 대문자·숫자만 남기고 10자로 자릅니다.
+    static func normalizedChildCode(_ text: String) -> String {
+        let filtered = text.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        return String(filtered.prefix(10))
+    }
+
+    /// 연령·자녀 규칙으로 서버가 거절한 RPC 오류(create_household, join_household, leave_household 등) → 한국어. 해당 없으면 nil
+    static func ageRuleMessage(for error: Error) -> String? {
+        guard let supabaseError = error as? SupabaseError,
+              case let .server(_, code, message) = supabaseError else { return nil }
+        let text = (message + " " + (code ?? "")).lowercased()
+        if text.contains("guardian_has_children") {
+            return AgeGateText.guardianHasChildren
+        }
+        if text.contains("child_not_allowed") {
+            return "자녀 계정은 할 수 없어요. 보호자에게 물어봐 주세요."
+        }
+        if text.contains("age_check_required") {
+            return "만 14세 이상인지 확인한 뒤에 할 수 있어요. 앱을 다시 열어 확인해 주세요."
+        }
+        return nil
     }
 }
 
@@ -984,5 +1295,459 @@ struct AccountDeletionSheet: View {
             lines.append(appleManualRevokeNotice)
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+// MARK: - 만 14세 확인 시트 (docs/CHILD_CONSENT_PLAN.md §3 화면 2·3·7)
+
+/// 연령 확인 시트(닫을 수 없음)와 자녀 첫 안내(1회)를 붙입니다. 앱 첫 화면(MainView)과 계정 화면에서 씁니다.
+/// 둘 다 붙어 있으면 맨 위에 보이는 화면에서만 뜹니다(아래 화면은 이미 다른 시트를 띄우고 있어 뜨지 않음).
+struct AgeGatePresentationModifier: ViewModifier {
+    @Environment(SyncService.self) private var sync
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: ageSheetBinding) {
+                AgeConfirmationSheet()
+            }
+            .alert("안내", isPresented: childIntroBinding) {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text(AgeGateText.childIntro)
+            }
+    }
+
+    /// 시트는 SyncService가 닫습니다(finishAgeSheet). 화면 쪽에서 닫지 않습니다.
+    private var ageSheetBinding: Binding<Bool> {
+        Binding(
+            get: { sync.showsAgeSheet },
+            set: { _ in }
+        )
+    }
+
+    private var childIntroBinding: Binding<Bool> {
+        Binding(
+            get: { sync.showsChildIntro && !sync.showsAgeSheet },
+            set: { presented in
+                if !presented {
+                    sync.markChildIntroShown()
+                }
+            }
+        )
+    }
+}
+
+extension View {
+    /// 연령 확인 시트와 자녀 첫 안내 (AgeGatePresentationModifier)
+    func ageGatePresentations() -> some View {
+        modifier(AgeGatePresentationModifier())
+    }
+}
+
+/// 기존 사용자 연령 확인: 만 14세 이상 → 기록 / 미만 → 자녀 초대 코드 → 가입 / 코드가 없어요 → 두 번 확인 뒤 계정 삭제
+struct AgeConfirmationSheet: View {
+    @Environment(SyncService.self) private var sync
+
+    private enum Step: Equatable {
+        case question
+        case childCode
+        case noCode
+        case childIntro
+    }
+
+    @State private var step: Step = .question
+    @State private var codeInput = ""
+    @State private var isWorking = false
+    @State private var errorMessage: String? = nil
+    @State private var isLoadingHousehold = false
+
+    /// 지금 가계부의 구성 ("코드가 없어요" 안내 문구용)
+    private enum HouseholdKind: Equatable {
+        /// 가계부가 없거나 확인하지 못함
+        case unknown
+        /// 혼자 쓰는 가계부 (계정을 지우면 가계부와 내역도 지워짐)
+        case sole
+        /// 다른 가족이 남는 가계부
+        case shared
+    }
+
+    @State private var householdKind: HouseholdKind = .unknown
+    @State private var showingFinalConfirm = false
+    /// 가계부가 있는 사용자가 보호자의 가계부로 옮기기 전 확인 창
+    @State private var showingMoveConfirm = false
+    @State private var moveConfirmMessage = ""
+    /// 혼자 쓰는 가계부라 옮기면 서버에서 지워짐 → 위험 표시
+    @State private var moveConfirmDestructive = false
+    /// 확인 창에서 "옮기기"를 누르면 보낼 코드
+    @State private var pendingMoveCode: String? = nil
+    /// 로그인 때 확인한 코드를 한 번만 미리 채움
+    @State private var didApplyPrefill = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if sync.ageSheetAccountDeleted {
+                    deletedSection
+                } else {
+                    switch step {
+                    case .question:
+                        questionSection
+                    case .childCode:
+                        childCodeSection
+                    case .noCode:
+                        noCodeSection
+                    case .childIntro:
+                        childIntroSection
+                    }
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Section {
+                            Text(errorMessage)
+                                .font(.subheadline)
+                                .foregroundColor(.red)
+                                .listRowBackground(Theme.cardBackgroundColor)
+                        }
+                    }
+                }
+            }
+            .screenSettingsStyle(title: "만 14세 확인")
+            .alert("내 계정을 지울까요?", isPresented: $showingFinalConfirm) {
+                Button(AgeGateText.deleteMyAccount, role: .destructive) { deleteWithoutCode() }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text("지운 계정은 되돌릴 수 없어요.")
+            }
+            .alert(AgeGateText.moveToGuardianTitle, isPresented: $showingMoveConfirm) {
+                Button(AgeGateText.moveToGuardianButton, role: moveConfirmDestructive ? ButtonRole.destructive : nil) {
+                    if let code = pendingMoveCode {
+                        pendingMoveCode = nil
+                        performClaim(code: code)
+                    }
+                }
+                Button("취소", role: .cancel) { pendingMoveCode = nil }
+            } message: {
+                Text(moveConfirmMessage)
+            }
+        }
+        .interactiveDismissDisabled(true)
+        .onAppear { applyPrefillIfNeeded() }
+        .onChange(of: sync.ageSheetPrefillCode) { _, _ in
+            applyPrefillIfNeeded()
+        }
+    }
+
+    /// 로그인 때 확인한 코드가 있으면(가계부가 있어 자동으로 옮기지 않았거나, 코드가 맞지 않음) 코드 단계로 열고 채웁니다.
+    private func applyPrefillIfNeeded() {
+        guard !didApplyPrefill, let code = sync.ageSheetPrefillCode, !code.isEmpty else { return }
+        didApplyPrefill = true
+        codeInput = AccountSettingsView.normalizedChildCode(code)
+        errorMessage = sync.ageSheetPrefillMessage
+        step = .childCode
+    }
+
+    // MARK: - 단계별 화면
+
+    private var questionSection: some View {
+        Section {
+            Button {
+                confirmAdult()
+            } label: {
+                HStack {
+                    Text(AgeGateText.adultChoice)
+                        .foregroundColor(.primary)
+                    Spacer()
+                    if isWorking {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                errorMessage = nil
+                step = .childCode
+            } label: {
+                Text(AgeGateText.childChoice)
+                    .foregroundColor(.primary)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } header: {
+            Text(AgeGateText.question)
+        } footer: {
+            Text("MoneyCheck를 계속 쓰려면 한 번만 확인해 주세요.")
+        }
+    }
+
+    private var childCodeSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AgeGateText.childGuideTitle)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Text(AgeGateText.childGuideBody)
+                    .font(.subheadline)
+                    .foregroundColor(Theme.secondaryTextColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            .listRowBackground(Theme.cardBackgroundColor)
+            TextField("자녀 초대 코드 10자리", text: $codeInput)
+                .font(.system(.body, design: .monospaced))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .onChange(of: codeInput) { _, value in
+                    let normalized = AccountSettingsView.normalizedChildCode(value)
+                    if normalized != value {
+                        codeInput = normalized
+                    }
+                }
+                .disabled(isWorking)
+                .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                claimWithCode()
+            } label: {
+                HStack {
+                    Text("코드 확인")
+                        .foregroundColor(.primary)
+                    Spacer()
+                    if isWorking {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isWorking || AccountSettingsView.normalizedChildCode(codeInput).count != 10)
+            .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                startNoCode()
+            } label: {
+                Text("코드가 없어요")
+                    .foregroundColor(.primary)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                errorMessage = nil
+                step = .question
+            } label: {
+                Text("돌아가기")
+                    .foregroundColor(Theme.secondaryTextColor)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+        }
+    }
+
+    private var noCodeSection: some View {
+        Section {
+            Text(noCodeMessage)
+                .font(.subheadline)
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+                .listRowBackground(Theme.cardBackgroundColor)
+            Button(role: .destructive) {
+                showingFinalConfirm = true
+            } label: {
+                HStack {
+                    Text(AgeGateText.deleteMyAccount)
+                        .foregroundColor(.red)
+                    Spacer()
+                    if isWorking || isLoadingHousehold {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isWorking || isLoadingHousehold)
+            .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                errorMessage = nil
+                step = .childCode
+            } label: {
+                Text("돌아가기")
+                    .foregroundColor(Theme.secondaryTextColor)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+        }
+    }
+
+    private var noCodeMessage: String {
+        switch householdKind {
+        case .shared:
+            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeOthersRemain
+        case .sole:
+            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeSoleHousehold
+        case .unknown:
+            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeUnknownHousehold
+        }
+    }
+
+    private var childIntroSection: some View {
+        Section {
+            Text(AgeGateText.childIntro)
+                .font(.subheadline)
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+                .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                sync.markChildIntroShown()
+                Task { await sync.finishAgeSheet() }
+            } label: {
+                Text("확인")
+                    .foregroundColor(.primary)
+            }
+            .listRowBackground(Theme.cardBackgroundColor)
+        }
+    }
+
+    private var deletedSection: some View {
+        Section {
+            Text(AgeGateText.signupDenied)
+                .font(.subheadline)
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+                .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                Task { await sync.finishAgeSheet() }
+            } label: {
+                Text("확인")
+                    .foregroundColor(.primary)
+            }
+            .listRowBackground(Theme.cardBackgroundColor)
+        }
+    }
+
+    // MARK: - 동작
+
+    private func confirmAdult() {
+        guard !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            do {
+                try await sync.confirmAge14Plus()
+                isWorking = false
+                await sync.finishAgeSheet()
+            } catch {
+                isWorking = false
+                errorMessage = Self.message(for: error)
+            }
+        }
+    }
+
+    /// "코드 확인": 지금 가계부가 있거나 합쳐질 이 기기의 내역이 있으면 보호자의 가계부로 옮기기 전에 확인 창을 띄우고,
+    /// 둘 다 없으면 바로 가입합니다.
+    private func claimWithCode() {
+        let code = AccountSettingsView.normalizedChildCode(codeInput)
+        guard code.count == 10, !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            let loaded: HouseholdInfo?
+            do {
+                loaded = try await sync.reloadHousehold()
+            } catch {
+                // 가계부가 있는지 모르면 옮기지 않습니다(혼자 쓰던 가계부가 지워질 수 있음).
+                isWorking = false
+                errorMessage = Self.message(for: error)
+                return
+            }
+            let localCount = sync.localTransactionCount
+            let mergesLocalRecords = localCount > 0 && !sync.isLinkedToHousehold
+            guard let current = loaded else {
+                isWorking = false
+                if mergesLocalRecords {
+                    // 가계부는 없지만 이 기기의 내역이 보호자의 가계부에 합쳐짐 → 한 번 확인합니다.
+                    moveConfirmMessage = AgeGateText.localRecordsMergeIntoGuardian(localCount)
+                    moveConfirmDestructive = false
+                    pendingMoveCode = code
+                    showingMoveConfirm = true
+                } else {
+                    performClaim(code: code)
+                }
+                return
+            }
+            let isSole = current.members.count <= 1
+            var message = isSole ? AgeGateText.moveToGuardianSole : AgeGateText.moveToGuardianShared
+            if mergesLocalRecords {
+                message += " " + AgeGateText.localRecordsMergeIntoGuardian(localCount)
+            }
+            moveConfirmMessage = message
+            moveConfirmDestructive = isSole
+            pendingMoveCode = code
+            isWorking = false
+            showingMoveConfirm = true
+        }
+    }
+
+    /// 코드를 직접 적은 경우: 잘못 적어도 계정을 지우지 않도록 deleteIfInvalid: false로 보냅니다.
+    private func performClaim(code: String) {
+        guard code.count == 10, !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            do {
+                let outcome = try await sync.claimChildInvite(code: code, deleteIfInvalid: false, showNoticeInSheet: true)
+                isWorking = false
+                if outcome == .joined {
+                    if sync.hasShownChildIntro {
+                        await sync.finishAgeSheet()
+                    } else {
+                        step = .childIntro
+                    }
+                }
+                // .accountDeleted: sync.ageSheetAccountDeleted가 켜져 안내를 보여 줍니다.
+            } catch {
+                isWorking = false
+                errorMessage = Self.message(for: error)
+            }
+        }
+    }
+
+    private func startNoCode() {
+        errorMessage = nil
+        step = .noCode
+        isLoadingHousehold = true
+        Task {
+            // 확인하지 못하면(오류) 또는 가계부가 없으면 unknown: "혼자 쓰는 가계부라면 …" 문구를 보여 줍니다.
+            let loaded: HouseholdInfo? = (try? await sync.reloadHousehold()) ?? nil
+            if let household = loaded {
+                householdKind = household.members.count <= 1 ? .sole : .shared
+            } else {
+                householdKind = .unknown
+            }
+            isLoadingHousehold = false
+        }
+    }
+
+    /// 두 번 확인한 뒤: child-claim {code: null, deleteIfInvalid: true, confirmDelete: true} → 서버가 계정을 지우면 로그아웃·정리
+    /// confirmDelete: true는 이 경로에서만 보냅니다.
+    private func deleteWithoutCode() {
+        guard !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            do {
+                let outcome = try await sync.claimChildInvite(
+                    code: nil,
+                    deleteIfInvalid: true,
+                    confirmDelete: true,
+                    showNoticeInSheet: true
+                )
+                isWorking = false
+                if outcome == .joined {
+                    await sync.finishAgeSheet()
+                }
+            } catch {
+                isWorking = false
+                errorMessage = Self.message(for: error)
+            }
+        }
+    }
+
+    private static func message(for error: Error) -> String {
+        AccountSettingsView.ageRuleMessage(for: error) ?? error.localizedDescription
     }
 }

@@ -3,6 +3,7 @@
 
 import { useState } from 'react'
 import { FileText, ScanText, ShieldCheck } from 'lucide-react'
+import { CHILD_AI_BY_GUARDIAN, useAgeGate } from '../../data/ageGate'
 import { actions, appMode, useApp } from '../../data/appStore'
 import { aiConsent, isConsentCurrent, useAiConsent } from '../../data/consent'
 import { AI_CONSENT_AGREE, AI_CONSENT_POINTS, AI_CONSENT_TITLE } from '../../legal/consentText'
@@ -19,6 +20,8 @@ export function SettingsPrivacyGroup() {
   const status = useAiConsent((s) => s.status)
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(false)
+  // Child account: the guardian decides (set in the guardian's 자녀 계정 page), so no toggle here.
+  const childAi = useAgeGate((s) => (s.status === 'child' ? (s.child?.aiConsent === true ? 'on' : 'off') : null))
 
   const save = async (next: boolean) => {
     setSaving(true)
@@ -46,19 +49,23 @@ export function SettingsPrivacyGroup() {
   return (
     <>
       <SettingsGroup title="개인정보 및 약관" footer="AI 영수증 인식을 끄면 사진을 이 기기 안에서만 읽어요.">
-        <SettingsRow
-          icon={ScanText}
-          title="AI 영수증 인식"
-          subtitle={subtitle}
-          trailing={
-            <SettingsToggle
-              label="AI 영수증 인식"
-              checked={available && granted}
-              disabled={!available || saving || status === 'loading'}
-              onChange={onToggle}
-            />
-          }
-        />
+        {childAi ? (
+          <SettingsRow icon={ScanText} title="AI 영수증 인식" subtitle={CHILD_AI_BY_GUARDIAN} value={childAi === 'on' ? '켜짐' : '꺼짐'} />
+        ) : (
+          <SettingsRow
+            icon={ScanText}
+            title="AI 영수증 인식"
+            subtitle={subtitle}
+            trailing={
+              <SettingsToggle
+                label="AI 영수증 인식"
+                checked={available && granted}
+                disabled={!available || saving || status === 'loading'}
+                onChange={onToggle}
+              />
+            }
+          />
+        )}
         <SettingsRow icon={FileText} title="이용약관" href={LEGAL_PATHS.terms} />
         <SettingsRow icon={ShieldCheck} title="개인정보처리방침" href={LEGAL_PATHS.privacy} />
       </SettingsGroup>

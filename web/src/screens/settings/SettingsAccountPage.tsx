@@ -1,8 +1,8 @@
 // 계정 및 가족 공유: signed-in user, household + members, invite code, join another household,
 // leave, sign out, delete account. Demo mode shows everything disabled.
 
-import { useState } from 'react'
-import { Copy, DoorOpen, House, LogOut, Ticket, TriangleAlert, UserX } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Baby, Copy, DoorOpen, House, LogOut, Ticket, TriangleAlert, UserCheck, UserX } from 'lucide-react'
 import {
   ACCOUNT_DELETE_CONFIRM,
   ACCOUNT_DELETED_MESSAGE,
@@ -11,7 +11,6 @@ import {
   appleReturnUrl,
   browserSessionStorage,
   clearPendingDelete,
-  dropLocalAuthSession,
   isReopenRequested,
   currentAppleRefreshToken,
   forgetAppleRefreshToken,
@@ -19,15 +18,14 @@ import {
   isDeleteConfirmText,
   needsManualAppleUnlink,
   requestAccountDelete,
-  setDeletedNotice,
   startPendingDelete,
 } from '../../data/accountDelete'
+import { signOutDeletedAccount } from '../../data/accountCleanup'
+import { ageGate, useAgeGate, useIsChild } from '../../data/ageGate'
 import { actions, useApp } from '../../data/appStore'
 import { currentSession, signInWithApple, signOut } from '../../data/auth'
 import { aiConsent } from '../../data/consent'
 import type { HouseholdMember } from '../../data/household'
-import { browserStorage } from '../../data/storage'
-import { AUTH_STORAGE_KEY } from '../../data/supabase'
 import { copyText } from './settingsDom'
 import { SettingsConfirm, SettingsDialog, SettingsGroup, SettingsPageHeader, SettingsRow } from './SettingsUI'
 import { formatInviteExpiry, isInviteExpired } from './settingsUtil'
@@ -36,7 +34,7 @@ import styles from './Settings.module.css'
 const DEMO_NOTICE = '데모 모드에서는 사용할 수 없어요'
 const CODE_LENGTH = 8
 
-type Confirming = 'join' | 'leave' | 'logout' | null
+type Confirming = 'join' | 'leave' | 'logout' | 'graduate' | null
 
 // The server deletes a household once its last member leaves it (or moves to another household).
 const SOLE_MEMBER_LEAVE_WARNING = '혼자 남은 가계부라 나가면 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요.'
@@ -111,15 +109,10 @@ function AccountDeleteDialog({
       clearPendingDelete(browserSessionStorage())
       const lines = [ACCOUNT_DELETED_MESSAGE]
       if (needsManualAppleUnlink(appleUser, result)) lines.push(APPLE_MANUAL_UNLINK_MESSAGE)
-      setDeletedNotice(lines)
       // Same cleanup as logging out: this browser's 가계부 data goes, then the local session.
       // Even if supabase signOut fails, the stored session is removed so we are not left signed in.
-      await dropLocalAuthSession(signOut, browserStorage(), AUTH_STORAGE_KEY)
-      const state = actions()
-      state.setSession(null)
-      state.reset()
-      aiConsent.setUser(null)
-      // The login screen shows ACCOUNT_DELETED_MESSAGE (+ the Apple unlink line) from setDeletedNotice.
+      // The login screen shows ACCOUNT_DELETED_MESSAGE (+ the Apple unlink line).
+      await signOutDeletedAccount(lines)
     } catch (err) {
       setBusy(false)
       setError(err instanceof AccountDeleteError ? err.message : '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
@@ -195,8 +188,12 @@ function memberName(member: HouseholdMember): string {
   return member.displayName ?? member.email ?? '이름 없음'
 }
 
-export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
+export function SettingsAccountPage({ onBack, onOpenChildren }: { onBack: () => void; onOpenChildren?: () => void }) {
   const demo = useApp((s) => s.mode === 'demo')
+  // Child accounts (만 14세 미만) cannot invite, join another 가계부 or leave (docs/CHILD_CONSENT_PLAN.md N10).
+  const child = useIsChild()
+  // A child past the month they turned 14 may switch to a normal account (confirm_age_14_plus).
+  const canSelfConfirm = useAgeGate((s) => s.status === 'child' && s.canSelfConfirm)
   const session = useApp((s) => s.session)
   const household = useApp((s) => s.household)
   const [code, setCode] = useState<string | null>(null)
@@ -207,6 +204,11 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
   const [openedAt] = useState(() => Date.now())
   // Back from Apple re-authentication (useAccountDeleteReturn): open the deletion confirm right away.
   const [deleting, setDeleting] = useState<'closed' | 'open' | 'appleReturned'>(() => (isReopenRequested() ? 'appleReturned' : 'closed'))
+
+  // Keep the age status current while this page is open (canSelfConfirm changes on the 1st of a month).
+  useEffect(() => {
+    if (!demo) void ageGate.refresh()
+  }, [demo])
 
   const userId = session?.user.id?.toLowerCase() ?? null
   // Leaving (or joining another household, which also leaves this one) as the last member strands it.
@@ -248,6 +250,11 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
         }
       } else if (what === 'leave') {
         await actions().leaveHousehold()
+      } else if (what === 'graduate') {
+        const result = await ageGate.confirmAdult()
+        if (!result.ok) throw new Error('message' in result ? result.message : '지금은 확인할 수 없어요. 잠시 후 다시 시도해 주세요.')
+        await Promise.all([ageGate.refresh(), aiConsent.refresh()])
+        actions().showToast('일반 계정으로 바뀌었어요')
       } else {
         await signOut()
       }
@@ -295,6 +302,24 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
         </SettingsGroup>
       )}
 
+      {child && canSelfConfirm && !demo && (
+        <SettingsGroup footer="만 14세가 지나면 보호자 동의 없이 직접 쓸 수 있어요.">
+          <SettingsRow
+            icon={UserCheck}
+            title="만 14세가 됐어요"
+            subtitle="직접 확인하면 일반 계정으로 바뀌어요."
+            onClick={() => setConfirming('graduate')}
+          />
+        </SettingsGroup>
+      )}
+
+      {!child && !demo && household && onOpenChildren && (
+        <SettingsGroup footer="만 14세 미만 자녀는 보호자가 동의한 뒤 자녀 초대 코드로 가입해요.">
+          <SettingsRow icon={Baby} title="자녀 계정" onClick={onOpenChildren} />
+        </SettingsGroup>
+      )}
+
+      {!child && (
       <SettingsGroup
         title="가족 초대"
         padded
@@ -321,7 +346,9 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
           </button>
         </div>
       </SettingsGroup>
+      )}
 
+      {!child && (
       <SettingsGroup
         title="초대 코드로 다른 가계부에 참여"
         padded
@@ -356,9 +383,12 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
           </button>
         </div>
       </SettingsGroup>
+      )}
 
       <SettingsGroup footer={demo ? DEMO_NOTICE : undefined}>
-        <SettingsRow icon={DoorOpen} title="가계부 나가기" danger chevron={false} disabled={demo} onClick={() => setConfirming('leave')} />
+        {!child && (
+          <SettingsRow icon={DoorOpen} title="가계부 나가기" danger chevron={false} disabled={demo} onClick={() => setConfirming('leave')} />
+        )}
         <SettingsRow icon={LogOut} title="로그아웃" chevron={false} disabled={demo} onClick={() => setConfirming('logout')} />
       </SettingsGroup>
 
@@ -400,6 +430,17 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
           appleReturned={deleting === 'appleReturned'}
           userId={userId}
           onClose={() => setDeleting('closed')}
+        />
+      )}
+      {confirming === 'graduate' && (
+        <SettingsConfirm
+          title="일반 계정으로 바꿀까요?"
+          message="만 14세 이상이 맞으면 확인을 눌러 주세요. 바꾸면 보호자의 자녀 계정 목록에서 빠지고, 가계부와 내역은 그대로 남아요. 되돌릴 수 없어요."
+          confirmLabel={busy ? '확인 중…' : '만 14세 이상이에요'}
+          destructive={false}
+          busy={busy}
+          onConfirm={() => void run('graduate')}
+          onCancel={() => !busy && setConfirming(null)}
         />
       )}
       {confirming === 'logout' && (

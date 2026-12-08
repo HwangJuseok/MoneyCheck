@@ -37,6 +37,8 @@ import AuthenticationServices
 // - 가계부 나가기: `try await sync.leaveHousehold()` → LeaveOutcome (로그아웃과 같은 방식으로 .pendingRemains면 확인 후 force: true)
 // - "지금 동기화": `Task { await sync.syncNow() }`
 // - SupabaseConfig.isConfigured == false면 status가 .notConfigured이고 아무 요청도 하지 않습니다.
+// - 만 14세 확인(docs/CHILD_CONSENT_PLAN.md §3): 로그인 버튼 전에 `sync.storeAgeGateAnswer(isAdult:code:)`.
+//   로그인 직후와 앱이 켜질 때 my_age_status를 확인하고, 기존 사용자는 `showsAgeSheet`로 연령 확인 시트를 띄웁니다.
 
 /// 동기화 상태 (docs/SYNC_CONTRACT.md §5 상태)
 nonisolated enum SyncStatus: Equatable {
@@ -109,6 +111,8 @@ nonisolated enum AccountDeletionError: LocalizedError, Equatable {
                 return "계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요."
             case "delete_unavailable":
                 return "지금은 계정을 삭제할 수 없어요. 잠시 후 다시 시도해 주세요."
+            case "guardian_has_children":
+                return AgeGateText.guardianHasChildren
             default:
                 if status == 401 {
                     return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
@@ -160,8 +164,54 @@ final class SyncService {
     private(set) var lastSyncedAt: Date? = nil
     /// 영수증 AI 인식 동의 (서버 my_ai_consent, 현재 문구 버전 기준). nil = 아직 모름(로그아웃·조회 실패 포함)
     private(set) var aiConsentGranted: Bool? = nil
-    /// 이 기기에서 AI 인식을 거절했는지 (UserDefaults mc.aiConsentDeclined). true면 묻지 않고 기기 안에서만 읽습니다.
-    private(set) var aiConsentDeclined = false
+    /// 이 기기에서 AI 인식을 거절했는지 (UserDefaults mc.aiConsentDeclined)
+    private(set) var aiConsentDeclinedOnDevice = false
+
+    /// AI 인식을 쓰지 않는지. true면 묻지 않고 기기 안에서만 읽습니다.
+    /// 자녀 계정은 이 기기의 거절 표시 대신 보호자의 AI 동의(my_age_status.child.ai_consent)를 따릅니다.
+    var aiConsentDeclined: Bool {
+        if isChildAccount {
+            return ageStatus?.child?.aiConsent != true
+        }
+        return aiConsentDeclinedOnDevice
+    }
+
+    // MARK: 만 14세 확인 (docs/CHILD_CONSENT_PLAN.md §3)
+
+    /// 서버 연령 상태 (my_age_status). nil = 아직 모름(로그아웃·조회 실패 포함)
+    private(set) var ageStatus: AgeStatusDTO? = nil
+    /// 연령 확인 시트를 띄워야 함 (기존 사용자, 또는 로그인 때 코드가 맞지 않음). 시트가 finishAgeSheet()로 닫습니다.
+    private(set) var isAgeSheetPresented = false
+    /// 연령 확인 중 보호자 허락이 없어 계정이 지워짐 → 시트가 안내를 보여 준 뒤 닫습니다.
+    private(set) var ageSheetAccountDeleted = false
+    /// 자녀 첫 안내(1회)를 띄워야 함
+    private(set) var showsChildIntro = false
+    /// 로그인 화면 안내 (보호자 허락이 없어 가입하지 못했을 때). 다음 로그인 때 지웁니다.
+    private(set) var ageGateNotice: String? = nil
+    /// 연령 확인 시트를 자녀 초대 코드 단계로 열 때 미리 채울 코드 (로그인 때 확인한 코드). finishAgeSheet·로그아웃 때 지웁니다.
+    private(set) var ageSheetPrefillCode: String? = nil
+    /// 미리 채운 코드와 함께 보여 줄 안내 (예: 코드가 맞지 않아요). nil이면 안내 없음
+    private(set) var ageSheetPrefillMessage: String? = nil
+
+    /// 자녀 계정(만 14세 미만, 보호자 동의로 가입)인지
+    var isChildAccount: Bool {
+        ageStatus?.isChild == true
+    }
+
+    /// 만 14세 이상으로 확인된 계정인지
+    var isAdultConfirmed: Bool {
+        ageStatus?.isAdult == true
+    }
+
+    /// 연령 확인 시트를 지금 보여 줄지 (로그인돼 있거나, 계정이 지워져 안내를 보여 주는 중)
+    var showsAgeSheet: Bool {
+        isAgeSheetPresented && (auth.isSignedIn || ageSheetAccountDeleted)
+    }
+
+    /// 자녀 첫 안내를 이미 보여 줬는지 (이 기기 기준)
+    var hasShownChildIntro: Bool {
+        UserDefaults.standard.bool(forKey: Self.childIntroShownDefaultsKey)
+    }
 
     /// 진행 중인지 (버튼 비활성화 등)
     var isSyncing: Bool {
@@ -219,6 +269,10 @@ final class SyncService {
     @ObservationIgnored private var debounceTask: Task<Void, Never>? = nil
     @ObservationIgnored private var runningSync: Task<Void, Never>? = nil
     @ObservationIgnored private var rerunRequested = false
+    /// 로그인 직후·앱 시작 때 연령 확인을 처리하는 중 (이 동안 동기화하지 않음)
+    @ObservationIgnored private var ageGateRunning = false
+    /// 이번 실행에서 연령 상태를 확인했는지 (RPC가 실패해도 true: 이번 실행은 통과, 다음 실행 때 다시)
+    @ObservationIgnored private var ageCheckedThisLaunch = false
 
     /// UserDefaults: 마지막 pull 기준 시각 (epoch ms)
     static let cursorDefaultsKey = "mc.sync.cursor"
@@ -240,12 +294,22 @@ final class SyncService {
     static let cursorSafetyMarginMs = 10_000
     /// UserDefaults: 이 기기에서 AI 인식을 거절함 (Bool)
     static let aiConsentDeclinedDefaultsKey = "mc.aiConsentDeclined"
+    /// UserDefaults: 로그인 화면에서 고른 연령 ("adult" | "child"). 로그인 처리 뒤 지웁니다.
+    static let ageGateAnswerDefaultsKey = "mc.ageGate.answer"
+    /// UserDefaults: 로그인 화면에서 확인한 자녀 초대 코드 (10자리). 로그인 처리 뒤 지웁니다.
+    static let ageGateCodeDefaultsKey = "mc.ageGate.code"
+    /// UserDefaults: 로그인 화면에서 연령을 고른 시각 (Date().timeIntervalSince1970, Double). 로그인 처리 뒤 지웁니다.
+    static let ageGateAtDefaultsKey = "mc.ageGate.at"
+    /// 저장한 연령 선택을 믿는 시간 (초). 이보다 오래됐거나 시각이 없으면 버리고 연령 확인 시트로 다시 묻습니다.
+    static let ageGateAnswerMaxAgeSeconds: TimeInterval = 30 * 60
+    /// UserDefaults: 자녀 첫 안내를 보여 줬는지 (Bool)
+    static let childIntroShownDefaultsKey = "mc.childIntroShown"
 
     init(viewModel: BudgetViewModel, auth: AuthService) {
         self.viewModel = viewModel
         self.auth = auth
         self.rest = SupabaseREST(auth: auth)
-        aiConsentDeclined = UserDefaults.standard.bool(forKey: Self.aiConsentDeclinedDefaultsKey)
+        aiConsentDeclinedOnDevice = UserDefaults.standard.bool(forKey: Self.aiConsentDeclinedDefaultsKey)
         if !SupabaseConfig.isConfigured {
             status = .notConfigured
         } else if !auth.isSignedIn {
@@ -347,6 +411,8 @@ final class SyncService {
         case .active:
             start()
             Task { [weak self] in
+                // 이번 실행에서 처음이면 연령 상태부터 확인합니다(가계부를 받기 전).
+                await self?.checkAgeStatusIfNeeded()
                 await self?.syncNow()
             }
         case .background:
@@ -370,19 +436,34 @@ final class SyncService {
 
     // MARK: - 로그인 편의
 
-    /// Google 로그인 → 가계부 확인 → 동기화
+    /// Google 로그인 → 연령 확인 → 가계부 확인 → 동기화
     func signInWithGoogle() async {
+        // 로그인 직후 연령 확인을 마치기 전에는 주기 동기화가 가계부를 받지 않게 합니다.
+        ageGateRunning = true
         await auth.signInWithGoogle()
-        guard auth.isSignedIn else { return }
-        await refreshHousehold()
-        await syncNow()
-        await refreshAIConsent()
+        await continueAfterSignIn()
     }
 
-    /// Apple 로그인(SignInWithAppleButton 결과) → 가계부 확인 → 동기화. Google 로그인 뒤와 같은 순서입니다.
+    /// Apple 로그인(SignInWithAppleButton 결과) → 연령 확인 → 가계부 확인 → 동기화. Google 로그인 뒤와 같은 순서입니다.
     func completeAppleSignIn(_ result: Result<ASAuthorization, Error>) async {
+        ageGateRunning = true
         await auth.completeAppleSignIn(result)
-        guard auth.isSignedIn else { return }
+        await continueAfterSignIn()
+    }
+
+    /// 로그인 뒤 공통: 연령 확인(가계부 로드 전) → 가계부 확인 → 동기화 → AI 동의 확인
+    private func continueAfterSignIn() async {
+        guard auth.isSignedIn else {
+            ageGateRunning = false
+            return
+        }
+        ageGateNotice = nil
+        isAgeSheetPresented = false
+        ageSheetAccountDeleted = false
+        clearAgeSheetPrefill()
+        let proceed = await processAgeGate(fromLaunch: false)
+        ageGateRunning = false
+        guard proceed, auth.isSignedIn else { return }
         await refreshHousehold()
         await syncNow()
         await refreshAIConsent()
@@ -414,6 +495,13 @@ final class SyncService {
         viewModel.selectGroupTab(BudgetViewModel.allGroupKey)
         household = nil
         aiConsentGranted = nil
+        ageStatus = nil
+        showsChildIntro = false
+        // 계정이 지워져 연령 확인 시트가 안내를 보여 주는 중이면 시트는 그대로 둡니다(시트가 닫음).
+        if !ageSheetAccountDeleted {
+            isAgeSheetPresented = false
+        }
+        clearAgeSheetPrefill()
         status = SupabaseConfig.isConfigured ? .needsLogin : .notConfigured
         return .signedOut
     }
@@ -466,6 +554,17 @@ final class SyncService {
             aiConsentGranted = nil
             return false
         }
+        if isChildAccount {
+            // 자녀는 본인 동의 대신 보호자가 정한 AI 동의를 따릅니다(my_age_status.child.ai_consent).
+            if let state = try? await fetchAgeStatus() {
+                applyAgeStatus(state)
+            }
+            if isChildAccount {
+                let granted = ageStatus?.child?.aiConsent == true
+                aiConsentGranted = granted
+                return granted
+            }
+        }
         do {
             let data = try await rest.rpcRaw("my_ai_consent")
             let granted = Self.isCurrentConsent(Self.decodeConsent(data))
@@ -493,7 +592,7 @@ final class SyncService {
 
     /// 이 기기에서 AI 인식을 거절했는지 기록합니다 (true면 다시 묻지 않고 기기 안에서만 읽음).
     func setAIConsentDeclinedOnDevice(_ declined: Bool) {
-        aiConsentDeclined = declined
+        aiConsentDeclinedOnDevice = declined
         if declined {
             UserDefaults.standard.set(true, forKey: Self.aiConsentDeclinedDefaultsKey)
         } else {
@@ -520,6 +619,333 @@ final class SyncService {
         guard let state, state.granted else { return false }
         guard let version = state.version else { return true }
         return version >= AppConfig.aiConsentVersion
+    }
+
+    // MARK: - 만 14세 확인 (docs/CHILD_CONSENT_PLAN.md §3)
+
+    /// 로그인 화면에서 고른 연령을 로그인 전에 저장합니다. (로그인 처리 뒤 processAgeGate가 지움)
+    /// - Parameter code: 만 14세 미만이면 확인한 자녀 초대 코드, 아니면 nil
+    func storeAgeGateAnswer(isAdult: Bool, code: String?) {
+        let defaults = UserDefaults.standard
+        defaults.set(isAdult ? "adult" : "child", forKey: Self.ageGateAnswerDefaultsKey)
+        defaults.set(Date().timeIntervalSince1970, forKey: Self.ageGateAtDefaultsKey)
+        if !isAdult, let code, !code.isEmpty {
+            defaults.set(code, forKey: Self.ageGateCodeDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: Self.ageGateCodeDefaultsKey)
+        }
+    }
+
+    private func clearStoredAgeGate() {
+        UserDefaults.standard.removeObject(forKey: Self.ageGateAnswerDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: Self.ageGateCodeDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: Self.ageGateAtDefaultsKey)
+    }
+
+    /// 저장한 연령 선택이 30분 안에 고른 것인지. 시각이 없거나(이전 버전) 오래됐거나 앞날이면 false
+    private static func isStoredAgeGateFresh() -> Bool {
+        guard let storedAt = UserDefaults.standard.object(forKey: ageGateAtDefaultsKey) as? Double else {
+            return false
+        }
+        let elapsed = Date().timeIntervalSince1970 - storedAt
+        // 기기 시각이 조금 흔들릴 수 있어 앞날은 1분까지만 봐줍니다.
+        return elapsed >= -60 && elapsed <= ageGateAnswerMaxAgeSeconds
+    }
+
+    /// 연령 확인 시트를 자녀 초대 코드 단계로 열고 코드를 미리 채웁니다.
+    private func presentAgeSheetWithCode(_ code: String, message: String?) {
+        ageSheetPrefillCode = code
+        ageSheetPrefillMessage = message
+        isAgeSheetPresented = true
+    }
+
+    private func clearAgeSheetPrefill() {
+        ageSheetPrefillCode = nil
+        ageSheetPrefillMessage = nil
+    }
+
+    /// 앱이 켜질 때(active) 이번 실행에서 한 번: 로그인돼 있으면 연령 상태를 확인합니다.
+    func checkAgeStatusIfNeeded() async {
+        guard !ageCheckedThisLaunch, !ageGateRunning, SupabaseConfig.isConfigured, auth.isSignedIn else { return }
+        ageGateRunning = true
+        _ = await processAgeGate(fromLaunch: true)
+        ageGateRunning = false
+    }
+
+    /// 연령 확인 (가계부 로드 전).
+    /// - unknown + 저장 adult → confirm_age_14_plus
+    /// - unknown + 저장 child + 가계부 없음 → child-claim {code, deleteIfInvalid: true} (계정이 지워지면 로그아웃·정리)
+    /// - unknown + 저장 child + 가계부 있음(또는 확인 실패) → 자동으로 옮기지 않고 코드를 채운 연령 확인 시트
+    /// - unknown + 저장 없음(기존 사용자) 또는 저장한 선택이 30분보다 오래됨 → 연령 확인 시트
+    /// - my_age_status 실패 → 이번 실행은 통과(저장한 선택은 남겨 다음에 다시)
+    /// - Returns: 가계부 확인·동기화를 이어가도 되는지
+    private func processAgeGate(fromLaunch: Bool) async -> Bool {
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else { return false }
+        ageCheckedThisLaunch = true
+
+        let state: AgeStatusDTO
+        do {
+            state = try await fetchAgeStatus()
+        } catch {
+            print("my_age_status failed: \(error)")
+            return true
+        }
+        applyAgeStatus(state)
+        if state.isAdult {
+            clearStoredAgeGate()
+            isAgeSheetPresented = false
+            return true
+        }
+        if state.isChild {
+            clearStoredAgeGate()
+            isAgeSheetPresented = false
+            presentChildIntroIfNeeded()
+            return true
+        }
+
+        var answer = UserDefaults.standard.string(forKey: Self.ageGateAnswerDefaultsKey)
+        var storedCode = UserDefaults.standard.string(forKey: Self.ageGateCodeDefaultsKey)
+        if answer != nil, !Self.isStoredAgeGateFresh() {
+            // 30분보다 오래된 선택(또는 시각이 없는 선택)은 다른 사람이 고른 것일 수 있어 버리고 시트로 다시 묻습니다.
+            clearStoredAgeGate()
+            answer = nil
+            storedCode = nil
+        }
+
+        if answer == "adult" {
+            do {
+                try await confirmAge14Plus()
+                clearStoredAgeGate()
+            } catch {
+                // 저장한 선택은 남겨 다음 실행 때 다시 시도합니다.
+                print("confirm_age_14_plus failed: \(error)")
+            }
+            return true
+        }
+
+        if answer == "child" {
+            guard let code = storedCode, !code.isEmpty else {
+                // 코드 없이 계정을 지우는 일은 시트에서 두 번 확인한 뒤에만 합니다.
+                clearStoredAgeGate()
+                isAgeSheetPresented = true
+                return false
+            }
+            // 이미 가계부가 있으면 자동으로 옮기지 않습니다(혼자 쓰던 가계부가 지워질 수 있음).
+            // 시트에서 코드를 미리 채워 두고, 옮기기 전에 한 번 더 확인받습니다.
+            // my_household를 읽지 못해도 가계부가 있는지 모르므로 같은 방식으로 시트를 엽니다.
+            let existingHousehold: HouseholdInfo?
+            do {
+                existingHousehold = try await fetchHousehold()
+            } catch {
+                print("my_household before child-claim failed: \(error)")
+                clearStoredAgeGate()
+                presentAgeSheetWithCode(code, message: nil)
+                return false
+            }
+            if let existingHousehold {
+                household = existingHousehold
+                clearStoredAgeGate()
+                presentAgeSheetWithCode(code, message: nil)
+                return false
+            }
+            do {
+                let outcome = try await claimChildInvite(code: code, deleteIfInvalid: true, showNoticeInSheet: fromLaunch)
+                clearStoredAgeGate()
+                if outcome == .joined {
+                    presentChildIntroIfNeeded()
+                    return true
+                }
+                return false
+            } catch let error as ChildClaimError {
+                if error.isInvalidCode {
+                    // 계정은 지워지지 않음(delete_confirm_required 포함) → 시트에 코드를 채워 두고 다시 받습니다.
+                    clearStoredAgeGate()
+                    presentAgeSheetWithCode(code, message: AgeGateText.codeMismatch)
+                    return false
+                }
+                if error.isAlreadyAdult {
+                    clearStoredAgeGate()
+                    if let fresh = try? await fetchAgeStatus() {
+                        applyAgeStatus(fresh)
+                    }
+                    return true
+                }
+                // 서버 오류 등: 이번 실행은 통과, 저장한 코드로 다음 실행 때 다시
+                print("child-claim failed: \(error)")
+                return true
+            } catch {
+                print("child-claim failed: \(error)")
+                return true
+            }
+        }
+
+        // 저장된 선택 없음(기존 사용자) → 연령 확인 시트
+        isAgeSheetPresented = true
+        return false
+    }
+
+    /// 연령 상태를 반영합니다. 자녀면 AI 인식 동의도 보호자 기준으로 맞춥니다.
+    private func applyAgeStatus(_ state: AgeStatusDTO) {
+        ageStatus = state
+        if state.isChild {
+            aiConsentGranted = state.child?.aiConsent == true
+        }
+    }
+
+    private func fetchAgeStatus() async throws -> AgeStatusDTO {
+        let data = try await rest.rpcRaw("my_age_status")
+        guard let state = Self.decodeAgeStatus(data) else {
+            throw SupabaseError.decoding("my_age_status")
+        }
+        return state
+    }
+
+    /// 응답 JSON(객체, 또는 한 행짜리 배열) → 연령 상태. 읽을 수 없거나 status가 알 수 없는 값이면 nil
+    private static func decodeAgeStatus(_ data: Data) -> AgeStatusDTO? {
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        var parsed: AgeStatusDTO? = nil
+        if let state = try? JSONDecoder().decode(AgeStatusDTO.self, from: data) {
+            parsed = state
+        } else if let rows = try? JSONDecoder().decode([AgeStatusDTO].self, from: data) {
+            parsed = rows.first
+        }
+        guard let state = parsed, state.isKnownStatus else { return nil }
+        return state
+    }
+
+    /// 연령 상태(my_age_status)를 다시 읽습니다. 실패하면 그대로 둡니다(던지지 않음).
+    func refreshAgeStatus() async {
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else { return }
+        do {
+            let state = try await fetchAgeStatus()
+            applyAgeStatus(state)
+        } catch {
+            print("my_age_status failed: \(error)")
+        }
+    }
+
+    /// my_household를 다시 읽어 household에 담고 돌려줍니다. 가계부가 없으면 nil.
+    /// refreshHousehold와 달리 실패를 던져서, 화면이 "가계부가 없음"과 "확인하지 못함"을 구분할 수 있습니다.
+    /// - Throws: SupabaseError(.offline 등)
+    @discardableResult
+    func reloadHousehold() async throws -> HouseholdInfo? {
+        try ensureSignedIn()
+        let info = try await fetchHousehold()
+        household = info
+        return info
+    }
+
+    /// 만 14세 이상 확인을 서버에 기록합니다 (confirm_age_14_plus, source "ios").
+    /// - Throws: SupabaseError (자녀 계정이면 child_not_allowed)
+    func confirmAge14Plus() async throws {
+        try ensureSignedIn()
+        let data = try await rest.rpcRaw("confirm_age_14_plus", params: ConfirmAgeParams(source: "ios"))
+        if let state = Self.decodeAgeStatus(data) {
+            applyAgeStatus(state)
+        } else if let fresh = try? await fetchAgeStatus() {
+            applyAgeStatus(fresh)
+        }
+    }
+
+    /// 자녀 초대 코드가 쓸 수 있는 코드인지 확인합니다 (`POST /api/child-invite-check`, 로그인 없이).
+    /// - Throws: ChildClaimError(서버 오류), SupabaseError(.offline 등)
+    func checkChildInvite(code: String) async throws -> Bool {
+        guard let url = AppConfig.childInviteCheckURL else { throw ChildClaimError.unavailable }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(ChildInviteCheckRequestDTO(code: code))
+
+        let (data, http) = try await SupabaseREST.perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            let errorBody = try? JSONDecoder().decode(ChildClaimErrorDTO.self, from: data)
+            throw ChildClaimError.server(status: http.statusCode, code: errorBody?.code, message: errorBody?.error)
+        }
+        guard let decoded = try? JSONDecoder().decode(ChildInviteCheckResponseDTO.self, from: data) else {
+            throw SupabaseError.invalidResponse
+        }
+        return decoded.valid
+    }
+
+    /// 자녀 초대 코드로 가입을 마칩니다 (`POST /api/child-claim`, Bearer).
+    /// 서버가 계정을 지웠으면(403 child_invite_required + accountDeleted) 로그아웃(force)과 같은 방식으로 정리하고
+    /// 로그인 화면 안내(ageGateNotice)를 남긴 뒤 `.accountDeleted`를 돌려줍니다.
+    /// - Parameters:
+    ///   - code: 자녀 초대 코드. 코드가 없어요 → nil (deleteIfInvalid와 함께 계정 삭제)
+    ///   - confirmDelete: 가계부 구성원인데 코드가 없거나 맞지 않을 때 정말 지울지. 시트에서 "코드가 없어요"를 두 번 확인한 경우에만 true.
+    ///     false면 서버가 지우지 않고 409 delete_confirm_required를 돌려줍니다(isInvalidCode로 취급).
+    ///   - showNoticeInSheet: 계정이 지워지면 연령 확인 시트에 안내를 보여 줄지
+    /// - Throws: ChildClaimError(invalid_code, delete_confirm_required, already_adult 등), SupabaseError(.offline 등)
+    @discardableResult
+    func claimChildInvite(code: String?, deleteIfInvalid: Bool, confirmDelete: Bool = false, showNoticeInSheet: Bool = false) async throws -> ChildClaimOutcome {
+        try ensureSignedIn()
+        guard let url = AppConfig.childClaimURL else { throw ChildClaimError.unavailable }
+        let token = try await auth.validAccessToken()
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 40
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(
+            ChildClaimRequestDTO(code: code, deleteIfInvalid: deleteIfInvalid, confirmDelete: confirmDelete)
+        )
+
+        let (data, http) = try await SupabaseREST.perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            let errorBody = try? JSONDecoder().decode(ChildClaimErrorDTO.self, from: data)
+            if errorBody?.accountDeleted == true {
+                await handleAccountDeletedByAgeGate(showInSheet: showNoticeInSheet || isAgeSheetPresented)
+                return .accountDeleted
+            }
+            print("child-claim failed: \(http.statusCode) \(errorBody?.code ?? "-")")
+            throw ChildClaimError.server(status: http.statusCode, code: errorBody?.code, message: errorBody?.error)
+        }
+        if let fresh = try? await fetchAgeStatus() {
+            applyAgeStatus(fresh)
+        }
+        return .joined
+    }
+
+    /// 보호자 허락이 없어 서버가 계정을 지운 뒤: 저장한 선택을 지우고 로그아웃(force)과 같은 정리를 합니다.
+    private func handleAccountDeletedByAgeGate(showInSheet: Bool) async {
+        clearStoredAgeGate()
+        if showInSheet {
+            // signOut 전에 표시해야 시트가 닫히지 않고 안내를 보여 줍니다.
+            ageSheetAccountDeleted = true
+            isAgeSheetPresented = true
+        }
+        // 서버 계정은 이미 지워졌으므로 올리지 못한 변경이 있어도 확인 없이 로그아웃합니다.
+        _ = await signOut(force: true)
+        ageGateNotice = AgeGateText.signupDenied
+    }
+
+    /// 연령 확인 시트를 닫고, 로그인돼 있으면 가계부 확인·동기화를 이어갑니다.
+    func finishAgeSheet() async {
+        isAgeSheetPresented = false
+        ageSheetAccountDeleted = false
+        clearAgeSheetPrefill()
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else { return }
+        await refreshHousehold()
+        await syncNow()
+        await refreshAIConsent()
+    }
+
+    private func presentChildIntroIfNeeded() {
+        if !hasShownChildIntro {
+            showsChildIntro = true
+        }
+    }
+
+    /// 자녀 첫 안내를 봤다고 기록합니다 (다시 띄우지 않음).
+    func markChildIntroShown() {
+        showsChildIntro = false
+        UserDefaults.standard.set(true, forKey: Self.childIntroShownDefaultsKey)
     }
 
     // MARK: - 동기화
@@ -588,6 +1014,10 @@ final class SyncService {
         guard auth.isSignedIn else {
             household = nil
             status = .needsLogin
+            return .stopped
+        }
+        // 연령 확인 중이거나 연령 확인 시트가 떠 있으면 가계부를 받지 않습니다 (docs/CHILD_CONSENT_PLAN.md §3).
+        if ageGateRunning || isAgeSheetPresented {
             return .stopped
         }
 
@@ -1388,5 +1818,245 @@ nonisolated struct AIConsentStateDTO: Decodable {
         granted = ((try? container.decodeIfPresent(Bool.self, forKey: .granted)) ?? nil) ?? false
         version = container.flexibleInt(forKey: .version)
         grantedAt = (try? container.decodeIfPresent(String.self, forKey: .grantedAt)) ?? nil
+    }
+}
+
+// MARK: - 만 14세 확인 / 자녀 초대 (docs/CHILD_CONSENT_PLAN.md §1~3)
+
+/// 연령 확인·자녀 화면 문구 (docs/CHILD_CONSENT_PLAN.md §3, 웹과 같은 문구)
+nonisolated enum AgeGateText {
+    static let question = "만 14세 이상인가요?"
+    static let adultChoice = "네, 만 14세 이상이에요"
+    static let childChoice = "아니요, 만 14세 미만이에요"
+    static let childGuideTitle = "보호자에게 초대를 요청하세요"
+    static let childGuideBody = "엄마나 아빠 같은 보호자가 먼저 허락해야 쓸 수 있어요. 보호자에게 받은 자녀 초대 코드 10자리를 적어 주세요."
+    static let codeMismatch = "코드가 맞지 않아요. 보호자에게 다시 물어봐 주세요."
+    static let signupDenied = "보호자의 허락이 필요해서 가입하지 못했어요. 내 정보는 저장하지 않았어요."
+    static let noCodeWarning = "보호자 허락 없이는 쓸 수 없어서 내 계정을 지워요."
+    /// noCodeWarning 뒤에 붙임: 다른 가족이 남는 가계부
+    static let noCodeOthersRemain = "가족 가계부는 그대로 남아요."
+    /// noCodeWarning 뒤에 붙임: 혼자 쓰는 가계부
+    static let noCodeSoleHousehold = "혼자 쓰는 가계부라 가계부와 내역도 함께 지워져요."
+    /// noCodeWarning 뒤에 붙임: 가계부를 확인하지 못함(또는 없음)
+    static let noCodeUnknownHousehold = "혼자 쓰는 가계부라면 가계부와 내역도 함께 지워져요."
+    /// 가계부가 있는 사용자가 자녀 초대 코드로 보호자의 가계부로 옮기기 전 확인
+    static let moveToGuardianTitle = "보호자의 가계부로 옮길까요?"
+    static let moveToGuardianSole = "지금 가계부에 혼자라 보호자의 가계부로 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요."
+    static let moveToGuardianShared = "보호자의 가계부로 옮겨요. 지금 가계부와 내역은 남은 가족에게 그대로 남아요."
+    static let moveToGuardianButton = "옮기기"
+    /// 이 기기의 내역(가계부에 연결되지 않음)이 보호자의 가계부에 합쳐짐
+    static func localRecordsMergeIntoGuardian(_ count: Int) -> String {
+        "이 기기의 내역 \(count)건이 보호자의 가계부에 합쳐져요."
+    }
+    /// 자녀 계정: 만 14세가 돼 직접 확인
+    static let selfConfirmButton = "만 14세가 됐어요"
+    static let selfConfirmFooter = "직접 확인하면 일반 계정으로 바뀌어요."
+    static let selfConfirmTitle = "만 14세가 됐나요?"
+    static let deleteMyAccount = "내 계정 지우기"
+    static let childIntro = "보호자가 허락해서 가계부를 쓸 수 있어요. 내 이메일과 이름, 내가 적은 가계부 내용을 저장해요. 그만 쓰고 싶으면 보호자에게 말하거나 설정에서 계정을 지울 수 있어요."
+    static let childAIByGuardian = "AI 영수증 인식은 보호자가 정해요"
+    static let guardianChildrenFooter = "자녀 추가와 동의 관리는 웹에서 할 수 있어요."
+    static let guardianHasChildren = "자녀 계정을 먼저 정리해 주세요. 웹의 설정 → 자녀 계정에서 할 수 있어요."
+}
+
+/// child-claim 결과
+nonisolated enum ChildClaimOutcome: Equatable {
+    /// 가계부 구성원으로 추가됨
+    case joined
+    /// 보호자 허락이 없어 서버가 계정을 지움 (이미 로그아웃·정리함)
+    case accountDeleted
+}
+
+/// 자녀 초대 확인·가입 오류. 설명은 화면에 그대로 보여 줄 수 있는 한국어입니다.
+nonisolated enum ChildClaimError: LocalizedError, Equatable {
+    /// 서버가 2xx가 아닌 응답을 줌 (code: invalid_code, expired_code, already_adult, rate_limited, claim_unavailable, check_unavailable, claim_failed ...)
+    case server(status: Int, code: String?, message: String?)
+    /// 요청 주소를 만들 수 없음
+    case unavailable
+
+    var serverCode: String? {
+        if case let .server(_, code, _) = self {
+            return code
+        }
+        return nil
+    }
+
+    /// 코드가 맞지 않거나 만료됨, 또는 가계부 구성원이라 지우기 전 확인이 필요함(409 delete_confirm_required). 계정은 지워지지 않음
+    var isInvalidCode: Bool {
+        serverCode == "invalid_code" || serverCode == "expired_code" || serverCode == "delete_confirm_required"
+    }
+
+    /// 이미 만 14세 이상으로 확인된 계정
+    var isAlreadyAdult: Bool {
+        serverCode == "already_adult"
+    }
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable:
+            return "지금은 코드를 확인할 수 없어요. 잠시 후 다시 시도해 주세요."
+        case .server(let status, let code, let message):
+            switch code ?? "" {
+            case "invalid_code", "expired_code", "delete_confirm_required":
+                return AgeGateText.codeMismatch
+            case "already_adult":
+                let detail = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return detail.isEmpty ? "만 14세 이상으로 확인된 계정이에요. 자녀 초대 코드는 쓸 수 없어요." : detail
+            case "unauthorized":
+                return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
+            case "rate_limited":
+                return "요청이 너무 잦아요. 잠시 후 다시 시도해 주세요."
+            case "check_unavailable", "claim_unavailable", "auth_unavailable":
+                return "지금은 코드를 확인할 수 없어요. 잠시 후 다시 시도해 주세요."
+            case "claim_failed":
+                return "가입을 마치지 못했어요. 잠시 후 다시 시도해 주세요."
+            default:
+                if status == 401 {
+                    return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
+                }
+                let detail = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return detail.isEmpty ? "코드를 확인하지 못했어요. (오류 \(status))" : detail
+            }
+        }
+    }
+}
+
+/// my_age_status / confirm_age_14_plus 응답 {status, confirmed_at, can_self_confirm, child: null | {ai_consent}}
+nonisolated struct AgeStatusDTO: Decodable, Equatable {
+    /// "unknown" | "adult" | "child" (소문자로 정리)
+    let status: String
+    let confirmedAt: String?
+    let canSelfConfirm: Bool
+    let child: AgeStatusChildDTO?
+
+    var isAdult: Bool {
+        status == "adult"
+    }
+
+    var isChild: Bool {
+        status == "child"
+    }
+
+    var isKnownStatus: Bool {
+        status == "unknown" || status == "adult" || status == "child"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case confirmedAt = "confirmed_at"
+        case canSelfConfirm = "can_self_confirm"
+        case child
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawStatus = ((try? container.decodeIfPresent(String.self, forKey: .status)) ?? nil) ?? ""
+        status = rawStatus.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        confirmedAt = (try? container.decodeIfPresent(String.self, forKey: .confirmedAt)) ?? nil
+        canSelfConfirm = container.flexibleBool(forKey: .canSelfConfirm) ?? false
+        child = (try? container.decodeIfPresent(AgeStatusChildDTO.self, forKey: .child)) ?? nil
+    }
+}
+
+/// my_age_status의 child {ai_consent}
+nonisolated struct AgeStatusChildDTO: Decodable, Equatable {
+    /// 보호자가 자녀의 AI 영수증 인식에 동의했는지
+    let aiConsent: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case aiConsent = "ai_consent"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        aiConsent = container.flexibleBool(forKey: .aiConsent) ?? false
+    }
+}
+
+/// confirm_age_14_plus 인자 {p_source}
+nonisolated struct ConfirmAgeParams: Encodable {
+    let source: String
+
+    enum CodingKeys: String, CodingKey {
+        case source = "p_source"
+    }
+}
+
+/// `POST /api/child-invite-check` 본문 {code}
+nonisolated struct ChildInviteCheckRequestDTO: Encodable {
+    let code: String
+
+    enum CodingKeys: String, CodingKey {
+        case code
+    }
+}
+
+/// `POST /api/child-invite-check` 응답 {valid}
+nonisolated struct ChildInviteCheckResponseDTO: Decodable {
+    let valid: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case valid
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        valid = container.flexibleBool(forKey: .valid) ?? false
+    }
+}
+
+/// `POST /api/child-claim` 본문 {code: string | null, deleteIfInvalid, confirmDelete?} (code가 nil이어도 null로 씀)
+/// confirmDelete는 true일 때만 씁니다("코드가 없어요"를 두 번 확인한 경우).
+nonisolated struct ChildClaimRequestDTO: Encodable {
+    let code: String?
+    let deleteIfInvalid: Bool
+    let confirmDelete: Bool
+
+    init(code: String?, deleteIfInvalid: Bool, confirmDelete: Bool = false) {
+        self.code = code
+        self.deleteIfInvalid = deleteIfInvalid
+        self.confirmDelete = confirmDelete
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case code
+        case deleteIfInvalid
+        case confirmDelete
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let code {
+            try container.encode(code, forKey: .code)
+        } else {
+            try container.encodeNil(forKey: .code)
+        }
+        try container.encode(deleteIfInvalid, forKey: .deleteIfInvalid)
+        if confirmDelete {
+            try container.encode(true, forKey: .confirmDelete)
+        }
+    }
+}
+
+/// child-invite-check / child-claim 오류 본문 {error, code, accountDeleted?, retryable?}
+nonisolated struct ChildClaimErrorDTO: Decodable {
+    let error: String?
+    let code: String?
+    let accountDeleted: Bool?
+    let retryable: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case error
+        case code
+        case accountDeleted
+        case retryable
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        error = (try? container.decodeIfPresent(String.self, forKey: .error)) ?? nil
+        code = (try? container.decodeIfPresent(String.self, forKey: .code)) ?? nil
+        accountDeleted = container.flexibleBool(forKey: .accountDeleted)
+        retryable = container.flexibleBool(forKey: .retryable)
     }
 }

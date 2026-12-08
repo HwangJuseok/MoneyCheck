@@ -57,6 +57,10 @@ describe('loadAiConfig', () => {
     expect(loadAiConfig({ AI_CONSENT_REQUIRED: ' OFF ' }).consentRequired).toBe(false)
     expect(loadAiConfig({ AI_CONSENT_REQUIRED: 'on' }).consentRequired).toBe(true)
     expect(loadAiConfig({ AI_CONSENT_REQUIRED: '0' }).consentRequired).toBe(true)
+    expect(loadAiConfig({}).ageCheckRequired).toBe(true)
+    expect(loadAiConfig({ AGE_CHECK_REQUIRED: ' Off ' }).ageCheckRequired).toBe(false)
+    expect(loadAiConfig({ AGE_CHECK_REQUIRED: 'on' }).ageCheckRequired).toBe(true)
+    expect(loadAiConfig({ AGE_CHECK_REQUIRED: 'false' }).ageCheckRequired).toBe(true)
   })
 
   it('AI_OCR_DISABLED=1 / true pauses AI reading', () => {

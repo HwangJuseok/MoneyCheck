@@ -4,11 +4,17 @@ import { createAccountDeleteHandler, parseAppleInput, type AccountDeleteDeps, ty
 import type { AppleRevokeStatus } from './appleAuth'
 import { createRateLimiter } from './ocrCore'
 
-function fakeAdmin(over: { rpc?: () => Promise<{ data: unknown; error: unknown }>; deleteUser?: () => Promise<{ error: unknown }> } = {}) {
+type RpcFake = () => Promise<{ data: unknown; error: unknown }>
+
+/** over.rpc answers mc_delete_account_data; over.openChildren answers mc_guardian_open_children (default 0). */
+function fakeAdmin(over: { rpc?: RpcFake; openChildren?: RpcFake; deleteUser?: () => Promise<{ error: unknown }> } = {}) {
   const order: string[] = []
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
-    void fn
     void args
+    if (fn === 'mc_guardian_open_children') {
+      order.push('openChildren')
+      return over.openChildren ? over.openChildren() : { data: 0, error: null }
+    }
     order.push('rpc')
     return over.rpc ? over.rpc() : { data: { household_id: 'h1', household_deleted: true, members_remaining: 0, owner_transferred_to: null, rows_deleted: 12 }, error: null }
   })
@@ -85,8 +91,9 @@ describe('createAccountDeleteHandler', () => {
       p_owner_deletes_household: OWNER_DELETES_HOUSEHOLD,
       p_delete_created_rows: DELETE_CREATED_ROWS,
     })
+    expect(rpc).toHaveBeenCalledWith('mc_guardian_open_children', { p_user_id: 'user-email' })
     expect(deleteUser).toHaveBeenCalledWith('user-email')
-    expect(order).toEqual(['rpc', 'deleteUser'])
+    expect(order).toEqual(['openChildren', 'rpc', 'deleteUser'])
     expect(revokeApple).not.toHaveBeenCalled()
   })
 
@@ -193,7 +200,8 @@ describe('createAccountDeleteHandler', () => {
     expect(await res.json()).toEqual({ ok: true, householdDeleted: true, appleRevoke: 'revoked' })
     expect(revokeApple).toHaveBeenCalledWith(apple)
     expect(rpc).toHaveBeenCalledWith('mc_delete_account_data', expect.objectContaining({ p_user_id: 'user-apple' }))
-    expect([...order, ...admin.order]).toEqual(['revoke', 'rpc', 'deleteUser'])
+    expect(admin.order[0]).toBe('openChildren')
+    expect([...order, ...admin.order.slice(1)]).toEqual(['revoke', 'rpc', 'deleteUser'])
 
     // An email user sending an apple field: no revoke.
     revokeApple.mockClear()
@@ -240,7 +248,43 @@ describe('createAccountDeleteHandler', () => {
       const res = await handler(post(ok))
       expect(res.status).toBe(500)
       expect(await res.json()).toMatchObject({ code: 'delete_failed', retryable: true })
-      expect(admin.order).toEqual(['rpc', 'deleteUser'])
+      expect(admin.order).toEqual(['openChildren', 'rpc', 'deleteUser'])
+    }
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret')
+  })
+
+  it('409 guardian_has_children when the user still has open child links; nothing is revoked or deleted', async () => {
+    for (const data of [1, 3, '2']) {
+      const admin = fakeAdmin({ openChildren: async () => ({ data, error: null }) })
+      const { handler, revokeApple } = setup({}, admin)
+      const res = await handler(post({ ...ok, apple: { client: 'ios', authorizationCode: 'c' } }, 'apple'))
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: '자녀 계정을 먼저 정리해 주세요.', code: 'guardian_has_children' })
+      expect(admin.order).toEqual(['openChildren'])
+      expect(revokeApple).not.toHaveBeenCalled()
+      expect(admin.deleteUser).not.toHaveBeenCalled()
+    }
+  })
+
+  it('open children check: 0 / "0" goes on; PGRST202 (0005 not applied) goes on; other errors, throws and odd shapes → 500', async () => {
+    for (const openChildren of [async () => ({ data: 0, error: null }), async () => ({ data: '0', error: null }), async () => ({ data: null, error: { code: 'PGRST202', message: 'x' } })]) {
+      const admin = fakeAdmin({ openChildren })
+      const res = await setup({}, admin).handler(post(ok))
+      expect(res.status).toBe(200)
+      expect(admin.deleteUser).toHaveBeenCalledTimes(1)
+    }
+    for (const openChildren of [
+      async () => ({ data: null, error: { code: '42501', message: 'secret db detail' } }),
+      async () => Promise.reject(new Error('secret')),
+      async () => ({ data: { count: 1 }, error: null }),
+      async () => ({ data: null, error: null }),
+    ]) {
+      const admin = fakeAdmin({ openChildren })
+      const res = await setup({}, admin).handler(post(ok))
+      expect(res.status).toBe(500)
+      expect(await res.json()).toMatchObject({ code: 'delete_failed', retryable: true })
+      expect(admin.order).toEqual(['openChildren'])
+      expect(admin.deleteUser).not.toHaveBeenCalled()
     }
     expect(JSON.stringify(warn.mock.calls)).not.toContain('secret')
   })

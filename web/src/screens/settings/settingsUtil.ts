@@ -27,6 +27,7 @@ export const SETTINGS_PAGES = [
   'recurring',
   'savings',
   'account',
+  'children',
 ] as const
 export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 
@@ -40,6 +41,7 @@ export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   recurring: '반복 관리',
   savings: '저축 관리',
   account: '계정 및 가족 공유',
+  children: '자녀 계정',
 }
 
 /** `{kind:'settings', page}` deep link → page, or null for the hub / unknown values. */

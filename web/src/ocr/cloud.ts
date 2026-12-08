@@ -92,18 +92,28 @@ export function isConsentRequiredError(error: unknown): boolean {
   return error instanceof CloudOcrError && error.status === 403 && error.code === 'consent_required'
 }
 
+/** 403 codes of the age check / child accounts (docs/CHILD_CONSENT_PLAN.md §2): the server sentence is shown. */
+export const AGE_CHECK_OCR_CODES: readonly string[] = ['age_check_required', 'child_inactive', 'guardian_ai_consent_required']
+
+/** Server sentence + " 기기 안에서 인식했어요.", or null when the message is empty / just "HTTP 429". */
+function withDeviceSuffix(message: string): string | null {
+  const sentence = message.trim()
+  if (sentence.length === 0 || /^HTTP \d+$/.test(sentence)) return null
+  return `${/[.!?。]$/.test(sentence) ? sentence : `${sentence}.`} 기기 안에서 인식했어요.`
+}
+
 /**
- * Notice after falling back to on-device OCR. A usage limit (HTTP 429) shows the server's sentence
+ * Notice after falling back to on-device OCR. A usage limit (HTTP 429) or an age-check / child refusal
+ * (403 age_check_required / child_inactive / guardian_ai_consent_required) shows the server's sentence
  * (e.g. "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") followed by "기기 안에서 인식했어요."; a missing
  * AI consent (403 consent_required) shows CONSENT_REQUIRED_NOTICE; anything else keeps the generic text.
  */
 export function cloudFallbackNotice(error: unknown): string {
   if (isConsentRequiredError(error)) return CONSENT_REQUIRED_NOTICE
-  if (error instanceof CloudOcrError && error.status === 429) {
-    const sentence = error.message.trim()
-    if (sentence.length > 0 && !/^HTTP \d+$/.test(sentence)) {
-      return `${/[.!?。]$/.test(sentence) ? sentence : `${sentence}.`} 기기 안에서 인식했어요.`
-    }
+  if (error instanceof CloudOcrError) {
+    const serverSentence =
+      error.status === 429 || (error.status === 403 && error.code != null && AGE_CHECK_OCR_CODES.includes(error.code))
+    if (serverSentence) return withDeviceSuffix(error.message) ?? CLOUD_FALLBACK
   }
   return CLOUD_FALLBACK
 }

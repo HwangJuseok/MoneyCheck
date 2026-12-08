@@ -56,6 +56,15 @@ describe('usageStore', () => {
     expect(rpc).toHaveBeenCalledWith('ai_usage_reserve', expect.objectContaining({ p_limits: limits }))
   })
 
+  it('sends requireAgeCheck inside p_limits and passes the 0005 codes through', async () => {
+    for (const code of ['age_check_required', 'child_inactive', 'guardian_ai_consent_required']) {
+      const { client, rpc } = fakeRpc({ data: { ok: false, code, limit: null, used: null }, error: null })
+      const limits = { userDailyImages: 20, requireConsent: true, consentMinVersion: 1, requireAgeCheck: true }
+      expect(await createUsageStore(client).reserve({ ...args, limits })).toEqual({ ok: false, code, limit: null, used: null })
+      expect(rpc).toHaveBeenCalledWith('ai_usage_reserve', expect.objectContaining({ p_limits: limits }))
+    }
+  })
+
   it('createUsageStoreFromEnv returns null without the URL or the secret key', () => {
     expect(createUsageStoreFromEnv({})).toBeNull()
     expect(createUsageStoreFromEnv({ SUPABASE_URL: 'https://x.supabase.co' })).toBeNull()

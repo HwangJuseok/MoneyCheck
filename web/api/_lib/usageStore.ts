@@ -5,11 +5,17 @@
 import type { AiLimits } from './aiConfig.js'
 import { createServiceClientFromEnv } from './serviceClient.js'
 
-/** p_limits for ai_usage_reserve: the usage limits plus the AI consent check (0004). */
+/** p_limits for ai_usage_reserve: the usage limits plus the AI consent check (0004) and the age check (0005). */
 export interface ReserveLimits extends AiLimits {
   /** true → the user must have an ai_consent of at least consentMinVersion (else code consent_required). */
   requireConsent?: boolean
   consentMinVersion?: number
+  /**
+   * true → the user must have an age check row (else age_check_required); a child needs an active guardian
+   * link (else child_inactive) and the guardian's AI consent instead of their own (else
+   * guardian_ai_consent_required). 0005.
+   */
+  requireAgeCheck?: boolean
 }
 
 export interface ReserveArgs {

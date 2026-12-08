@@ -31,7 +31,7 @@
 8. 아이폰 앱에 URL·키 넣고 빌드 (9장)
 9. 가계부 만들고 가족 초대 (10장)
 10. 영수증 AI 인식 켜기 (12장, 선택)
-11. 외부에 공개하기 전: 약관·계정 삭제·AI 동의 적용, Apple 로그인 (13장)
+11. 외부에 공개하기 전: 약관·계정 삭제·AI 동의 적용, Apple 로그인, 만 14세 미만 법정대리인 동의 (13장)
 
 **값 메모장** - 진행하면서 아래 값을 메모해 두면 편합니다.
 
@@ -305,6 +305,7 @@ AI 인식 1장마다 사용자·가계부·모델·토큰 수·비용(원)을 `a
 - 계정 삭제(웹·아이폰 **설정 → 계정 및 가족 공유 → 계정 삭제**): 내 계정만 지우고, 가족이 남아 있으면 가계부와 내역은 가족에게 그대로 남습니다. 마지막 1명이면 가계부와 내역을 모두 지웁니다. 소유자가 나가면 가장 먼저 들어온 가족이 소유자가 됩니다.
 - **가계부 나가기**도 같은 규칙입니다: 마지막 1명이 나가면 가계부를 서버에서 지우고, 소유자가 나가면 가장 먼저 들어온 가족이 소유자가 됩니다.
 - Apple 로그인: 코드만 준비돼 있고 버튼은 숨겨 둡니다(13-5).
+- 만 14세 미만 법정대리인 동의: 로그인할 때 만 14세 이상인지 묻고, 만 14세 미만은 보호자가 동의한 뒤 받은 자녀 초대 코드로만 가입합니다(0005, 13-7).
 
 ### 13-1. 적용 순서
 
@@ -315,6 +316,8 @@ AI 인식 1장마다 사용자·가계부·모델·토큰 수·비용(원)을 `a
 3. 새 코드를 main에 올려 배포합니다. 웹과 서버(`/api`)가 함께 배포되므로 동의 화면과 서버의 동의 확인이 같이 나갑니다.
 4. 아이폰 앱 새 버전을 빌드해 설치합니다.
 
+0005(만 14세 미만 동의)도 함께 적용한다면 1번 뒤에 13-7의 순서를 따릅니다(0004 → 0005를 모두 실행한 뒤 배포).
+
 순서가 틀리면 생기는 일:
 - 1번 전에 3번을 하면: 동의 저장과 계정 삭제가 실패합니다(서버에 함수가 없음).
 - 3번 전에 4번을 하면: 아이폰의 계정 삭제가 실패합니다(웹 서버에 `/api/account-delete`가 아직 없음).
@@ -323,7 +326,7 @@ AI 인식 1장마다 사용자·가계부·모델·토큰 수·비용(원)을 `a
 
 동의 확인을 잠시 미루려면 Vercel 환경 변수 `AI_CONSENT_REQUIRED` = `off`를 넣고 **Redeploy** 하세요. 다시 켜려면 이 변수를 지우고 Redeploy 합니다.
 
-> 나중에 `0001_init.sql`이나 `0003_ai_usage.sql`을 다시 실행했다면 `0004_account_consent.sql`도 꼭 다시 실행하세요. 0001·0003이 `leave_household`, `join_household`, `ai_usage_reserve`를 예전 모양(동의 확인 없음, 빈 가계부를 남김)으로 되돌립니다.
+> 나중에 `0001_init.sql`이나 `0003_ai_usage.sql`을 다시 실행했다면 `0004_account_consent.sql`도 꼭 다시 실행하세요. 0001·0003이 `leave_household`, `join_household`, `ai_usage_reserve`를 예전 모양(동의 확인 없음, 빈 가계부를 남김)으로 되돌립니다. 0005를 적용했다면 0004 다음에 0005도 다시 실행하세요(13-7).
 
 ### 13-2. 확인 쿼리
 
@@ -418,7 +421,7 @@ select h.id, h.name, h.created_at
 - `contactEmail`: 문의 이메일
 - `effectiveDate`: 시행일(공개일, 예: `2027-01-15`)
 
-그 밖에 공개 전에 확인할 것(사업자 정보, 국외 이전 근거, 만 14세 미만 법정대리인 동의 절차 등)은 `docs/legal-notes.md`의 "3. 공개 전 확인할 것" 목록을 보세요. 처리방침·약관은 초안이며 **법률 자문이 아닙니다.** 공개 전에 전문가 검토를 받으세요.
+그 밖에 공개 전에 확인할 것(사업자 정보, 국외 이전 근거, 법정대리인 확인 방법의 전문가 검토 등)은 `docs/legal-notes.md`의 "3. 공개 전 확인할 것" 목록을 보세요. 처리방침·약관은 초안이며 **법률 자문이 아닙니다.** 공개 전에 전문가 검토를 받으세요.
 
 ### 13-5. Apple 로그인 켜기 (유료 Apple Developer Program 가입 후에만)
 
@@ -478,3 +481,197 @@ select h.id, h.name, h.created_at
 - 사용자를 Supabase 대시보드(**Authentication → Users → Delete user**)에서 직접 지우면 가계부 정리(마지막 멤버면 가계부 삭제, 소유자 넘기기)가 **일어나지 않습니다.** 계정 삭제는 앱의 **계정 삭제**로 하세요.
 - App Store 심사 제출 시 심사 메모에 계정 삭제 위치를 적습니다: **설정 → 계정 및 가족 공유 → 계정 삭제**.
 - 심사 제출 전에 아직 할 일: 아이폰 앱의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`)와 App Store Connect의 개인정보 라벨(앱 개인정보 보호) 작성.
+
+### 13-7. 만 14세 미만 법정대리인 동의(0005)
+
+이 버전에 들어간 것:
+- 로그인 화면이 먼저 "만 14세 이상인가요?"를 묻습니다. 만 14세 미만을 고르면 보호자에게 받은 **자녀 초대 코드 10자리**를 넣어야 로그인할 수 있습니다.
+- 보호자(만 14세 이상 확인 + 가계부 구성원)는 웹 **설정 → 계정 및 가족 공유 → 자녀 계정 → 자녀 추가**에서 동의합니다 → 보호자 계정 이메일로 확인 메일이 갑니다 → 메일의 링크를 누르면 동의가 끝나고 초대 코드(7일, 1회용)가 나옵니다. 아이폰의 **자녀 계정** 메뉴는 이 웹 화면으로 연결합니다.
+- 자녀는 보호자의 가계부 구성원이 됩니다. 자녀는 초대 코드 만들기·다른 가계부 참여·가계부 나가기를 할 수 없고(계정 삭제는 가능), AI 영수증 인식은 보호자가 켜고 끕니다.
+- **동의 철회 = 자녀 계정 즉시 삭제**입니다. 자녀가 적은 내역은 가계부에 남습니다.
+- 열린 자녀(동의 진행 중이거나 사용 중)가 있는 보호자는 가계부 나가기·다른 가계부로 옮기기·계정 삭제를 할 수 없습니다(`guardian_has_children`). 먼저 자녀 계정 화면에서 동의를 철회해야 합니다.
+
+**적용 순서** (꼭 지키세요)
+
+1. 0004가 적용돼 있는지 확인합니다(13-1, 13-2).
+2. Supabase → **SQL Editor** → `supabase/migrations/0005_child_consent.sql` **전체**를 붙여 넣고 **Run**. 다시 실행해도 안전합니다.
+3. 아래 확인 쿼리로 표·함수·권한을 확인합니다.
+4. Resend를 설정하고(아래) Vercel 환경 변수를 넣습니다.
+5. 새 코드를 main에 올려 배포합니다(웹과 서버 `/api`가 함께 나감).
+6. 아이폰 앱 새 버전을 빌드해 설치합니다.
+
+순서가 틀리면 생기는 일:
+- 2번 전에 5번을 하면: 연령 확인 함수가 없어 앱은 연령 확인을 건너뛰고(다음 실행 때 다시 시도), 자녀 계정 화면과 자녀 가입은 오류가 납니다(서버 함수는 503).
+- 2번 뒤 5번 전까지(그리고 아직 업데이트하지 않은 **예전 아이폰 앱**): 연령 확인을 하지 않은 사용자는 가계부를 새로 만들거나 초대 코드로 참여할 수 없습니다(`age_check_required`). 이미 가계부에 있는 사용자의 동기화는 그대로 됩니다.
+- 5번 뒤: 연령 확인을 하지 않은 사용자의 AI 인식은 서버가 403(`age_check_required`)으로 거절하고 기기 안 인식을 씁니다. 연령 질문에 답하면 다시 AI 인식을 씁니다.
+
+> 나중에 `0001_init.sql`, `0003_ai_usage.sql`, `0004_account_consent.sql` 중 하나라도 다시 실행했다면 **0005도 꼭 다시 실행**하세요(0001·0003을 다시 실행했다면 0004 → 0005 순서). 0005가 `ai_usage_reserve`, `set_ai_consent`, `create_household`, `create_invite_code`, `join_household`, `leave_household`를 같은 이름으로 다시 정의하므로, 앞 파일을 다시 실행하면 연령·자녀 확인이 빠진 예전 모양으로 돌아갑니다.
+
+**기존 사용자에게 보이는 것**: 새 버전을 처음 열면 **모든 기존 사용자**가 "만 14세 이상인가요?"에 한 번 답해야 합니다(웹은 연령 확인 화면, 아이폰은 닫을 수 없는 시트). 답하기 전에는 가계부 화면으로 넘어가지 않습니다. 가족에게 미리 알려 주세요.
+- "네, 만 14세 이상이에요" → 서버에 기록되고 다시 묻지 않습니다.
+- "아니요, 만 14세 미만이에요" → 보호자의 자녀 초대 코드를 넣어야 합니다. **"코드가 없어요"를 두 번 확인하면 그 계정은 지워집니다**(혼자 쓰던 가계부면 가계부와 내역도 함께 삭제). 잘못 누르지 않도록 알려 주세요.
+- 서버에 연결하지 못하면 이번 실행은 그냥 넘어가고 다음에 다시 묻습니다.
+
+**확인 쿼리** (SQL Editor, 모두 읽기만)
+
+```sql
+-- 1) 표 3개: 모두 true
+select to_regclass('public.user_age_checks')  is not null as user_age_checks,
+       to_regclass('public.child_links')      is not null as child_links,
+       to_regclass('public.notification_log') is not null as notification_log;
+
+-- 2) 함수와 실행 권한: 26줄
+select p.proname,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute')  as service_role
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and (p.proname in ('my_age_status', 'confirm_age_14_plus', 'my_children', 'set_child_ai_consent',
+                      'reissue_child_invite', 'set_ai_consent', 'create_household', 'create_invite_code',
+                      'join_household', 'leave_household', 'ai_usage_reserve',
+                      'mc_guardian_open_children', 'mc_notification_log', 'mc_is_child', 'mc_is_adult', 'mc_iso_utc')
+        or p.proname like 'mc_child%')
+ order by 1;
+
+-- 3) 정책: 3줄, 모두 SELECT / {authenticated}
+--    child_links_select, notification_log_select, user_age_checks_select
+select tablename, policyname, cmd, roles
+  from pg_policies
+ where tablename in ('user_age_checks', 'child_links', 'notification_log')
+ order by 1;
+
+-- 4) 표 권한: authenticated는 세 표 모두 SELECT만, anon은 없음
+select table_name, grantee, privilege_type
+  from information_schema.role_table_grants
+ where table_schema = 'public'
+   and table_name in ('user_age_checks', 'child_links', 'notification_log')
+   and grantee in ('anon', 'authenticated')
+ order by 1, 2, 3;
+
+-- 5) 실시간 발행에 들어가지 않았는지: 0줄
+select tablename from pg_publication_tables
+ where pubname = 'supabase_realtime'
+   and tablename in ('user_age_checks', 'child_links', 'notification_log');
+
+-- 6) 보호자 계정을 지우면 발송 기록도 지워지는지: c (cascade)
+select confdeltype from pg_constraint where conname = 'notification_log_user_id_fkey';
+```
+
+2)의 기대값:
+
+| 함수 | anon | authenticated | service_role |
+|---|---|---|---|
+| `my_age_status`, `confirm_age_14_plus`, `my_children`, `set_child_ai_consent`, `reissue_child_invite` | false | **true** | true |
+| `set_ai_consent`, `create_household`, `create_invite_code`, `join_household`, `leave_household` | false | **true** | true |
+| `ai_usage_reserve` | false | **false** | true |
+| `mc_child_`로 시작하는 함수 10개, `mc_guardian_open_children`, `mc_notification_log`, `mc_is_child`, `mc_is_adult`, `mc_iso_utc` | false | **false** | true |
+
+`authenticated`가 표와 다르거나(특히 `mc_*`가 true), 같은 이름이 두 줄 이상 나오면 0005를 다시 실행하세요.
+
+**Vercel 환경 변수** (**Production**과 **Preview**, 넣은 뒤 **Redeploy**). 기존 `SUPABASE_SECRET_KEY`도 있어야 합니다(없으면 자녀 계정 기능이 503).
+
+| 이름 | 값 | 없으면 |
+|---|---|---|
+| `RESEND_API_KEY` | Resend API 키(`re_`로 시작). 비밀값이라 `VITE_` 이름이나 파일·앱에 넣지 마세요 | 메일을 보내지 않음 → 동의가 "확인 메일 발송 대기"로 남고 자녀는 가입할 수 없음 |
+| `NOTIFY_FROM_EMAIL` | 보내는 주소. 예: `MoneyCheck <no-reply@<인증한 도메인>>` | 위와 같음(두 값이 모두 있어야 보냄) |
+| `APP_BASE_URL` | 메일 속 확인 링크의 웹 주소. 예: `https://<vercel-domain>` | `https://mnck.vercel.app` 사용. 웹 주소가 다르면 꼭 넣기 |
+| `AGE_CHECK_REQUIRED` | `off`를 넣으면 AI 인식(`/api/ocr`)의 연령·보호자 동의 확인을 끕니다 | 확인함(기본) |
+
+`AGE_CHECK_REQUIRED` = `off`는 AI 인식의 확인만 미룹니다. 앱의 연령 질문, 가계부 만들기·참여의 연령 확인(DB)은 꺼지지 않습니다. 다시 켜려면 변수를 지우고 Redeploy 합니다.
+
+**Resend 설정** (보호자 확인 메일 발송)
+
+1. https://resend.com 에 가입합니다.
+2. **Domains → Add Domain**에서 내가 가진 도메인(예: `mail.<내 도메인>`)을 넣고, 화면에 나온 DNS 레코드를 도메인 관리 화면에 그대로 추가한 뒤 **Verify**를 눌러 상태가 Verified가 될 때까지 기다립니다. DNS를 고칠 수 있는 내 도메인이 필요합니다(`vercel.app` 주소로는 인증할 수 없음).
+3. **API Keys → Create API Key**(권한: Sending access) → 키는 한 번만 보이므로 바로 Vercel `RESEND_API_KEY`에 넣습니다.
+4. `NOTIFY_FROM_EMAIL`을 2번에서 인증한 도메인의 주소로 넣고 Redeploy 합니다.
+
+> **발송 도메인을 인증하기 전에는** Resend 무료 구간이 **Resend 가입 계정 주인의 이메일로만** 보냅니다. 다른 보호자에게 가는 확인 메일은 모두 실패해 자녀 계정 화면에 **"확인 메일 발송 대기"**로 남고, 링크를 받을 수 없으니 **자녀는 가입할 수 없습니다.** 도메인을 인증한 뒤 보호자가 자녀 계정 화면에서 **확인 메일 다시 보내기**를 누르면 됩니다.
+> 발송 결과는 `select kind, to_masked, provider, status, error_code, created_at from public.notification_log order by created_at desc limit 20;`로 볼 수 있습니다(주소는 가려서 저장). `provider`가 `none`이면 두 환경 변수가 없고, `status`가 `failed`이면 `error_code`(예: `http_403`)를 보고 Resend 설정을 확인합니다.
+
+**배포 후 시험** (**테스트용 계정으로만**. 마지막 단계에서 자녀 계정이 실제로 삭제됩니다. Google 테스트 상태라면 테스트 계정 Gmail도 4장 테스트 사용자에 추가)
+
+준비: 보호자 테스트 계정 A, 자녀 테스트 계정 B. 도메인 인증 전이라면 A의 이메일이 Resend 가입 주소와 같아야 메일이 옵니다.
+
+1. 웹에서 A로 로그인("네, 만 14세 이상이에요") → 가계부 만들기.
+2. A: **설정 → 계정 및 가족 공유 → 자녀 계정 → 자녀 추가** → 자녀 생년월(만 14세 미만), 필수 확인 2개, (선택) AI 동의 → 동의. "○○ 주소로 확인 메일을 보냈어요"가 나오고 상태가 **메일 확인 필요**면 정상입니다. **확인 메일 발송 대기**면 Resend 설정과 환경 변수를 확인합니다.
+3. A의 메일함에서 링크를 엽니다 → `/guardian-confirm` 화면 → **동의 확인** → "동의가 확인됐어요" 문구. 같은 링크를 다시 누르면 "이미 동의가 확인됐어요"가 나와야 합니다(오류 아님).
+4. A의 자녀 계정 화면이 **초대 코드 발급됨**과 10자리 코드를 보여 줍니다.
+5. 다른 브라우저(또는 시크릿 창)에서 로그인 화면 → "아니요, 만 14세 미만이에요" → 코드 입력 → B로 로그인. A의 가계부가 열리고 자녀 첫 안내가 한 번 뜨면 정상입니다. B의 설정에는 초대·참여·나가기가 없고 "AI 영수증 인식은 보호자가 정해요"가 보입니다.
+6. AI 동의: A가 자녀 계정 화면의 **자녀의 AI 영수증 인식**을 끄면 B의 영수증 인식은 기기 안 인식으로 바뀌고, 켜면 AI 인식을 씁니다.
+7. B로 내역을 몇 개 입력 → A의 화면에 "자녀가 입력한 내역 N건"과 상태 **사용 중**이 보입니다.
+8. A가 **계정 삭제**를 시도하면 "자녀 계정을 먼저 정리해 주세요."로 막혀야 합니다(409 `guardian_has_children`).
+9. 철회: A가 **동의 철회 및 자녀 계정 삭제** → "자녀 계정 삭제" 입력 → 확인. 확인:
+   ```sql
+   select status, ended_reason, child_user_id from public.child_links where guardian_id = '<A user id>';
+   -- ended / withdrawn / null (자녀 계정이 지워져 연결이 비워짐)
+   select kind, status from public.notification_log where user_id = '<A user id>' order by created_at;
+   -- guardian_consent_confirm → guardian_consent_done → guardian_consent_withdrawn
+   ```
+   - **Authentication → Users**에서 B가 사라졌는지, B가 적은 내역이 A의 가계부에 남아 있는지 확인합니다.
+   - 상태가 **삭제 마무리 필요**로 남으면 자녀 계정 삭제가 중간에 실패한 것입니다. 같은 화면의 **자녀 계정 삭제 다시 시도**를 누릅니다.
+
+자녀 계정 관련 운영 쿼리(정리 후보 찾기, 성인을 자녀로 잘못 바꾼 경우 되돌리기)는 13-8에 있습니다.
+
+### 13-8. 자녀 계정 관련 운영 쿼리
+
+`0005_child_consent.sql`을 적용한 뒤 관리자가 가끔 쓰는 쿼리입니다. SQL Editor에서 실행합니다. **(a)는 읽기만 하고, (b)는 데이터를 바꾸므로 관리자만, 대상 사용자를 확인한 뒤에만 실행하세요.**
+
+**(a) 정리 후보: 연령 확인도 가계부도 없는 1일 넘은 계정(읽기만)**
+
+만 14세 미만으로 로그인했는데 앱이 그 자리에서 계정을 지우지 못한 경우(네트워크 오류 등)가 여기에 남을 수 있습니다. 다만 **가입만 하고 앱을 닫은 성인**이나 **새 버전을 아직 열지 않은 예전 사용자**도 같은 조건이라, 이 목록만 보고 아동이라고 단정하면 안 됩니다.
+
+```sql
+select u.id, u.email, u.created_at, u.last_sign_in_at
+  from auth.users u
+ where u.created_at < now() - interval '1 day'
+   and not exists (select 1 from public.user_age_checks a where a.user_id = u.id)
+   and not exists (select 1 from public.household_members m where m.user_id = u.id)
+ order by u.created_at;
+```
+
+- SQL로 `auth.users`를 직접 지우지 마세요.
+- 지워야 할 계정이면 본인이 앱의 **계정 삭제**를 하게 하거나, 관리자가 목록의 계정을 하나씩 확인한 뒤 Supabase **Authentication → Users → Delete user**로 지웁니다. 이 목록의 계정은 가계부가 없어서 13-6의 가계부 정리 문제는 생기지 않습니다.
+- 다음에 로그인하면 앱이 나이를 다시 묻기 때문에, 그냥 두어도 동작에는 문제가 없습니다.
+
+**(b) 성인을 실수로 자녀로 바꾼 경우 되돌리기(관리자만)**
+
+성인(만 14세 이상)이 자녀 초대 코드를 잘못 써서 자녀 계정이 된 경우입니다. 본인 확인(예: 계정 이메일로 연락)을 마친 뒤에만 하세요.
+
+> **주의**
+> - 되돌릴 수 없는 것: 자녀가 되면서 원래 혼자 쓰던 가계부를 떠났다면 **그 가계부와 내역은 이미 삭제**됐습니다. 이 쿼리로 되살아나지 않습니다. 본인의 AI 인식 동의 기록도 지워졌으므로 다시 동의해야 합니다.
+> - 순서를 지키세요. **연령 행을 먼저** 14세 이상으로 바꿔야, 그 사이에 보호자가 "동의 철회 및 자녀 계정 삭제"를 눌러도 이 계정이 지워지지 않습니다(서버는 14세 이상으로 확인된 계정을 절대 지우지 않습니다).
+> - `mc_child_end` 함수는 쓰지 마세요. 그 함수는 가계부 구성원 행도 지웁니다. 아래 쿼리는 구성원 행을 그대로 둡니다.
+
+1) 대상 확인(읽기만). `<user id>`는 Authentication → Users에서 확인한 사용자 id입니다.
+
+```sql
+select l.id as link_id, l.status, l.ended_reason, l.guardian_id, l.household_id, a.is_14_plus, a.source
+  from public.child_links l
+  left join public.user_age_checks a on a.user_id = l.child_user_id
+ where l.child_user_id = '<user id>';
+```
+
+`is_14_plus`가 `false`이고 `status`가 `active`인 한 줄이 나오면 대상이 맞습니다.
+
+2) 되돌리기. 두 `<user id>`를 같은 값으로 바꾼 뒤 블록 전체를 한 번에 실행합니다.
+
+```sql
+begin;
+-- ① 먼저 14세 이상으로 확인된 계정으로 바꾼다
+update public.user_age_checks
+   set is_14_plus = true, confirmed_at = now(), source = 'admin_fix', updated_at = now()
+ where user_id = '<user id>' and not is_14_plus;
+-- ② 자녀 연결을 끝낸다(사유: cancelled). 보호자의 자녀 목록에서 빠진다.
+update public.child_links
+   set status = 'ended', ended_reason = 'cancelled', ended_at = now(),
+       confirm_token_hash = null, updated_at = now()
+ where child_user_id = '<user id>' and status <> 'ended';
+commit;
+```
+
+실행한 뒤 1)을 다시 실행해 `is_14_plus`가 `true`, `status`가 `ended`, `ended_reason`이 `cancelled`인지 확인합니다. `<user id>`를 잘못 넣었다면 아무 줄도 바뀌지 않으니 1)부터 다시 확인하세요.
+
+3) 결과: 사용자는 일반 계정이 되고, 보호자의 가계부에 **구성원으로 남습니다**. 다른 가계부로 가려면 본인이 앱에서 **가계부 나가기** 또는 초대 코드로 참여하면 됩니다. 보호자에게도 바뀐 사실을 알려 주세요. 앱은 다음에 열 때(또는 설정 화면을 열 때) 새 상태를 읽습니다.

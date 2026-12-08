@@ -1,25 +1,37 @@
 import { useEffect } from 'react'
 import { startApp } from './data/bootstrap'
+import { useAgeGate } from './data/ageGate'
 import { useApp } from './data/appStore'
 import { Toasts } from './components/Toasts'
 import { useAccountDeleteReturn } from './hooks/useAccountDeleteReturn'
 import { useLaunchSplash, useStartupFailed } from './hooks/useLaunchSplash'
+import { useOpenChildrenParam } from './hooks/useOpenChildrenParam'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { preloadOcr } from './ocr/preload'
+import { AgeGateScreen } from './screens/AgeGateScreen'
+import { ChildIntroNotice } from './screens/ChildIntroNotice'
 import { LoginScreen } from './screens/LoginScreen'
 import { MainScreen } from './screens/MainScreen'
 import { Onboarding } from './screens/Onboarding'
 import { Splash } from './screens/Splash'
 import { SheetHost } from './sheets/SheetHost'
 
-type Phase = 'splash' | 'login' | 'onboarding' | 'main'
+type Phase = 'splash' | 'login' | 'ageGate' | 'onboarding' | 'main'
+
+/** Age check (data/ageGate.ts) of the signed-in user: ask the question, hold the launch screen, or go on. */
+function useAgeGateStep(): 'ask' | 'wait' | 'go' {
+  return useAgeGate((s) => (s.phase === 'ask' ? 'ask' : s.phase === 'idle' || (s.phase === 'checking' && s.blocking) ? 'wait' : 'go'))
+}
 
 function usePhase(): Phase {
+  const gate = useAgeGateStep()
   return useApp((s): Phase => {
     if (s.mode === 'unconfigured') return 'login'
     if (s.mode === 'demo') return s.household ? 'main' : 'splash'
     if (s.auth === 'unknown') return 'splash'
     if (s.auth === 'signedOut') return 'login'
+    if (gate === 'ask') return 'ageGate'
+    if (gate === 'wait') return 'splash'
     if (s.household) return 'main'
     return s.householdChecked ? 'onboarding' : 'splash'
   })
@@ -38,16 +50,20 @@ function App() {
   }, [phase])
   // Back from Apple re-authentication for account deletion → reopen the deletion confirm.
   useAccountDeleteReturn(phase === 'main')
+  // /?open=children from the iOS app → 설정 → 자녀 계정.
+  useOpenChildrenParam(phase === 'main')
 
   return (
     <>
       {phase === 'splash' && <Splash />}
       {phase === 'login' && <LoginScreen />}
+      {phase === 'ageGate' && <AgeGateScreen />}
       {phase === 'onboarding' && <Onboarding />}
       {phase === 'main' && (
         <>
           <MainScreen />
           <SheetHost />
+          <ChildIntroNotice />
         </>
       )}
       <Toasts />

@@ -77,6 +77,8 @@ public struct MainView: View {
                     PaymentGroupManagementView(viewModel: viewModel, showsCloseButton: true)
                 }
             }
+            // 만 14세 확인 시트(기존 사용자, 닫을 수 없음)와 자녀 첫 안내 (docs/CHILD_CONSENT_PLAN.md §3)
+            .ageGatePresentations()
         }
         .id(themeManager.theme)
     }

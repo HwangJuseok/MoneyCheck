@@ -513,6 +513,12 @@ function logError(error: unknown): void {
 export const USAGE_UNAVAILABLE = 'AI 인식을 잠시 쓸 수 없어요.'
 /** 403 when ai_usage_reserve answers consent_required (the user has not agreed to AI reading yet). */
 export const CONSENT_REQUIRED = 'AI 인식 동의가 필요해요.'
+/** 403 messages for the age / guardian codes of ai_usage_reserve (0005). */
+export const AGE_GATE_MESSAGES: Readonly<Record<string, string>> = {
+  age_check_required: '만 14세 이상인지 먼저 확인해 주세요.',
+  child_inactive: '보호자 동의가 끝나야 쓸 수 있어요.',
+  guardian_ai_consent_required: 'AI 영수증 인식은 보호자가 허락해야 쓸 수 있어요.',
+}
 
 /** 429 messages for ai_usage_reserve codes. The clients append their own "on-device" sentence. */
 export function limitMessage(code: string, limit: number | null): string {
@@ -708,11 +714,15 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
           ...deps.config.limits,
           requireConsent: deps.config.consentRequired,
           consentMinVersion: deps.config.consentMinVersion,
+          requireAgeCheck: deps.config.ageCheckRequired,
         },
         requestId: newRequestId(),
       })
       if (!reserved.ok && reserved.code === 'consent_required') {
         return errorBody(403, CONSENT_REQUIRED, { code: 'consent_required' })
+      }
+      if (!reserved.ok && Object.hasOwn(AGE_GATE_MESSAGES, reserved.code)) {
+        return errorBody(403, AGE_GATE_MESSAGES[reserved.code], { code: reserved.code })
       }
       if (!reserved.ok) {
         return errorBody(429, limitMessage(reserved.code, reserved.limit), {

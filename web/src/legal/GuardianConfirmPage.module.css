@@ -1,0 +1,33 @@
+.button {
+  align-self: stretch;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.success,
+.error {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+
+.success {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}

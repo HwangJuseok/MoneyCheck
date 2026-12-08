@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Check, ImagePlus, Plus, ScanText } from 'lucide-react'
 import { defaultPaymentSourceIdForTab, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
+import { useAgeGate } from '../data/ageGate'
 import { actions, appMode, useApp } from '../data/appStore'
 import { currentSession } from '../data/auth'
 import { aiConsent, aiConsentDecision, useAiConsent, type AiConsentChoice } from '../data/consent'
@@ -40,7 +41,10 @@ const CONSENT_SAVE_FAILED = '동의를 저장하지 못해 기기 안에서 인�
 export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   const signedIn = useApp((s) => s.auth === 'signedIn')
   const cloudAvailable = appMode === 'supabase' && signedIn
-  const consentDeclined = useAiConsent((s) => aiConsentDecision(s.record, s.declined) === 'declined')
+  const ownDeclined = useAiConsent((s) => aiConsentDecision(s.record, s.declined) === 'declined')
+  // Child account: the guardian's choice decides (no consent sheet for the child).
+  const childAi = useAgeGate((s) => (s.status === 'child' ? s.child?.aiConsent === true : null))
+  const consentDeclined = childAi === null ? ownDeclined : !childAi
   const cloudLikely = cloudAvailable && !consentDeclined
   const privacy = cloudLikely ? PRIVACY_CLOUD : PRIVACY
   const [thumbs, setThumbs] = useState<Thumb[]>([])
@@ -131,7 +135,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     if (useCloud) {
       // AI consent first: granted → cloud; declined on this device → on-device; otherwise ask.
       setStage({ kind: 'preparing' })
-      const step = await aiConsent.ensure(askConsent)
+      const step = childAi === null ? await aiConsent.ensure(askConsent) : childAi ? 'cloud' : 'local'
       if (id !== runId.current) return
       if (step === 'cancel') {
         setStage({ kind: 'idle' })

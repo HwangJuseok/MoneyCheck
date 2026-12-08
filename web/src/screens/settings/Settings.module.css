@@ -980,3 +980,51 @@ button.row:disabled {
 .consentList li + li {
   margin-top: 4px;
 }
+
+/* 자녀 계정 (SettingsChildrenPage / SettingsChildConsentForm) */
+
+.consentText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.checkLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.checkLine input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.checkTag {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.selectRow {
+  display: flex;
+  gap: 8px;
+}
+
+.selectRow > select {
+  flex: 1;
+}
+
+.resultMessage {
+  margin: 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}

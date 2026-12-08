@@ -59,9 +59,9 @@
 
 - 야간 무인 작업 (2026-12-08 밤 시작, 선택 창 없이 진행, 임시 결정은 DECISIONS.md "[야간 임시 결정 — 아침 확인 필요]")
   - 금지: main 병합·푸시, 운영 DB 적용, 유료 API·결제 키·외부 서비스 설정, 삭제·강제 푸시. 0004는 고치지 않고 0005부터
-  - [ ] N1 launch-readiness 보완: operator.ts(사용자 답변이 예시 그대로 → [채워야 함] 유지), 만 14세 미만 법정대리인 동의(0005), 푸시·iOS Actions(최대 5회)
-  - [ ] N2 feature/app-store-prep: PrivacyInfo.xcprivacy, docs/app-store-privacy-label.md, docs/app-store-submission.md, 쉬운 deprecated 경고, 푸시·iOS 빌드
-  - [ ] N3 feature/subscription-plans: 요금제·구독 DB(0006), 요금제별 AI 한도, 결제 뼈대(mock, PAYMENTS_ENABLED=false), 화면, docs/payments-setup.md, 푸시·iOS 빌드
+  - [~] N1 launch-readiness 보완: 아동 법정대리인 동의 구현·최종 검토 반영·문서 완료(DB 86·웹 516·빌드·린트). 커밋 후 푸시·iOS Actions 확인 중
+  - [~] N2 feature/app-store-prep: 파일 작성 완료(PrivacyInfo.xcprivacy, docs/app-store-privacy-label.md, docs/app-store-submission.md, AuthService deprecated 정리) — N1 커밋 뒤 새 브랜치에 커밋·푸시 예정. 원래 계획: PrivacyInfo.xcprivacy, docs/app-store-privacy-label.md, docs/app-store-submission.md, 쉬운 deprecated 경고, 푸시·iOS 빌드
+  - [~] N3 feature/subscription-plans(planner 설계 중): 요금제·구독 DB(0006), 요금제별 AI 한도, 결제 뼈대(mock, PAYMENTS_ENABLED=false), 화면, docs/payments-setup.md, 푸시·iOS 빌드
   - [ ] N4 docs/overnight-report.md + 폰 알림 1회
 
 ## 다음 할 일 (사용자 확인 필요)

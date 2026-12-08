@@ -10,6 +10,7 @@
 //                          (null for a key = no limit for that key)
 //   AI_OCR_DISABLED        "1" / "true" → every request gets 429 service_paused, nothing is reserved
 //   AI_CONSENT_REQUIRED    "off" → ai_usage_reserve does not check the user's AI consent (default: checked)
+//   AGE_CHECK_REQUIRED     "off" → ai_usage_reserve does not require the 14+ / child check (0005; default: required)
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -70,6 +71,12 @@ export interface AiConfig {
   consentRequired: boolean
   /** Lowest accepted AI consent version; raise it when the consent text changes materially. */
   consentMinVersion: number
+  /**
+   * ai_usage_reserve refuses (403) users without an age check (age_check_required), children without an
+   * active guardian link (child_inactive) and children without the guardian's AI consent
+   * (guardian_ai_consent_required). supabase/migrations/0005.
+   */
+  ageCheckRequired: boolean
   limits: AiLimits
   /** In-memory, per-instance burst limiter (requests per window per user). */
   burst: { requests: number; windowMs: number }
@@ -85,6 +92,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   disabled: false,
   consentRequired: true,
   consentMinVersion: 1,
+  ageCheckRequired: true,
   limits: {
     userDailyImages: 20,
     userMonthlyImages: 150,
@@ -159,6 +167,7 @@ export function loadAiConfig(env: Env = process.env): AiConfig {
   if (disabled === '1' || disabled === 'true') config.disabled = true
 
   if (get('AI_CONSENT_REQUIRED').toLowerCase() === 'off') config.consentRequired = false
+  if (get('AGE_CHECK_REQUIRED').toLowerCase() === 'off') config.ageCheckRequired = false
 
   return config
 }

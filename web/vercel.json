@@ -1,7 +1,11 @@
 {
   "functions": {
     "api/ocr.ts": { "maxDuration": 60 },
-    "api/account-delete.ts": { "maxDuration": 30 }
+    "api/account-delete.ts": { "maxDuration": 30 },
+    "api/child-invite-check.ts": { "maxDuration": 10 },
+    "api/child-claim.ts": { "maxDuration": 30 },
+    "api/child-consent.ts": { "maxDuration": 30 },
+    "api/child-consent-confirm.ts": { "maxDuration": 30 }
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
   "headers": [

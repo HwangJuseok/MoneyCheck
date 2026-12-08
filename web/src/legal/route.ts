@@ -15,3 +15,11 @@ export function legalRouteFor(pathname: string): LegalRoute | null {
   if (path === LEGAL_PATHS.terms) return 'terms'
   return null
 }
+
+/** Public page opened from the guardian consent e-mail (`?token=…`); also rendered without the app. */
+export const GUARDIAN_CONFIRM_PATH = '/guardian-confirm'
+
+/** '/guardian-confirm', '/guardian-confirm/', '/Guardian-Confirm' → true; anything else → false. */
+export function isGuardianConfirmPath(pathname: string): boolean {
+  return pathname.replace(/\/+$/, '').toLowerCase() === GUARDIAN_CONFIRM_PATH
+}
