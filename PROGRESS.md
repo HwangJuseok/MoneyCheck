@@ -43,7 +43,9 @@
   - [x] D0 사용자 작업 완료(2026-12-08): 0003 실행, Vercel SUPABASE_SECRET_KEY 등록, Anthropic 키 교체(로컬 web/.env.local 포함), Console 한도 확인. CLAUDE_OCR_MODEL/EFFORT 없음
   - [x] D1 DB 적용 확인(공개 키로 표·함수 존재, 비로그인 거부 확인)
   - [x] D2 feature 브랜치 푸시(1b130b7) · Vercel Preview 성공(Vercel 인증 보호라 외부 호출 불가) · iOS Actions 48034591073 BUILD SUCCEEDED(기존 deprecated 경고만)
-  - [~] D3 main 병합·Production 확인 → D4 배포 후 동작 확인
+  - [x] D3 원격 main의 README 형식 정리 커밋(ffbbab9) 병합, README에 이번 변경 반영, main 푸시(4fd0f06), Vercel Production 성공, 운영 /api/ocr 응답(401/405)과 새 안내 문구 번들 확인
+  - [x] D4 main iOS 빌드(48035143070) 성공. 남은 확인(사용자): 로그인 상태 실제 인식 1건 → ai_usage에 success·claude-haiku-5-5·토큰·비용 기록, RLS 정책 SQL 확인
+- 다음 후보(사용자 결정): 약관·처리방침 + AI 전송 동의 → 회원 탈퇴 → Apple 로그인 (docs/monetization-review.md "다음에 할 작업" 2·3·9번)
   - (이전 메모) 배포 대기: 커밋 ee55ee0(브랜치 feature/ai-usage-limits, 푸시 안 함). 사용자가 ① Supabase SQL Editor에서 0003 실행 ② Vercel에 SUPABASE_SECRET_KEY 등록(기존 CLAUDE_OCR_MODEL/EFFORT 있으면 삭제)을 마치면 → main에 병합·푸시(자동 배포) → ai_usage에 success 행 확인
 
 ## 다음 할 일 (사용자 확인 필요)
