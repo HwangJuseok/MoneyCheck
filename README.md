@@ -172,7 +172,8 @@
 - **Claude 이미지 인식**: 사진을 Vercel 서버 함수(`web/api/ocr.ts`)로 보내면 Claude Haiku 5.5가 사진 종류(영수증·카드 앱·가계부 앱)를 판단하고 **개별 거래만** 구조화 JSON으로 돌려줍니다. 월 합계, 달력 칸의 하루 합계, 잔액, 부가세 줄 같은 요약 숫자는 빼도록 지시합니다.
 - **실측**: 다른 가계부 앱 캡처 1장에서 기존 방식은 합계를 내역으로 잡고 가게 이름을 틀렸지만, Claude는 3건(컴활비용 21,640 / 감동란 2,700 / 포카리 2,600)과 날짜·체크카드 표시까지 정확히 읽었습니다(약 4.5초).
 - **안전장치**: API 키는 서버 환경 변수에만 있고, 로그인한 사용자만 호출할 수 있습니다. 사진은 인식에만 쓰고 저장하지 않습니다. 서버 오류·비로그인·데모에서는 **기기 안 인식**(아이폰 Vision + 좌표 기반 휴리스틱 파서, 웹 tesseract.js)으로 자동 대체됩니다.
-- **비용**: 휴대폰 캡처 1장당 약 0.04달러. Claude Max 플랜의 월 API 크레딧(100달러)으로 한 달 약 2,600장 수준입니다.
+- **비용(실측)**: Opus 5.5·Sonnet 5.5·Haiku 5.5를 같은 사진 11장으로 비교한 결과, 영수증·카드 앱 캡처는 세 모델 모두 정확했고 Haiku 5.5가 **장당 약 0.5원**(Opus 약 17.5원)으로 가장 저렴해 기본 모델로 정했습니다. 가격표처럼 영수증이 아닌 사진은 Haiku가 읽지 않습니다. 결과는 [docs/model-benchmark.md](docs/model-benchmark.md), 다시 재려면 `node web/scripts/model-benchmark.mjs --dry-run`으로 예상 비용을 본 뒤 `--yes`로 실행합니다.
+- **사용 한도**: 호출마다 사용자·가계부·모델·토큰·비용을 `ai_usage` 표에 기록하고(`web/api/_lib/usageStore.ts`, `supabase/migrations/0003_ai_usage.sql`), 이 기록으로 한 사람 하루 20장·한 달 150장, 가족 하루 40장·한 달 300장, 서비스 전체 하루 5,000원까지 허용합니다. 한도와 모델은 `web/api/_lib/aiConfig.ts` 한 곳에서 정하고, 단가는 `web/api/_lib/pricing.ts`에 있습니다. 한도를 넘으면 "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. … 기기 안에서 인식했어요."처럼 안내하고 기기 안 인식으로 넘어갑니다.
 
 ### 3-2. 🔁 월급날 기준 예산 정산 주기 계산 (`Date.budgetPeriod`)
 
@@ -330,10 +331,17 @@ MoneyCheck/MoneyCheck/
 
 supabase/migrations/0001_init.sql     # 서버 테이블·보안 규칙·초대 코드 함수
 supabase/migrations/0002_groups.sql   # 그룹·그룹 예산·가계부 설정 표 (테스트: supabase/tests)
+supabase/migrations/0003_ai_usage.sql # AI 사용량 기록 표·한도 확인/기록 함수 (서버 전용)
 web/                                  # 웹 버전 (React + Vite), web/README.md 참고
 web/api/ocr.ts                        # Claude AI 영수증 인식 서버 함수 (Vercel)
+web/api/_lib/aiConfig.ts              # AI 모델·한도 설정 한곳 (환경 변수로 덮어쓰기)
+web/api/_lib/pricing.ts               # 모델별 단가와 비용(원) 계산
+web/api/_lib/usageStore.ts            # 사용량 예약·확정 (서버 비밀 키 사용)
+web/scripts/model-benchmark.mjs       # 모델별 정확도·비용 실측 도구 (유료 호출, --dry-run 먼저)
 docs/SYNC_CONTRACT.md                 # 아이폰·웹·서버가 공유하는 동기화 규칙
 docs/GROUPS_PLAN.md                   # 그룹 기능 설계서
+docs/model-benchmark.md               # AI 모델 실측 결과와 선택 근거
+docs/monetization-review.md           # 외부 공개·수익화 점검 보고서
 docs/screenshots/                     # README 화면 캡처
 SETUP.md                              # Supabase · Google 로그인 · Vercel · AI 키 설정 안내
 .github/workflows/ios-build.yml       # GitHub Actions에서 iOS 컴파일 확인
@@ -343,7 +351,7 @@ SETUP.md                              # Supabase · Google 로그인 · Vercel �
 
 ## 🚀 5. Getting Started (설치 및 실행 가이드)
 
-> **아이폰 앱만 기기 안에서 쓸 때**는 키 설정 없이 아래 단계만 따라 하면 됩니다. **가족 공유 동기화·Google 로그인·AI 영수증 인식·웹**까지 쓰려면 [SETUP.md](SETUP.md) 순서대로 Supabase(SQL 0001 → 0002 실행), Google 로그인, Vercel(환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`)을 설정하고, `MoneyCheck/Services/SupabaseConfig.swift`에 주소와 공개 키를 넣으세요. **키를 넣은 파일은 커밋하지 마세요.**
+> **아이폰 앱만 기기 안에서 쓸 때**는 키 설정 없이 아래 단계만 따라 하면 됩니다. **가족 공유 동기화·Google 로그인·AI 영수증 인식·웹**까지 쓰려면 [SETUP.md](SETUP.md) 순서대로 Supabase(SQL 0001 → 0002 → 0003 실행), Google 로그인, Vercel(환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`)을 설정하고, `MoneyCheck/Services/SupabaseConfig.swift`에 주소와 공개 키를 넣으세요. **키를 넣은 파일은 커밋하지 마세요.**
 
 ### 5-1. 사전 준비물 (Prerequisites)
 
@@ -450,7 +458,17 @@ open MoneyCheck.xcodeproj
 
 **해결**: 휴대폰 화면은 페이지 전체가 스크롤되게 바꾸고, 떠 있는 버튼이 마지막 줄을 가리지 않게 아래 여백을 두었습니다. 세로 드래그가 스크롤과 겹치지 않도록 달 넘기기는 좌우 밀기로 바꿨습니다.
 
-### 6-10. 🔒 화면 잠금은 왜 아직 "준비 중"인가?
+### 6-10. 💸 "AI 인식 비용이 한 사람에게 폭주할 수 있었다"
+
+**문제**: 외부 공개를 검토하면서 보니, 한 계정이 AI 인식을 반복 호출하면 하루 수십만 원이 나갈 수 있었습니다.
+
+**원인**: 호출 횟수 제한(10분에 20번)이 Vercel 서버 함수의 **메모리에만** 있어서, 함수가 여러 개 뜨거나 다시 시작되면 초기화됐습니다. 사진 장수가 아니라 요청 수만 셌고, 실제 사용량도 기록하지 않았습니다.
+
+**해결**: 호출 전에 DB(`ai_usage_reserve`)에서 사람·가족·서비스 전체 한도를 한 번에 확인하고 사진 장수만큼 '예약' 행을 남긴 뒤, 호출이 끝나면 실제 토큰·비용으로 확정(`ai_usage_finalize`)합니다. 두 함수는 서버의 비밀 키로만 부를 수 있고, 사용자는 자기 기록만 볼 수 있습니다. 서버 함수가 중간에 멈춰 남은 예약도 한도에 계속 셉니다(비용이 이미 나갔을 수 있으므로). 이어서 모델별 실측으로 기본 모델을 Haiku 5.5로 바꿔 장당 비용을 약 35분의 1로 줄였습니다.
+
+**남은 과제**: 실측 표본이 11장으로 작습니다. 운영 중 `ai_usage` 기록과 사용자 수정 빈도를 보고 모델을 다시 판단해야 합니다.
+
+### 6-11. 🔒 화면 잠금은 왜 아직 "준비 중"인가?
 
 `ScreenLockSettingsView`는 아직 "준비 중"입니다. Face ID/Touch ID(`LocalAuthentication`)는 실기기 테스트가 필요한 영역이라 후속 작업으로 남겼습니다. 기기 간 동기화는 iCloud 대신 **Supabase 기반 가족 공유 동기화**(위 3-10)로 구현했습니다.
 
