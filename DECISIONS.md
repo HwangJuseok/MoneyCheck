@@ -88,3 +88,4 @@
 - monetization-review.md 수치를 실측값으로 갱신(장당 비용, 남용 시나리오, 손익분기 Haiku 약 20가구, 무료 AI 월 30장 제안).
 - 최종 검토(planner, 2026-12-08): MUST-FIX 없음. SHOULD-FIX 3건 반영 — ① 날짜·접미사 붙은 모델 ID는 앞부분 카탈로그 단가 사용 ② 예약·확정 실패 로그에 DB 오류 코드만 추가(PGRST202=0003 미적용 등, 메시지·키 제외) ③ 확정(finalize) 대기 최대 4초, 넘으면 로그만 남기고 결과 반환. 웹 테스트 314 통과.
 - 배포 전 확인: Vercel에 CLAUDE_OCR_MODEL / CLAUDE_OCR_EFFORT가 이미 있으면 Haiku 기본값을 덮어쓰므로 Opus로 넣어 둔 값이 있으면 삭제.
+- 답(2026-12-08): 배포 방식 **커밋만, 푸시는 0003 적용·비밀 키 등록 뒤**. 기본 브랜치 보호를 위해 feature/ai-usage-limits에 커밋(ee55ee0), 나중에 main에 병합해 푸시.
