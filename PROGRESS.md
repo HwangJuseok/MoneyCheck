@@ -59,9 +59,9 @@
 
 - 야간 무인 작업 (2026-12-08 밤 시작, 선택 창 없이 진행, 임시 결정은 DECISIONS.md "[야간 임시 결정 — 아침 확인 필요]")
   - 금지: main 병합·푸시, 운영 DB 적용, 유료 API·결제 키·외부 서비스 설정, 삭제·강제 푸시. 0004는 고치지 않고 0005부터
-  - [~] N1 launch-readiness 보완: 아동 법정대리인 동의 구현·최종 검토 반영·문서 완료(DB 86·웹 516·빌드·린트). 커밋 후 푸시·iOS Actions 확인 중
-  - [~] N2 feature/app-store-prep: PrivacyInfo.xcprivacy, docs/app-store-privacy-label.md, docs/app-store-submission.md, AuthService deprecated 정리 커밋·푸시, iOS Actions 확인 중
-  - [~] N3 feature/subscription-plans(planner 설계 중): 요금제·구독 DB(0006), 요금제별 AI 한도, 결제 뼈대(mock, PAYMENTS_ENABLED=false), 화면, docs/payments-setup.md, 푸시·iOS 빌드
+  - [x] N1 launch-readiness 보완: 6de9f7f 푸시, iOS Actions 48051596194 BUILD SUCCEEDED(기존 deprecated 경고 1종만). DB 86·웹 516
+  - [x] N2 feature/app-store-prep: 51684b1 푸시, iOS Actions 48051657378 BUILD SUCCEEDED(Swift 경고 0, PrivacyInfo.xcprivacy 번들 복사 확인)
+  - [~] N3 feature/subscription-plans: 구현·보완·최종 검토(MUST 0, SHOULD 3 반영) 완료. DB 96·웹 587·빌드·린트. 커밋·푸시·iOS Actions 확인 중
   - [ ] N4 docs/overnight-report.md + 폰 알림 1회
 
 ## 다음 할 일 (사용자 확인 필요)

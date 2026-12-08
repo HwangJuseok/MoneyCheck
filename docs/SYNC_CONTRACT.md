@@ -290,3 +290,50 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 - 로그인 뒤(가계부 로드 전): `my_age_status` → adult/child면 끝 / unknown + 저장 adult → `confirm_age_14_plus` / unknown + 저장 child + 가계부 없음 → `child-claim {code, deleteIfInvalid:true}` / unknown + 저장 child + 이미 가계부 있음(또는 확인 실패) → 자동으로 옮기지 않고 코드를 채운 연령 확인 화면 / unknown + 저장 없음(기존 사용자)·30분 지남 → 연령 확인 화면 / RPC 실패 → 이번 실행은 통과.
 - 로그인 화면은 만 14세 미만 + 코드면 로그인 전에 `child-invite-check`로 코드를 확인한다(틀리면 계정을 만들지 않음).
 - iOS 보호자 메뉴는 웹 `/?open=children`(설정 → 자녀 계정)으로 연결한다(`AppConfig.childrenSettingsURL`).
+
+## 10. 구독 요금제 계약 (`0006_subscriptions.sql`, 2026-12-08)
+
+0005까지 실행한 DB에 추가로 실행한다(0005의 `mc_iso_utc`, 0001의 `is_household_member`를 씀). 0006은 기존 함수를 하나도 다시 정의하지 않는다(`ai_usage_reserve` 최신 정의는 0005 그대로). 설계는 `docs/SUBSCRIPTION_PLAN.md`, 결제 행정·켜는 순서는 `docs/payments-setup.md`. **실결제는 연결되지 않았다.**
+
+**플래그** (모두 꺼짐이 기본, 꺼짐 = 오늘과 같은 코드 경로)
+- 서버 `PAYMENTS_ENABLED`: `'1'` 또는 `'true'`일 때만 켜짐. 꺼짐이면 서버는 구독 RPC를 부르지 않으므로 0006 미적용 DB에서도 그대로 동작한다.
+- 웹 `VITE_PAYMENTS_ENABLED=1`(빌드 시점). iOS `AppConfig.paymentsEnabled = false`(코드 상수).
+
+**표** (세 표 모두 Realtime 발행·`pull_changes` 제외)
+| 표 | 열 | 권한 |
+|---|---|---|
+| `household_subscriptions` | `household_id` pk → households on delete cascade, `plan` ('plus'만), `status` ('active','grace','past_due','canceled','expired'), `source` ('web_toss','ios_appstore','manual'), `billing_period` ('monthly','yearly'), `current_period_start`, `current_period_end`(> start), `cancel_at_period_end`, `purchaser_user_id` → auth.users on delete set null, `created_at`, `updated_at` | RLS select `is_household_member(household_id)`만. authenticated는 SELECT 권한만, 쓰기는 service_role |
+| `subscription_provider_refs` | `household_id` pk cascade, `provider`, `customer_key`, `billing_key`(**실사용 전 암호화 TODO**, 지금은 쓰지 않음), `original_transaction_id`(App Store, 색인), `updated_at` | 정책·권한 없음, service_role만 |
+| `payment_events` | `id`, `provider`, `provider_event_id`, unique(`provider`, `provider_event_id`), `event_type`, `household_id`·`user_id`(on delete set null), `amount_krw`, `status` ('received','applied','ignored','failed'), `error_code`, `payload` jsonb(비밀값·카드 정보 금지), `created_at`, `processed_at` | 정책·권한 없음, service_role만 |
+
+- **이용 가능(entitled)** = `status in ('active','grace') and current_period_end > now()`. `past_due`는 무료. 저장된 status가 active/grace인데 기간이 끝났으면 RPC는 status를 `'expired'`로 돌려준다.
+- 가계부가 지워지면 구독 행·결제사 연결은 지워지고, 결제 이벤트는 `household_id`·`user_id`만 null이 되어 남는다.
+
+**RPC** (시각은 UTC ISO 8601 문자열)
+| 함수 | 권한 | 반환·예외 |
+|---|---|---|
+| `my_subscription() returns json` | authenticated | `{plan:'free'\|'plus', status:'none'\|'active'\|'grace'\|'past_due'\|'canceled'\|'expired', entitled, billing_period:'monthly'\|'yearly'\|null, period_end:string\|null, cancel_at_period_end, source:'web_toss'\|'ios_appstore'\|'manual'\|null, is_purchaser}`. plan은 entitled일 때만 'plus'. 로그인 안 함·가계부 없음·행 없음 → `free`/`none` |
+| `mc_subscription_for_user(p_user_id uuid) returns jsonb` | service_role | `{household_id: uuid\|null, plan, entitled, status, period_end}`(status 규칙은 위와 같음). 예외 `invalid_user` |
+| `mc_subscription_apply(p_household_id, p_status, p_source, p_billing_period, p_period_start, p_period_end, p_cancel_at_period_end, p_purchaser_user_id) returns jsonb` | service_role | 행 upsert(plan 항상 'plus'), 바뀐 행 반환. `p_cancel_at_period_end` null → false, 없는 구매자 id → null, 기존 행이 있고 구매자 null → 기존 구매자 유지. 예외 `household_not_found`, `invalid_status`, `invalid_source`, `invalid_billing_period`, `invalid_period` |
+| `mc_payment_event_record(p_provider, p_event_id, p_event_type, p_household_id, p_user_id, p_amount_krw, p_payload) returns jsonb` | service_role | `{id, duplicate}`(멱등). 같은 (provider, event_id)가 이미 있으면 새 행을 넣지 않는다: 기존 status가 `applied`·`ignored`면 기존 id + `duplicate:true`, `received`·`failed`면 결제사 재전송을 다시 처리하도록 기존 id + `duplicate:false`(status `received`, `processed_at`·`error_code` null로 되돌림, 나머지 열은 첫 기록 유지). 없는 가계부·사용자 id는 null로 저장. 예외 `invalid_event` |
+| `mc_payment_event_finish(p_id, p_status 'applied'\|'ignored'\|'failed', p_error_code) returns void` | service_role | `error_code`는 100자까지. 예외 `invalid_status`, `event_not_found` |
+
+**서버 AI 한도 병합** (`POST /api/ocr`)
+- 꺼짐: `HandlerDeps.getPlan` 미주입. `ai_usage_reserve`에 넘기는 limits와 429 본문이 지금과 같다.
+- 켜짐: `getPlan(userId)` → `mc_subscription_for_user`, `effectiveLimits = {...AI_LIMITS 기준값, ...planLimits[plan]}`. 기본 free `{householdMonthlyImages:30, userMonthlyImages:30}`, plus `{householdMonthlyImages:200, userMonthlyImages:200}`. 일일·시도·전역 비용 한도는 `AI_LIMITS` 그대로. `PLAN_AI_LIMITS`(`{"free":{…},"plus":{…}}`, 키는 `AI_LIMITS`와 같음)로 덮어쓴다. free에 `userMonthlyImages`를 두는 이유: 가계부 없는 사용자는 가계부 한도를 건너뛴다.
+- 구독 조회 실패 → **503** `usage_unavailable`. 켜짐 + free + code `household_monthly`\|`user_monthly`인 429 본문에만 `plan:"free", upgrade:true`를 더한다(클라이언트는 `UPGRADE_NOTICE`와 "요금제 보기").
+
+**결제사 인터페이스**: `web/api/_lib/payments/types.ts`(`PaymentProvider`: `createCheckout`, `verifyReceipt`, `handleWebhook`, `cancel`; `PaymentError` code `not_implemented`\|`invalid_signature`\|`invalid_receipt`\|`provider_error`). `toss.ts`(빌링 키), `appstore.ts`(StoreKit 2 JWS, Notifications v2)는 모든 메서드가 `not_implemented`. `mock.ts`는 테스트에서만 주입하고 엔트리·registry는 만들지 않는다. `PaymentEvent.raw`(→ `payload`)에서 비밀값을 빼는 것은 결제사 구현 책임.
+
+**엔드포인트** (오류 본문 `{error: 한국어 문구, code}`)
+- `POST /api/billing`(Bearer): `{action:'checkout', period:'monthly'|'yearly'}` / `{action:'confirm', provider, receipt}` / `{action:'cancel'}`.
+- `POST /api/billing-webhook?provider=toss|appstore`(인증 없음, **서명 검증 필수**).
+- 꺼짐: 토큰·본문을 읽기 전에 **404** `{error:"지원하지 않는 기능이에요.", code:"payments_disabled"}`.
+- 켜짐: 405 `method_not_allowed` / 401 `unauthorized` / 400 `bad_request` / 403 `not_member`·`child_not_allowed`·`age_check_required` / 409 `already_subscribed` / 429 `rate_limited` / 501 `not_implemented` / 503 `billing_unavailable`. 웹훅은 400 `invalid_signature`, 성공 200 `{ok:true, applied, duplicates}`.
+- 반영 순서: `mc_payment_event_record` → `duplicate`(이미 applied·ignored)면 건너뜀 → `mc_subscription_apply` → `mc_payment_event_finish`. received·failed로 남은 이벤트는 재전송 때 다시 반영한다(`mc_subscription_apply`는 같은 값 upsert).
+- 구독·해지(checkout·confirm·cancel)는 나이 확인에서 만 14세 이상으로 확인된 구성원(`user_age_checks.is_14_plus = true`)만. 나이 확인 행 없음 → 403 `age_check_required`("만 14세 이상인지 먼저 확인해 주세요."), `is_14_plus = false` → 403 `child_not_allowed`. 데모·자녀·가계부 없음은 버튼을 숨긴다.
+
+**클라이언트**
+- 웹(`web/src/billing/plans.ts`, `web/src/data/payments.ts`): 플래그 켜짐일 때만 `my_subscription`을 부르고 **설정 → 요금제**(설정 딥링크 `'plan'`)를 보인다. 꺼짐이면 아무것도 보이지 않고 `'plan'` 딥링크는 설정 허브로 간다. 화면 문구는 `plans.ts`가 기준(`docs/SUBSCRIPTION_PLAN.md` §1-6).
+- iOS: `AppConfig.paymentsEnabled`가 true일 때만 `SyncService`가 `my_subscription`을 부르고 **설정 → 계정 및 가족 공유**에 "요금제" Section으로 상태만 보인다. 꺼짐이면 네트워크·화면 변화 없음. **앱에 웹 결제 링크·버튼을 넣지 않는다**(가이드라인 3.1.1).
+- 상태 문구: 이용 불가 → "무료 이용 중", entitled + 해지 예약 → "해지 예약됨 · YYYY.MM.DD까지 이용", entitled + grace → "결제 확인 중", entitled → "플러스 이용 중 · YYYY.MM.DD까지"(날짜는 KST 기준).

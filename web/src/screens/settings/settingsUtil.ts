@@ -15,6 +15,7 @@ import {
   type PaymentSource,
   type Transaction,
 } from '../../domain'
+import { paymentsEnabled } from '../../data/payments'
 import { fontStyleFromIOS, type Prefs } from '../../data/prefs'
 
 export const SETTINGS_PAGES = [
@@ -28,6 +29,7 @@ export const SETTINGS_PAGES = [
   'savings',
   'account',
   'children',
+  'plan',
 ] as const
 export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 
@@ -42,10 +44,15 @@ export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   savings: '저축 관리',
   account: '계정 및 가족 공유',
   children: '자녀 계정',
+  plan: '요금제 안내',
 }
 
-/** `{kind:'settings', page}` deep link → page, or null for the hub / unknown values. */
-export function parseSettingsPage(page: string | undefined): SettingsPage | null {
+/**
+ * `{kind:'settings', page}` deep link → page, or null for the hub / unknown values. 'plan' exists only with
+ * VITE_PAYMENTS_ENABLED=1 (otherwise it falls back to the hub).
+ */
+export function parseSettingsPage(page: string | undefined, plansEnabled: boolean = paymentsEnabled()): SettingsPage | null {
+  if (page === 'plan' && !plansEnabled) return null
   return page && (SETTINGS_PAGES as readonly string[]).includes(page) ? (page as SettingsPage) : null
 }
 

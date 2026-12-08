@@ -7,6 +7,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
 import { parseEffort, type AiConfig, type Effort } from './aiConfig.js'
+import { effectiveLimits, type PlanLimits } from './billingConfig.js'
+import type { PlanId } from './payments/types.js'
 import { costUsd, MODEL_CATALOG, toKrw, worstCaseCostKrw, type TokenUsage } from './pricing.js'
 import type { FinalizeRow, UsageStore } from './usageStore.js'
 
@@ -618,6 +620,14 @@ export interface HandlerDeps {
   /** Per-instance burst limiter (config.burst). */
   rateLimiter: RateLimiter
   config: AiConfig
+  /**
+   * Set only when PAYMENTS_ENABLED is on (api/ocr.ts): the user's plan (mc_subscription_for_user, 0006).
+   * Without it nothing about plans happens (limits and 429 bodies are exactly config's). A throw →
+   * 503 usage_unavailable, Claude is not called.
+   */
+  getPlan?: (userId: string) => Promise<PlanId>
+  /** Per-plan limits merged over config.limits when getPlan is set (default DEFAULT_PLAN_LIMITS). */
+  planLimits?: PlanLimits
   now?: () => number
   newRequestId?: () => string
 }
@@ -629,7 +639,11 @@ export function json(status: number, body: unknown): Response {
   })
 }
 
-const errorBody = (status: number, message: string, extra: { code?: string; limit?: number } = {}) => json(status, { error: message, ...extra })
+const errorBody = (status: number, message: string, extra: { code?: string; limit?: number; plan?: PlanId; upgrade?: boolean } = {}) =>
+  json(status, { error: message, ...extra })
+
+/** Monthly image limits a paid plan raises: a free user who hits one is offered the upgrade (429 upgrade: true). */
+const UPGRADABLE_CODES: readonly string[] = ['household_monthly', 'user_monthly']
 
 export function bearerToken(header: string | null): string | null {
   const m = header ? /^Bearer\s+(\S+)$/i.exec(header.trim()) : null
@@ -704,6 +718,16 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
         console.warn('[ocr] usage store is not configured (SUPABASE_SECRET_KEY)')
         return errorBody(503, USAGE_UNAVAILABLE, { code: 'usage_unavailable' })
       }
+      let plan: PlanId | null = null
+      if (deps.getPlan) {
+        try {
+          plan = await deps.getPlan(userId)
+        } catch (error) {
+          console.warn('[ocr] plan lookup failed', error instanceof Error ? error.message : typeof error)
+          return errorBody(503, USAGE_UNAVAILABLE, { code: 'usage_unavailable' })
+        }
+      }
+      const limits = plan ? effectiveLimits(deps.config.limits, plan, deps.planLimits) : deps.config.limits
       const reserved = await store.reserve({
         userId,
         feature: 'receipt_ocr',
@@ -711,7 +735,7 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
         requestedModel: options.model,
         reservedCostKrw: billing.reservedCostKrw,
         limits: {
-          ...deps.config.limits,
+          ...limits,
           requireConsent: deps.config.consentRequired,
           consentMinVersion: deps.config.consentMinVersion,
           requireAgeCheck: deps.config.ageCheckRequired,
@@ -728,6 +752,7 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
         return errorBody(429, limitMessage(reserved.code, reserved.limit), {
           code: reserved.code,
           ...(reserved.limit !== null ? { limit: reserved.limit } : {}),
+          ...(plan === 'free' && UPGRADABLE_CODES.includes(reserved.code) ? { plan: 'free' as const, upgrade: true } : {}),
         })
       }
       ids = reserved.ids

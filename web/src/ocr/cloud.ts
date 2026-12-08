@@ -73,12 +73,23 @@ export class CloudOcrError extends Error {
   readonly status: number | null
   /** Server `code` (e.g. 'user_daily', 'service_paused', 'usage_unavailable'), when the body had one. */
   readonly code: string | null
-  constructor(message: string, status: number | null = null, code: string | null = null) {
+  /**
+   * The 429 body said `upgrade: true` (free plan hit its monthly limit; only when the server's
+   * PAYMENTS_ENABLED is on, docs/SUBSCRIPTION_PLAN.md §1-2).
+   */
+  readonly upgrade: boolean
+  constructor(message: string, status: number | null = null, code: string | null = null, upgrade = false) {
     super(message)
     this.name = 'CloudOcrError'
     this.status = status
     this.code = code
+    this.upgrade = upgrade
   }
+}
+
+/** /api/ocr answered 429 with `upgrade: true`: the caller may offer the 요금제 page (flag permitting). */
+export function isUpgradeError(error: unknown): boolean {
+  return error instanceof CloudOcrError && error.status === 429 && error.upgrade
 }
 
 /** Generic notice when the cloud path failed and the photos were read on the device instead. */
@@ -281,10 +292,10 @@ export async function requestCloudOcr(body: CloudRequestBody, token: string, fet
     // 404 from a static host, HTML error pages…
   }
   if (!res.ok) {
-    const fields = (payload ?? {}) as { error?: unknown; code?: unknown }
+    const fields = (payload ?? {}) as { error?: unknown; code?: unknown; upgrade?: unknown }
     const message = typeof fields.error === 'string' ? fields.error : `HTTP ${res.status}`
     const code = typeof fields.code === 'string' ? fields.code : null
-    throw new CloudOcrError(message, res.status, code)
+    throw new CloudOcrError(message, res.status, code, res.status === 429 && fields.upgrade === true)
   }
   if (!isCloudResponse(payload)) throw new CloudOcrError('malformed response', res.status)
   return payload

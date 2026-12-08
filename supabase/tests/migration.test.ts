@@ -11,6 +11,7 @@ const groupsSql = readFileSync(join(here, '..', 'migrations', '0002_groups.sql')
 const aiUsageSql = readFileSync(join(here, '..', 'migrations', '0003_ai_usage.sql'), 'utf8');
 const consentSql = readFileSync(join(here, '..', 'migrations', '0004_account_consent.sql'), 'utf8');
 const childSql = readFileSync(join(here, '..', 'migrations', '0005_child_consent.sql'), 'utf8');
+const subsSql = readFileSync(join(here, '..', 'migrations', '0006_subscriptions.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -127,12 +128,14 @@ beforeAll(async () => {
   await db.exec(aiUsageSql);
   await db.exec(consentSql);
   await db.exec(childSql);
-  // 0001 → 0002 → 0003 → 0004 → 0005 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(subsSql);
+  // 0001 → 0002 → 0003 → 0004 → 0005 → 0006 을 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
   await db.exec(consentSql);
   await db.exec(childSql);
+  await db.exec(subsSql);
   await db.exec(testAgeSupportSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
@@ -159,7 +162,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(15); // 0003 의 ai_usage, 0004 의 user_consents, 0005 의 3개 포함 (실시간 발행에는 없음)
+    expect(rls.rows.length).toBe(18); // 0003 의 ai_usage, 0004 의 user_consents, 0005 의 3개, 0006 의 3개 포함 (실시간 발행에는 없음)
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -2337,5 +2340,344 @@ describe('(17) child consent (0005)', () => {
     await db.query(`delete from user_consents where user_id = $1`, [NA2]);
     await expect(rpc(NA2, 'create_household', `'x'`)).rejects.toThrow(/age_check_required/);
     expect(await counts()).toEqual(before);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0006_subscriptions: 가계부 구독 / 결제 이벤트
+// ---------------------------------------------------------------------------
+
+describe('(18) subscriptions (0006)', () => {
+  const S1 = '00000000-0000-0000-0000-000000000301'; // 가계부 P owner(구매자)
+  const S2 = '00000000-0000-0000-0000-000000000302'; // 가계부 P member
+  const S3 = '00000000-0000-0000-0000-000000000303'; // 다른 가계부 Q owner
+  const S4 = '00000000-0000-0000-0000-000000000304'; // 가계부 없음
+  const S5 = '00000000-0000-0000-0000-000000000305'; // 삭제 테스트용 가계부 R owner
+  const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const FREE_NONE = {
+    plan: 'free', status: 'none', entitled: false, billing_period: null,
+    period_end: null, cancel_at_period_end: false, source: null, is_purchaser: false,
+  };
+  const TABLES = ['household_subscriptions', 'subscription_provider_refs', 'payment_events'];
+  const APPLY_SIG = 'public.mc_subscription_apply(uuid, text, text, text, timestamptz, timestamptz, boolean, uuid)';
+  const RECORD_SIG = 'public.mc_payment_event_record(text, text, text, uuid, uuid, bigint, jsonb)';
+
+  let hP: string;
+  let hQ: string;
+
+  const svc = async (sql: string, params: unknown[] = []): Promise<any> =>
+    (await asService<{ r: any }>(sql, params))[0].r;
+  /** 서버로 구독 반영. start/end 는 now() 기준 SQL interval 문자열. */
+  const apply = (hid: string, status: string, start: string, end: string,
+                 opts: { source?: string; period?: string; cancel?: boolean | null; purchaser?: string | null } = {}) =>
+    svc(`select public.mc_subscription_apply($1::uuid, $2, $3, $4, now() + $5::interval, now() + $6::interval,
+                                             $7::boolean, $8::uuid) as r`,
+      [hid, status, opts.source ?? 'manual', opts.period ?? 'monthly', start, end,
+        opts.cancel === undefined ? false : opts.cancel, opts.purchaser === undefined ? null : opts.purchaser]);
+  const record = (provider: string, eventId: string, hid: string | null, uid: string | null, amount: number | null = 4900) =>
+    svc(`select public.mc_payment_event_record($1, $2, 'payment.done', $3::uuid, $4::uuid, $5::bigint, $6::jsonb) as r`,
+      [provider, eventId, hid, uid, amount, JSON.stringify({ raw: eventId })]);
+  const forUser = (uid: string) => svc(`select public.mc_subscription_for_user($1::uuid) as r`, [uid]);
+
+  beforeAll(async () => {
+    await addUsers(S1, S2, S3, S4, S5);
+    hP = await makeHousehold(S1, [S2], 'P집');
+    hQ = await makeHousehold(S3, [], 'Q집');
+  });
+
+  it('tables have RLS, are not in realtime or pull_changes, and authenticated/anon cannot write', async () => {
+    for (const t of TABLES) {
+      const rls = await db.query<any>(`select relrowsecurity from pg_class where oid = $1::regclass`, [`public.${t}`]);
+      expect(rls.rows[0].relrowsecurity).toBe(true);
+      const pub = await db.query<any>(
+        `select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = $1`, [t]);
+      expect(pub.rows).toEqual([]);
+      await expect(asAnon(`select * from public.${t}`)).rejects.toThrow(/permission denied/);
+      await expect(as(S1, `delete from public.${t}`)).rejects.toThrow(/permission denied/);
+      await expect(as(S1, `update public.${t} set household_id = household_id`)).rejects.toThrow(/permission denied/);
+      for (const priv of ['insert', 'update', 'delete', 'truncate']) {
+        const r = await db.query<any>(
+          `select has_table_privilege('authenticated', $1, $2) as auth, has_table_privilege('anon', $1, $2) as anon,
+                  has_table_privilege('service_role', $1, $2) as svc`, [`public.${t}`, priv]);
+        const { auth, anon, svc: service } = r.rows[0];
+        expect({ t, priv, auth, anon }).toEqual({ t, priv, auth: false, anon: false });
+        if (priv !== 'truncate') expect({ t, priv, service }).toEqual({ t, priv, service: true });
+      }
+    }
+    await expect(as(S1, `insert into household_subscriptions (household_id, status, source, billing_period,
+                           current_period_start, current_period_end) values ($1, 'active', 'manual', 'monthly', now(), now() + interval '1 day')`, [hP]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(S1, `insert into payment_events (provider, provider_event_id, event_type) values ('toss', 'x', 'y')`))
+      .rejects.toThrow(/permission denied/);
+
+    // payment_events / subscription_provider_refs 는 authenticated 도 select 할 수 없다
+    await expect(as(S1, `select * from public.payment_events`)).rejects.toThrow(/permission denied/);
+    await expect(as(S1, `select * from public.subscription_provider_refs`)).rejects.toThrow(/permission denied/);
+    // household_subscriptions 는 select 권한만(행은 RLS 로 거름)
+    expect(await as(S1, `select * from public.household_subscriptions`)).toEqual([]);
+
+    // pull_changes 에 구독 관련 키가 없다
+    const pulled = await rpc(S1, 'pull_changes');
+    expect(Object.keys(pulled).filter((k) => /subscri|payment_event|provider_ref/.test(k))).toEqual([]);
+  });
+
+  it('function privileges: mc_* service_role only, my_subscription authenticated only', async () => {
+    for (const sig of ['public.mc_subscription_for_user(uuid)', APPLY_SIG, RECORD_SIG,
+      'public.mc_payment_event_finish(uuid, text, text)']) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon,
+                has_function_privilege('service_role', '${sig}', 'execute') as svc,
+                (select prosecdef from pg_proc where oid = '${sig}'::regprocedure) as definer`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: false, anon: false, svc: true, definer: true });
+    }
+    const r = await db.query<any>(
+      `select has_function_privilege('authenticated', 'public.my_subscription()', 'execute') as auth,
+              has_function_privilege('anon', 'public.my_subscription()', 'execute') as anon,
+              (select prosecdef from pg_proc where oid = 'public.my_subscription()'::regprocedure) as definer`);
+    expect(r.rows[0]).toEqual({ auth: true, anon: false, definer: true });
+
+    await expect(as(S1, `select public.mc_subscription_for_user($1::uuid)`, [S1])).rejects.toThrow(/permission denied/);
+    await expect(as(S1, `select public.mc_subscription_apply($1::uuid, 'active', 'manual', 'monthly', now(), now() + interval '1 day', false, $2::uuid)`, [hP, S1]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(S1, `select public.mc_payment_event_record('toss', 'e', 't', null, null, null, null)`))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(S1, `select public.mc_payment_event_finish(gen_random_uuid(), 'applied', null)`))
+      .rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_subscription_apply(gen_random_uuid(), 'active', 'manual', 'monthly', now(), now() + interval '1 day', false, null)`))
+      .rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_payment_event_record('toss', 'e', 't', null, null, null, null)`))
+      .rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.my_subscription()`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('no household or no subscription row → free/none', async () => {
+    expect(await rpc(S4, 'my_subscription')).toEqual(FREE_NONE);
+    expect(await forUser(S4)).toEqual({ household_id: null, plan: 'free', entitled: false, status: 'none', period_end: null });
+    expect(await rpc(S1, 'my_subscription')).toEqual(FREE_NONE);
+    expect(await forUser(S1)).toEqual({ household_id: hP, plan: 'free', entitled: false, status: 'none', period_end: null });
+    await expect(svc(`select public.mc_subscription_for_user(null) as r`)).rejects.toThrow(/invalid_user/);
+  });
+
+  it('service apply → my_subscription plus/entitled; members see only their own household row; is_purchaser', async () => {
+    const row = await apply(hP, 'active', '-1 day', '30 days', { source: 'web_toss', period: 'monthly', purchaser: S1 });
+    expect(row).toMatchObject({
+      household_id: hP, plan: 'plus', status: 'active', entitled: true, billing_period: 'monthly',
+      cancel_at_period_end: false, source: 'web_toss', purchaser_user_id: S1,
+    });
+    expect(row.period_start).toMatch(ISO);
+    expect(row.period_end).toMatch(ISO);
+    await apply(hQ, 'active', '-1 day', '365 days', { source: 'ios_appstore', period: 'yearly', purchaser: S3 });
+
+    const m1 = await rpc(S1, 'my_subscription');
+    expect(m1).toEqual({
+      plan: 'plus', status: 'active', entitled: true, billing_period: 'monthly', period_end: row.period_end,
+      cancel_at_period_end: false, source: 'web_toss', is_purchaser: true,
+    });
+    expect(await rpc(S2, 'my_subscription')).toEqual({ ...m1, is_purchaser: false });
+    expect(await rpc(S3, 'my_subscription')).toMatchObject({ plan: 'plus', billing_period: 'yearly', is_purchaser: true });
+    expect(await rpc(S4, 'my_subscription')).toEqual(FREE_NONE);
+    expect(await forUser(S2)).toEqual({ household_id: hP, plan: 'plus', entitled: true, status: 'active', period_end: row.period_end });
+
+    // 구성원은 자기 가계부 행만 읽는다
+    expect((await as<any>(S1, `select household_id from household_subscriptions`)).map((r) => r.household_id)).toEqual([hP]);
+    expect((await as<any>(S2, `select household_id from household_subscriptions`)).map((r) => r.household_id)).toEqual([hP]);
+    expect((await as<any>(S3, `select household_id from household_subscriptions`)).map((r) => r.household_id)).toEqual([hQ]);
+    expect(await as(S3, `select * from household_subscriptions where household_id = $1`, [hP])).toEqual([]);
+    expect(await as(S4, `select * from household_subscriptions`)).toEqual([]);
+
+    // 갱신 시 구매자를 모르면(null 또는 없는 사용자) 기존 구매자 유지
+    await apply(hP, 'active', '-1 day', '30 days', { source: 'web_toss', purchaser: null, cancel: null });
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ is_purchaser: true, cancel_at_period_end: false });
+    const GHOST = '00000000-0000-0000-0000-0000000003ff';
+    const kept = await apply(hQ, 'active', '-1 day', '365 days', { source: 'ios_appstore', period: 'yearly', purchaser: GHOST });
+    expect(kept.purchaser_user_id).toBe(S3);
+    // 새 행인데 없는 사용자면 null 로 저장(FK 오류로 막히지 않음)
+    const S7 = '00000000-0000-0000-0000-000000000307';
+    await addUsers(S7);
+    const hS = await makeHousehold(S7, [], 'S집');
+    const ghost = await apply(hS, 'active', '-1 day', '30 days', { purchaser: GHOST });
+    expect(ghost.purchaser_user_id).toBeNull();
+    expect((await rpc(S7, 'my_subscription')).is_purchaser).toBe(false);
+  });
+
+  it('apply validates input', async () => {
+    await expect(apply('00000000-0000-0000-0000-0000000003fe', 'active', '0', '1 day')).rejects.toThrow(/household_not_found/);
+    await expect(svc(`select public.mc_subscription_apply(null, 'active', 'manual', 'monthly', now(), now() + interval '1 day', false, null) as r`))
+      .rejects.toThrow(/household_not_found/);
+    await expect(apply(hP, 'trial', '0', '1 day')).rejects.toThrow(/invalid_status/);
+    await expect(apply(hP, 'active', '0', '0')).rejects.toThrow(/invalid_period/);
+    await expect(apply(hP, 'active', '0', '-1 day')).rejects.toThrow(/invalid_period/);
+    await expect(svc(`select public.mc_subscription_apply($1::uuid, 'active', 'manual', 'monthly', null, now(), false, null) as r`, [hP]))
+      .rejects.toThrow(/invalid_period/);
+    await expect(apply(hP, 'active', '0', '1 day', { source: 'paypal' })).rejects.toThrow(/invalid_source/);
+    await expect(apply(hP, 'active', '0', '1 day', { period: 'weekly' })).rejects.toThrow(/invalid_billing_period/);
+    // 실패한 호출은 행을 바꾸지 않는다
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'plus', status: 'active', billing_period: 'monthly' });
+  });
+
+  it('expired period, past_due, canceled → free; grace and cancel_at_period_end stay plus', async () => {
+    // 기간이 끝난 active → free, status 'expired'
+    await apply(hP, 'active', '-40 days', '-10 days', { purchaser: S1 });
+    const expired = await rpc(S1, 'my_subscription');
+    expect(expired).toMatchObject({ plan: 'free', status: 'expired', entitled: false, is_purchaser: true });
+    expect(expired.period_end).toMatch(ISO);
+    expect(await forUser(S1)).toMatchObject({ plan: 'free', entitled: false, status: 'expired' });
+
+    await apply(hP, 'past_due', '-1 day', '30 days');
+    expect(await rpc(S2, 'my_subscription')).toMatchObject({ plan: 'free', status: 'past_due', entitled: false });
+    expect(await forUser(S2)).toMatchObject({ plan: 'free', entitled: false, status: 'past_due' });
+
+    await apply(hP, 'canceled', '-1 day', '30 days');
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'free', status: 'canceled', entitled: false });
+    await apply(hP, 'expired', '-1 day', '30 days');
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'free', status: 'expired', entitled: false });
+
+    await apply(hP, 'grace', '-1 day', '3 days');
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'plus', status: 'grace', entitled: true });
+    await apply(hP, 'grace', '-10 days', '-1 day');
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'free', status: 'expired', entitled: false });
+
+    await apply(hP, 'active', '-1 day', '30 days', { cancel: true });
+    expect(await rpc(S1, 'my_subscription')).toMatchObject({ plan: 'plus', status: 'active', entitled: true, cancel_at_period_end: true });
+  });
+
+  it('mc_payment_event_record is idempotent; mc_payment_event_finish records the result', async () => {
+    const first = await record('toss', 'evt-1', hP, S1);
+    expect(first).toEqual({ id: expect.any(String), duplicate: false });
+    // 다른 provider 의 같은 event id 는 별개
+    const other = await record('appstore', 'evt-1', hP, null, null);
+    expect(other.duplicate).toBe(false);
+    expect(other.id).not.toBe(first.id);
+    const cnt = await db.query<any>(`select count(*)::int n from payment_events where provider_event_id = 'evt-1'`);
+    expect(cnt.rows[0].n).toBe(2);
+
+    const ev = (await db.query<any>(`select * from payment_events where id = $1`, [first.id])).rows[0];
+    expect(ev).toMatchObject({ provider: 'toss', event_type: 'payment.done', household_id: hP, user_id: S1,
+      status: 'received', processed_at: null, payload: { raw: 'evt-1' } });
+    expect(Number(ev.amount_krw)).toBe(4900);
+
+    await svc(`select public.mc_payment_event_finish($1::uuid, 'applied', null) as r`, [first.id]);
+    const done = (await db.query<any>(`select status, error_code, processed_at from payment_events where id = $1`, [first.id])).rows[0];
+    expect(done.status).toBe('applied');
+    expect(done.error_code).toBeNull();
+    expect(done.processed_at).not.toBeNull();
+    // 처리 끝난(applied) 이벤트를 다시 기록하면 기존 id + duplicate true
+    const second = await record('toss', 'evt-1', hP, S1);
+    expect(second).toEqual({ id: first.id, duplicate: true });
+    await svc(`select public.mc_payment_event_finish($1::uuid, 'failed', $2) as r`, [other.id, 'x'.repeat(150)]);
+    const failed = (await db.query<any>(`select status, error_code from payment_events where id = $1`, [other.id])).rows[0];
+    expect(failed).toEqual({ status: 'failed', error_code: 'x'.repeat(100) });
+
+    await expect(svc(`select public.mc_payment_event_finish($1::uuid, 'received', null) as r`, [first.id])).rejects.toThrow(/invalid_status/);
+    await expect(svc(`select public.mc_payment_event_finish(gen_random_uuid(), 'applied', null) as r`)).rejects.toThrow(/event_not_found/);
+    await expect(record('', 'e', null, null)).rejects.toThrow(/invalid_event/);
+    await expect(svc(`select public.mc_payment_event_record('toss', null, 't', null, null, null, null) as r`)).rejects.toThrow(/invalid_event/);
+
+    // 없는 가계부·사용자는 null 로 저장(익명 기록)
+    const ghost = await record('toss', 'evt-ghost', '00000000-0000-0000-0000-0000000003fd', '00000000-0000-0000-0000-0000000003fc');
+    const g = (await db.query<any>(`select household_id, user_id, payload from payment_events where id = $1`, [ghost.id])).rows[0];
+    expect(g).toEqual({ household_id: null, user_id: null, payload: { raw: 'evt-ghost' } });
+    const nullPayload = await svc(`select public.mc_payment_event_record('toss', 'evt-np', 't', null, null, null, null) as r`);
+    const np = (await db.query<any>(`select payload from payment_events where id = $1`, [nullPayload.id])).rows[0];
+    expect(np.payload).toEqual({});
+  });
+
+  it('mc_payment_event_record re-opens received / failed events for a provider retry; applied / ignored stay duplicates', async () => {
+    const statusOf = async (id: string) =>
+      (await db.query<any>(`select status, error_code, processed_at, event_type, payload from payment_events where id = $1`, [id])).rows[0];
+
+    // received(처리 중 끊김) → 재전송은 같은 id, duplicate false, 그대로 received
+    const recv = await record('toss', 'retry-recv', hP, S1);
+    expect(await record('toss', 'retry-recv', hP, S1)).toEqual({ id: recv.id, duplicate: false });
+    expect(await statusOf(recv.id)).toMatchObject({ status: 'received', error_code: null, processed_at: null });
+
+    // failed → 재전송은 같은 id, duplicate false, status / processed_at / error_code 초기화
+    const fail = await record('toss', 'retry-fail', hP, S1);
+    await svc(`select public.mc_payment_event_finish($1::uuid, 'failed', 'apply_failed') as r`, [fail.id]);
+    expect(await statusOf(fail.id)).toMatchObject({ status: 'failed', error_code: 'apply_failed' });
+    // 재전송 본문이 달라도 첫 기록(event_type, payload)은 바뀌지 않는다
+    const again = await svc(`select public.mc_payment_event_record('toss', 'retry-fail', 'other.type', null, null, null, '{"raw":"second"}'::jsonb) as r`);
+    expect(again).toEqual({ id: fail.id, duplicate: false });
+    expect(await statusOf(fail.id)).toEqual({ status: 'received', error_code: null, processed_at: null,
+      event_type: 'payment.done', payload: { raw: 'retry-fail' } });
+    // 다시 처리해서 applied → 이후 재전송은 duplicate true, 상태 유지
+    await svc(`select public.mc_payment_event_finish($1::uuid, 'applied', null) as r`, [fail.id]);
+    expect(await record('toss', 'retry-fail', hP, S1)).toEqual({ id: fail.id, duplicate: true });
+    expect(await statusOf(fail.id)).toMatchObject({ status: 'applied', error_code: null });
+    expect((await statusOf(fail.id)).processed_at).not.toBeNull();
+
+    // ignored → duplicate true, 상태 유지
+    const ign = await record('toss', 'retry-ign', hP, S1);
+    await svc(`select public.mc_payment_event_finish($1::uuid, 'ignored', null) as r`, [ign.id]);
+    expect(await record('toss', 'retry-ign', hP, S1)).toEqual({ id: ign.id, duplicate: true });
+    expect((await statusOf(ign.id)).status).toBe('ignored');
+
+    const cnt = await db.query<any>(`select count(*)::int n from payment_events where provider_event_id like 'retry-%'`);
+    expect(cnt.rows[0].n).toBe(3);
+  });
+
+  it('deleting the household deletes the subscription and provider refs; payment events stay with household_id null', async () => {
+    const hR = await makeHousehold(S5, [], 'R집');
+    await apply(hR, 'active', '-1 day', '30 days', { source: 'web_toss', purchaser: S5 });
+    await asService(`insert into subscription_provider_refs (household_id, provider, customer_key) values ($1, 'toss', 'ck_test')`, [hR]);
+    const ev = await record('toss', 'evt-r', hR, S5);
+    expect(await rpc(S5, 'my_subscription')).toMatchObject({ plan: 'plus', is_purchaser: true });
+
+    // 마지막 멤버가 떠나면 가계부가 삭제된다(0004/0005 leave_household)
+    await rpc(S5, 'leave_household');
+    expect((await db.query<any>(`select 1 from households where id = $1`, [hR])).rows).toEqual([]);
+    expect((await db.query<any>(`select 1 from household_subscriptions where household_id = $1`, [hR])).rows).toEqual([]);
+    expect((await db.query<any>(`select 1 from subscription_provider_refs where household_id = $1`, [hR])).rows).toEqual([]);
+    const after = (await db.query<any>(`select household_id, user_id, provider_event_id from payment_events where id = $1`, [ev.id])).rows[0];
+    expect(after).toEqual({ household_id: null, user_id: S5, provider_event_id: 'evt-r' });
+    expect(await rpc(S5, 'my_subscription')).toEqual(FREE_NONE);
+    // 없어진 가계부에는 반영할 수 없다
+    await expect(apply(hR, 'active', '-1 day', '30 days')).rejects.toThrow(/household_not_found/);
+
+    // 계정이 삭제되면 user_id 도 null(기록은 남음)
+    await db.query(`delete from auth.users where id = $1`, [S5]);
+    const anon = (await db.query<any>(`select household_id, user_id from payment_events where id = $1`, [ev.id])).rows[0];
+    expect(anon).toEqual({ household_id: null, user_id: null });
+
+    // 구매자 계정이 삭제되면 구독 행은 남고 purchaser_user_id 만 null
+    const P6 = '00000000-0000-0000-0000-000000000306';
+    await addUsers(P6);
+    const hT = await makeHousehold(P6, [], 'T집');
+    await apply(hT, 'active', '-1 day', '30 days', { purchaser: P6 });
+    await db.query(`delete from household_members where user_id = $1`, [P6]);
+    await db.query(`delete from auth.users where id = $1`, [P6]);
+    const sub = (await db.query<any>(`select purchaser_user_id from household_subscriptions where household_id = $1`, [hT])).rows;
+    expect(sub).toEqual([{ purchaser_user_id: null }]);
+    await db.query(`delete from households where id = $1`, [hT]);
+  });
+
+  it('0006 does not redefine earlier functions, and re-running 0005/0006 keeps data and behaviour', async () => {
+    const defined = (sql: string) =>
+      [...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)/gi)].map((m) => m[1].toLowerCase());
+    const earlier = new Set([migrationSql, groupsSql, aiUsageSql, consentSql, childSql].flatMap(defined));
+    const mine = defined(subsSql);
+    expect(mine.sort()).toEqual([
+      'mc_payment_event_finish', 'mc_payment_event_record', 'mc_subscription_apply',
+      'mc_subscription_for_user', 'my_subscription',
+    ]);
+    expect(mine.filter((f) => earlier.has(f))).toEqual([]);
+
+    const counts = async () => (await db.query<any>(
+      `select (select count(*)::int from household_subscriptions) s, (select count(*)::int from payment_events) e,
+              (select count(*)::int from subscription_provider_refs) r`)).rows[0];
+    const before = await counts();
+    const mine1 = await rpc(S1, 'my_subscription');
+    await db.exec(subsSql);
+    await db.exec(childSql);
+    await db.exec(subsSql);
+    expect(await counts()).toEqual(before);
+    expect(await rpc(S1, 'my_subscription')).toEqual(mine1);
+    expect(await record('toss', 'evt-1', hP, S1)).toMatchObject({ duplicate: true });
+    await expect(as(S1, `select * from public.payment_events`)).rejects.toThrow(/permission denied/);
+    const pubs = await db.query<any>(
+      `select tablename from pg_publication_tables where pubname = 'supabase_realtime'
+          and tablename in ('household_subscriptions', 'subscription_provider_refs', 'payment_events')`);
+    expect(pubs.rows).toEqual([]);
   });
 });

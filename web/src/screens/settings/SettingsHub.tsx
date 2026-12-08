@@ -14,10 +14,12 @@ import {
 } from 'lucide-react'
 import { won } from '../../domain'
 import { useApp } from '../../data/appStore'
+import { paymentsEnabled } from '../../data/payments'
 import { FONT_STYLE_LABELS, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
+import { SettingsPlanRow } from './SettingsPlanPage'
 import { SettingsPrivacyGroup } from './SettingsPrivacyGroup'
 import { SettingsGroup, SettingsRow } from './SettingsUI'
 import type { SettingsPage } from './settingsUtil'
@@ -93,6 +95,7 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
 
       <SettingsGroup title="계정">
         <SettingsRow icon={Users} title="계정 및 가족 공유" value={householdName} onClick={() => onOpen('account')} />
+        {paymentsEnabled() && <SettingsPlanRow onOpen={() => onOpen('plan')} />}
       </SettingsGroup>
 
       <SettingsBackupGroup />

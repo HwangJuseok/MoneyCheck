@@ -419,6 +419,10 @@ struct AccountSettingsView: View {
             if sync.isAdultConfirmed {
                 guardianChildrenSection
             }
+            // 요금제: 결제 연결 전(AppConfig.paymentsEnabled == false)에는 보이지 않고 요청도 하지 않아요.
+            if AppConfig.paymentsEnabled && sync.isAdultConfirmed {
+                planSection(household)
+            }
         } else if isLoadingHousehold {
             loadingSection
         } else if !sync.isChildAccount {
@@ -461,6 +465,35 @@ struct AccountSettingsView: View {
             }
         } footer: {
             Text(AgeGateText.guardianChildrenFooter)
+        }
+    }
+
+    // MARK: - 요금제 (docs/SUBSCRIPTION_PLAN.md T4, 상태 표시만)
+
+    /// 가계부 구독 상태 한 줄. 결제 버튼·웹 결제 링크는 두지 않아요(App Store 심사 지침 3.1.1).
+    private func planSection(_ household: HouseholdInfo) -> some View {
+        Section("요금제") {
+            HStack(spacing: 10) {
+                if let subscription = sync.subscription {
+                    Text(subscription.statusText)
+                        .foregroundColor(.primary)
+                } else if sync.subscriptionLoadFailed {
+                    Text(PlanText.loadFailed)
+                        .foregroundColor(Theme.secondaryTextColor)
+                } else {
+                    ProgressView()
+                }
+                Spacer()
+            }
+            .listRowBackground(Theme.cardBackgroundColor)
+            // TODO(StoreKit 2): 실결제를 연결할 때 여기에 구독 버튼을 둡니다.
+            // - Product.products(for:)로 월간·연간 상품을 읽고 product.purchase()로 구매
+            // - 구매 결과 JWS를 POST /api/billing {action:"confirm", provider:"appstore", receipt}로 서버에 보내 확인
+            // - Transaction.updates를 앱 시작 때부터 듣고 finish()
+            // - 앱 안에서는 웹 결제 페이지로 안내하는 링크·문구를 두지 않습니다(지침 3.1.1).
+        }
+        .task(id: household.id) {
+            await sync.refreshSubscription()
         }
     }
 

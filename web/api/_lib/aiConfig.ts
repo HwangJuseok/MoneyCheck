@@ -117,28 +117,34 @@ type Env = Record<string, string | undefined>
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-function parseLimits(raw: string, defaults: AiLimits): AiLimits {
+/**
+ * Partial limits JSON (an object of LIMIT_KEYS → number >= 0, or null to remove that key) merged over
+ * `defaults`. Never throws: invalid JSON / a non-object gives a copy of the defaults, unknown keys and bad
+ * values are ignored, each with a warning naming `name` (the env variable, e.g. AI_LIMITS). Also used for
+ * PLAN_AI_LIMITS (./billingConfig.ts).
+ */
+export function parseLimits(raw: string, defaults: AiLimits, name = 'AI_LIMITS'): AiLimits {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
-    console.warn('[ai-config] AI_LIMITS is not valid JSON; using the default limits')
+    console.warn(`[ai-config] ${name} is not valid JSON; using the default limits`)
     return { ...defaults }
   }
   if (!isRecord(parsed)) {
-    console.warn('[ai-config] AI_LIMITS must be a JSON object; using the default limits')
+    console.warn(`[ai-config] ${name} must be a JSON object; using the default limits`)
     return { ...defaults }
   }
   const limits: AiLimits = { ...defaults }
   for (const [key, value] of Object.entries(parsed)) {
     if (!(LIMIT_KEYS as readonly string[]).includes(key)) {
-      console.warn('[ai-config] AI_LIMITS: unknown key ignored', key)
+      console.warn(`[ai-config] ${name}: unknown key ignored`, key)
       continue
     }
     const k = key as keyof AiLimits
     if (value === null) delete limits[k]
     else if (typeof value === 'number' && Number.isFinite(value) && value >= 0) limits[k] = value
-    else console.warn('[ai-config] AI_LIMITS: invalid value ignored', key)
+    else console.warn(`[ai-config] ${name}: invalid value ignored`, key)
   }
   return limits
 }

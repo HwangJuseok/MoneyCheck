@@ -5,7 +5,9 @@ import { useAgeGate } from '../data/ageGate'
 import { actions, appMode, useApp } from '../data/appStore'
 import { currentSession } from '../data/auth'
 import { aiConsent, aiConsentDecision, useAiConsent, type AiConsentChoice } from '../data/consent'
-import { analyzeWithCloud, cloudFallbackNotice, isConsentRequiredError, type CloudRunContext } from '../ocr/cloud'
+import { UPGRADE_NOTICE, VIEW_PLANS_BUTTON } from '../billing/plans'
+import { paymentsEnabled } from '../data/payments'
+import { analyzeWithCloud, cloudFallbackNotice, isConsentRequiredError, isUpgradeError, type CloudRunContext } from '../ocr/cloud'
 import { getWorker } from '../ocr/engine'
 import { analyzeImage } from '../ocr/pipeline'
 import { useOcrStatus } from '../ocr/status'
@@ -52,6 +54,8 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Free plan hit its monthly AI limit (429 upgrade: true); only with VITE_PAYMENTS_ENABLED=1. */
+  const [upgrade, setUpgrade] = useState(false)
   const [editing, setEditing] = useState<OcrItem | null>(null)
   const [asking, setAsking] = useState(false)
   const consentAnswer = useRef<((choice: AiConsentChoice) => void) | null>(null)
@@ -115,6 +119,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     setThumbs(urls.current.map((url, i) => ({ id: `${id}-${i}`, url })))
     setItems([])
     setError(null)
+    setUpgrade(false)
 
     const s = actions()
     const defaultDate = s.selectedDate
@@ -131,6 +136,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     const local: Blob[] = []
     let fellBack = false
     let fallbackNotice = ''
+    let upgradeOffered = false
     let useCloud = cloudAvailable
     if (useCloud) {
       // AI consent first: granted → cloud; declined on this device → on-device; otherwise ask.
@@ -169,6 +175,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
           parsed.push(...(await analyzeWithCloud(files[i], ctx)))
         } catch (cloudError) {
           if (isConsentRequiredError(cloudError)) aiConsent.markRequired()
+          if (isUpgradeError(cloudError) && paymentsEnabled()) upgradeOffered = true
           fellBack = true
           fallbackNotice = cloudFallbackNotice(cloudError)
           local.push(files[i])
@@ -209,6 +216,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     if (id !== runId.current) return
     setItems(parsed)
     setStage({ kind: 'idle' })
+    setUpgrade(upgradeOffered)
     if (fellBack) actions().showToast(fallbackNotice)
     if (parsed.length === 0) setError(NOT_RECOGNIZED)
   }
@@ -239,6 +247,17 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
         ))}
       </div>
       {notice && <p className={styles.notice}>{notice}</p>}
+      {upgrade && !busy && (
+        <div className={styles.upgrade} role="note">
+          <p className={styles.upgradeText}>{UPGRADE_NOTICE}</p>
+          {/* Opening settings replaces this sheet, so offer it only when no recognized items would be lost. */}
+          {items.length === 0 && (
+            <button type="button" className={styles.upgradeButton} onClick={() => actions().openSheet({ kind: 'settings', page: 'plan' })}>
+              {VIEW_PLANS_BUTTON}
+            </button>
+          )}
+        </div>
+      )}
 
       {busy ? (
         <Progress stage={stage} privacy={privacy} />

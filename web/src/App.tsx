@@ -4,6 +4,7 @@ import { useAgeGate } from './data/ageGate'
 import { useApp } from './data/appStore'
 import { Toasts } from './components/Toasts'
 import { useAccountDeleteReturn } from './hooks/useAccountDeleteReturn'
+import { useBillingReturnParam } from './hooks/useBillingReturnParam'
 import { useLaunchSplash, useStartupFailed } from './hooks/useLaunchSplash'
 import { useOpenChildrenParam } from './hooks/useOpenChildrenParam'
 import { useThemeEffect } from './hooks/useThemeEffect'
@@ -52,6 +53,8 @@ function App() {
   useAccountDeleteReturn(phase === 'main')
   // /?open=children from the iOS app → 설정 → 자녀 계정.
   useOpenChildrenParam(phase === 'main')
+  // /?billing=success|fail back from the checkout → 설정 → 요금제 안내 + toast (flag off: only strips it).
+  useBillingReturnParam(phase === 'main')
 
   return (
     <>

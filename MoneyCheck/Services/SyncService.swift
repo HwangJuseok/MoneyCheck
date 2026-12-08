@@ -193,6 +193,13 @@ final class SyncService {
     /// 미리 채운 코드와 함께 보여 줄 안내 (예: 코드가 맞지 않아요). nil이면 안내 없음
     private(set) var ageSheetPrefillMessage: String? = nil
 
+    // MARK: 요금제 (docs/SUBSCRIPTION_PLAN.md T4, AppConfig.paymentsEnabled일 때만)
+
+    /// 가계부 구독 상태 (my_subscription). nil = 아직 모름(플래그 꺼짐·로그아웃·조회 실패 포함)
+    private(set) var subscription: MySubscriptionDTO? = nil
+    /// 마지막 my_subscription 조회가 실패했는지 (화면 안내용)
+    private(set) var subscriptionLoadFailed = false
+
     /// 자녀 계정(만 14세 미만, 보호자 동의로 가입)인지
     var isChildAccount: Bool {
         ageStatus?.isChild == true
@@ -369,6 +376,7 @@ final class SyncService {
         UserDefaults.standard.set(true, forKey: Self.everLinkedDefaultsKey)
         household = nil
         lastSyncedAt = nil
+        clearSubscription()
     }
 
     /// 진행 중인 동기화가 있으면 끝날 때까지 기다립니다.
@@ -496,6 +504,7 @@ final class SyncService {
         household = nil
         aiConsentGranted = nil
         ageStatus = nil
+        clearSubscription()
         showsChildIntro = false
         // 계정이 지워져 연령 확인 시트가 안내를 보여 주는 중이면 시트는 그대로 둡니다(시트가 닫음).
         if !ageSheetAccountDeleted {
@@ -823,6 +832,57 @@ final class SyncService {
             applyAgeStatus(state)
         } catch {
             print("my_age_status failed: \(error)")
+        }
+    }
+
+    // MARK: - 요금제 (docs/SUBSCRIPTION_PLAN.md §1-1, T4)
+
+    /// 구독 상태(my_subscription)를 다시 읽어 subscription에 담습니다. 실패하면 이전 값을 두고 subscriptionLoadFailed = true.
+    /// AppConfig.paymentsEnabled가 false면 아무 요청도 하지 않습니다(0006 미적용 서버에서도 그대로 동작).
+    func refreshSubscription() async {
+        guard AppConfig.paymentsEnabled, SupabaseConfig.isConfigured, auth.isSignedIn else { return }
+        do {
+            let state = try await fetchMySubscription()
+            subscription = state
+            subscriptionLoadFailed = false
+        } catch {
+            // 화면이 바뀌어 작업이 취소된 경우는 실패로 표시하지 않습니다.
+            if Task.isCancelled { return }
+            print("my_subscription failed: \(error)")
+            subscriptionLoadFailed = true
+        }
+    }
+
+    private func fetchMySubscription() async throws -> MySubscriptionDTO {
+        let data = try await rest.rpcRaw("my_subscription")
+        guard let state = Self.decodeMySubscription(data) else {
+            throw SupabaseError.decoding("my_subscription")
+        }
+        return state
+    }
+
+    /// 응답 JSON(객체, 또는 한 행짜리 배열) → 구독 상태. 읽을 수 없거나 plan이 알 수 없는 값이면 nil
+    private static func decodeMySubscription(_ data: Data) -> MySubscriptionDTO? {
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        var parsed: MySubscriptionDTO? = nil
+        if let state = try? JSONDecoder().decode(MySubscriptionDTO.self, from: data) {
+            parsed = state
+        } else if let rows = try? JSONDecoder().decode([MySubscriptionDTO].self, from: data) {
+            parsed = rows.first
+        }
+        guard let state = parsed, state.isKnownPlan else { return nil }
+        return state
+    }
+
+    /// 구독 상태를 지웁니다(로그아웃·가계부 정리). 값이 이미 비어 있으면 건드리지 않습니다.
+    private func clearSubscription() {
+        if subscription != nil {
+            subscription = nil
+        }
+        if subscriptionLoadFailed {
+            subscriptionLoadFailed = false
         }
     }
 
@@ -1970,6 +2030,119 @@ nonisolated struct AgeStatusChildDTO: Decodable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         aiConsent = container.flexibleBool(forKey: .aiConsent) ?? false
+    }
+}
+
+// MARK: - 요금제 (docs/SUBSCRIPTION_PLAN.md §1-1, §1-6)
+
+/// 요금제 화면 문구 (docs/SUBSCRIPTION_PLAN.md §1-6, web/src/billing/plans.ts와 같은 문구)
+nonisolated enum PlanText {
+    static let statusFree = "무료 이용 중"
+    static let statusPending = "결제 확인 중"
+    /// 날짜를 읽지 못했을 때
+    static let statusPlusNoDate = "플러스 이용 중"
+    /// 날짜를 읽지 못했을 때
+    static let statusCancelNoDate = "해지 예약됨"
+    /// my_subscription 조회 실패 (iOS 전용 문구)
+    static let loadFailed = "요금제를 확인하지 못했어요."
+
+    static func statusPlus(_ date: String) -> String {
+        "플러스 이용 중 · \(date)까지"
+    }
+
+    static func statusCancelScheduled(_ date: String) -> String {
+        "해지 예약됨 · \(date)까지 이용"
+    }
+}
+
+/// my_subscription 응답 {plan, status, entitled, billing_period, period_end, cancel_at_period_end, source, is_purchaser}.
+/// 가계부나 구독 행이 없으면 서버가 free/none을 돌려줍니다.
+nonisolated struct MySubscriptionDTO: Decodable, Equatable {
+    /// "free" | "plus" (이용 중이 아니면 free로 정리)
+    let plan: String
+    /// "none" | "active" | "grace" | "past_due" | "canceled" | "expired" (모르는 값은 none)
+    let status: String
+    /// 지금 플러스를 쓸 수 있는지 (active·grace이고 기간이 남음)
+    let entitled: Bool
+    /// "monthly" | "yearly" | nil
+    let billingPeriod: String?
+    /// 이용 기간 끝 (UTC ISO 문자열 그대로) | nil
+    let periodEnd: String?
+    let cancelAtPeriodEnd: Bool
+    let source: String?
+    let isPurchaser: Bool
+    /// 서버 plan이 free/plus 중 하나였는지 (아니면 응답을 버림)
+    let isKnownPlan: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case plan
+        case status
+        case entitled
+        case billingPeriod = "billing_period"
+        case periodEnd = "period_end"
+        case cancelAtPeriodEnd = "cancel_at_period_end"
+        case source
+        case isPurchaser = "is_purchaser"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawPlan = (container.optionalString(forKey: .plan) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let rawStatus = (container.optionalString(forKey: .status) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let rawPeriod = container.optionalString(forKey: .billingPeriod)
+        let rawEnd = container.optionalString(forKey: .periodEnd)
+        let isEntitled = container.flexibleBool(forKey: .entitled) ?? false
+
+        isKnownPlan = rawPlan == "free" || rawPlan == "plus"
+        entitled = isEntitled
+        plan = isEntitled ? rawPlan : "free"
+        let knownStatuses = ["none", "active", "grace", "past_due", "canceled", "expired"]
+        status = knownStatuses.contains(rawStatus) ? rawStatus : "none"
+        billingPeriod = (rawPeriod == "monthly" || rawPeriod == "yearly") ? rawPeriod : nil
+        if let rawEnd, !rawEnd.isEmpty {
+            periodEnd = rawEnd
+        } else {
+            periodEnd = nil
+        }
+        cancelAtPeriodEnd = container.flexibleBool(forKey: .cancelAtPeriodEnd) ?? false
+        source = container.optionalString(forKey: .source)
+        isPurchaser = container.flexibleBool(forKey: .isPurchaser) ?? false
+    }
+
+    /// 상태 한 줄 (web planStatusText와 같은 규칙).
+    /// 이용 중 아님 → 무료 이용 중 / 해지 예약 → 해지 예약됨 · 날짜까지 이용 / grace → 결제 확인 중 / 그 밖 → 플러스 이용 중 · 날짜까지
+    var statusText: String {
+        guard entitled else { return PlanText.statusFree }
+        let date = Self.formatPeriodEnd(periodEnd)
+        if cancelAtPeriodEnd {
+            if let date {
+                return PlanText.statusCancelScheduled(date)
+            }
+            return PlanText.statusCancelNoDate
+        }
+        if status == "grace" {
+            return PlanText.statusPending
+        }
+        if let date {
+            return PlanText.statusPlus(date)
+        }
+        return PlanText.statusPlusNoDate
+    }
+
+    /// UTC ISO 시각 → KST 기준 "YYYY.MM.DD"(웹과 같은 규칙). 읽지 못하면 nil
+    static func formatPeriodEnd(_ value: String?) -> String? {
+        guard let date = HouseholdInfo.parseTimestamp(value) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
+        let monthText = month < 10 ? "0\(month)" : "\(month)"
+        let dayText = day < 10 ? "0\(day)" : "\(day)"
+        return "\(year).\(monthText).\(dayText)"
     }
 }
 

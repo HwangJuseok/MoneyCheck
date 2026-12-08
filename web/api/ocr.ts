@@ -10,6 +10,10 @@
 //   CLAUDE_OCR_MODEL, CLAUDE_OCR_EFFORT, CLAUDE_OCR_FALLBACKS, AI_KRW_PER_USD, AI_LIMITS, AI_OCR_DISABLED,
 //   AI_CONSENT_REQUIRED
 //                              see ./_lib/aiConfig.ts
+//   PAYMENTS_ENABLED, PLAN_AI_LIMITS
+//                              see ./_lib/billingConfig.ts. Off (default): plans are never looked up.
+//                              On: the household's plan (mc_subscription_for_user, migration 0006) sets
+//                              the monthly limits; a failed lookup is 503 usage_unavailable.
 //
 // Local dev: `npm run dev` (Vite) does not serve /api. Use `vercel dev` in web/ to run it locally;
 // otherwise the web client gets a 404 here and falls back to on-device OCR.
@@ -17,7 +21,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
 import { loadAiConfig } from './_lib/aiConfig.js'
+import { loadBillingConfig } from './_lib/billingConfig.js'
 import { createOcrHandler, createRateLimiter } from './_lib/ocrCore.js'
+import { createSubscriptionStoreFromEnv, ocrPlanDeps, type SubscriptionStore } from './_lib/subscriptionStore.js'
 import { createUsageStoreFromEnv, type UsageStore } from './_lib/usageStore.js'
 
 const env = (name: string): string => process.env[name]?.trim() ?? ''
@@ -33,10 +39,12 @@ const supabase =
     : null
 
 const config = loadAiConfig(process.env)
+const billing = loadBillingConfig(process.env)
 
 let anthropic: Anthropic | null = null
 // Created on first use so a missing / malformed env never breaks loading this module.
 let usageStore: UsageStore | null | undefined
+let subscriptionStore: SubscriptionStore | null | undefined
 
 const handler = createOcrHandler({
   async verifyUser(token) {
@@ -60,6 +68,11 @@ const handler = createOcrHandler({
   },
   rateLimiter: createRateLimiter(config.burst.requests, config.burst.windowMs),
   config,
+  // Only with PAYMENTS_ENABLED on; off, getPlan is not passed and nothing about plans happens.
+  ...ocrPlanDeps(billing, () => {
+    if (subscriptionStore === undefined) subscriptionStore = createSubscriptionStoreFromEnv(process.env)
+    return subscriptionStore
+  }),
 })
 
 export function POST(request: Request): Promise<Response> {

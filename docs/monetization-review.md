@@ -245,7 +245,7 @@
    Google OAuth 게시, Supabase Pro 전환과 백업 확인, CSP 헤더 추가, 오류 모니터링 연결, 로컬 `web/.env.local`의 Anthropic 키 정리.
 6. **→ 여기서 검은망고 무료 등록** (웹, 데모 모드 강조)
 7. **사업자등록 → 통신판매업 신고 → PG 계약** (사용자 작업. 세무서에 간이과세 가능 여부 확인)
-8. **구독 상태 모델과 웹 결제**
+8. ✅ **(2026-12-08 밤, 구조만 — 브랜치 `feature/subscription-plans`, 결제 미연결·플래그 꺼짐)** **구독 상태 모델과 웹 결제**
    Supabase `subscriptions`(household_id, plan, status, period_end, source: web/ios) 표와 RLS, 한도 판단을 구독 상태와 연결, 토스페이먼츠 정기결제(빌링키 발급, 매월 결제 작업, 웹훅), 결제·해지·환불 화면, 웹 하단 사업자 정보 표시. 이 단계부터 Vercel Pro.
 9. **iOS 출시 준비**
    Apple 로그인 추가(Supabase Auth), `PrivacyInfo.xcprivacy`, 실기기 확인 목록 마치기(PROGRESS.md 2번), 화면 잠금 완성 또는 메뉴 숨김, Apple Developer Program 가입·서명·TestFlight 배포.

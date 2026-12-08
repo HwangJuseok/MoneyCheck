@@ -675,3 +675,127 @@ commit;
 실행한 뒤 1)을 다시 실행해 `is_14_plus`가 `true`, `status`가 `ended`, `ended_reason`이 `cancelled`인지 확인합니다. `<user id>`를 잘못 넣었다면 아무 줄도 바뀌지 않으니 1)부터 다시 확인하세요.
 
 3) 결과: 사용자는 일반 계정이 되고, 보호자의 가계부에 **구성원으로 남습니다**. 다른 가계부로 가려면 본인이 앱에서 **가계부 나가기** 또는 초대 코드로 참여하면 됩니다. 보호자에게도 바뀐 사실을 알려 주세요. 앱은 다음에 열 때(또는 설정 화면을 열 때) 새 상태를 읽습니다.
+
+### 13-9. 구독 요금제 구조(0006)
+
+이 버전에 들어간 것: 가계부 단위 "플러스" 구독의 표·함수, 서버의 요금제별 AI 한도, 웹·아이폰의 요금제 상태 화면. **실결제는 연결되지 않았고**, 플래그(`PAYMENTS_ENABLED`, `VITE_PAYMENTS_ENABLED`, 아이폰 `AppConfig.paymentsEnabled`)가 모두 꺼져 있으면 지금과 똑같이 동작합니다. 결제 행정(사업자등록, PG, 통신판매업, Apple)과 켜는 순서 전체는 `docs/payments-setup.md`에 있습니다.
+
+**적용 순서**
+
+1. 0005가 적용돼 있는지 확인합니다(13-7). 0006은 0005의 함수를 씁니다.
+2. Supabase → **SQL Editor** → `supabase/migrations/0006_subscriptions.sql` **전체**를 붙여 넣고 **Run**. 다시 실행해도 안전합니다.
+3. 아래 확인 쿼리로 표·함수·권한을 확인합니다.
+4. 새 코드를 배포합니다. 플래그를 켜지 않으면 화면과 동작은 바뀌지 않습니다.
+
+0006은 기존 함수를 다시 정의하지 않으므로, 0001~0005를 다시 실행해도 0006을 다시 실행할 필요는 없습니다(다시 실행해도 안전).
+
+**확인 쿼리** (SQL Editor, 모두 읽기만)
+
+```sql
+-- 1) 표 3개: 모두 true
+select to_regclass('public.household_subscriptions')    is not null as household_subscriptions,
+       to_regclass('public.subscription_provider_refs') is not null as subscription_provider_refs,
+       to_regclass('public.payment_events')             is not null as payment_events;
+
+-- 2) RLS가 켜져 있는지: 3줄 모두 true
+select relname, relrowsecurity
+  from pg_class
+ where relnamespace = 'public'::regnamespace
+   and relname in ('household_subscriptions', 'subscription_provider_refs', 'payment_events')
+ order by 1;
+
+-- 3) 정책: 1줄만. household_subscriptions_select / SELECT / {authenticated} / is_household_member(household_id)
+--    subscription_provider_refs, payment_events에는 정책이 없어야 합니다.
+select tablename, policyname, cmd, roles, qual
+  from pg_policies
+ where tablename in ('household_subscriptions', 'subscription_provider_refs', 'payment_events')
+ order by 1;
+
+-- 4) 표 권한(anon·authenticated): 1줄만. household_subscriptions / authenticated / SELECT
+select table_name, grantee, privilege_type
+  from information_schema.role_table_grants
+ where table_schema = 'public'
+   and table_name in ('household_subscriptions', 'subscription_provider_refs', 'payment_events')
+   and grantee in ('anon', 'authenticated')
+ order by 1, 2, 3;
+
+-- 5) 로그인 사용자가 결제 정보 표를 읽을 수 없는지: 모두 false
+select has_table_privilege('authenticated', 'public.payment_events', 'select')             as events_select,
+       has_table_privilege('authenticated', 'public.subscription_provider_refs', 'select') as refs_select,
+       has_table_privilege('authenticated', 'public.household_subscriptions', 'insert')    as subs_insert,
+       has_table_privilege('authenticated', 'public.household_subscriptions', 'update')    as subs_update;
+
+-- 6) 함수와 실행 권한: 5줄
+select p.proname,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute')  as service_role
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_subscription', 'mc_subscription_for_user', 'mc_subscription_apply',
+                     'mc_payment_event_record', 'mc_payment_event_finish')
+ order by 1;
+
+-- 7) 실시간 발행에 들어가지 않았는지: 0줄
+select tablename from pg_publication_tables
+ where pubname = 'supabase_realtime'
+   and tablename in ('household_subscriptions', 'subscription_provider_refs', 'payment_events');
+
+-- 8) 가계부 삭제 시 동작: 구독·결제사 연결은 c(cascade), 결제 이벤트는 n(set null)
+select conname, confdeltype
+  from pg_constraint
+ where conname in ('household_subscriptions_household_id_fkey', 'subscription_provider_refs_household_id_fkey',
+                   'payment_events_household_id_fkey', 'payment_events_user_id_fkey')
+ order by 1;
+```
+
+6)의 기대값:
+
+| 함수 | anon | authenticated | service_role |
+|---|---|---|---|
+| `my_subscription` | false | **true** | true |
+| `mc_subscription_for_user`, `mc_subscription_apply`, `mc_payment_event_record`, `mc_payment_event_finish` | false | **false** | true |
+
+`authenticated`가 표와 다르거나(특히 `mc_*`가 true), 4)에 SELECT 말고 다른 권한이 나오거나, 3)에 정책이 더 있으면 0006을 다시 실행하세요.
+
+(선택) **구성원은 자기 가계부 행만 보는지** 확인. `<user id>`는 Authentication → Users의 실제 사용자 id입니다. 마지막에 되돌리므로 데이터는 바뀌지 않습니다.
+
+```sql
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', '<user id>', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select household_id from public.household_subscriptions;  -- 내 가계부 행만(없으면 0줄). 다른 가계부 행이 보이면 안 됨
+select public.my_subscription();                           -- 내 가계부 구독 상태
+rollback;
+```
+
+**`PAYMENTS_ENABLED`는 0006 적용 뒤에만 켭니다.** 0006 없이 켜면 서버가 구독을 조회하지 못해 **AI 인식이 모두 503**(`usage_unavailable`)이 됩니다.
+
+**켜기 전에 가족에게 manual 플러스를 부여합니다.** 켜는 순간 무료 한도(가족 합산 월 30장)가 적용돼 지금 쓰는 가족의 월 한도가 크게 줄어듭니다. 먼저 가족 가계부에 플러스를 넣어 두세요(결제 없이 관리자가 넣는 구독이라 `source`는 `'manual'`).
+
+```sql
+-- ① 가족 가계부 id 찾기(읽기만)
+select household_id, email, role from public.household_members where email = '<가족 이메일>';
+
+-- ② 플러스 부여: <household id>를 ①의 값으로 바꿔 실행. 기간 끝을 넉넉히(예: 10년) 잡습니다.
+select public.mc_subscription_apply(
+  '<household id>'::uuid,   -- 가계부
+  'active',                 -- 상태
+  'manual',                 -- 출처: 관리자 부여
+  'yearly',                 -- 표시용 주기
+  now(),                    -- 시작
+  now() + interval '10 years', -- 끝
+  false,                    -- 해지 예약 아님
+  null                      -- 구매자 없음
+);
+
+-- ③ 확인: plan = plus, entitled = true
+select public.mc_subscription_for_user('<가족 중 한 명의 user id>'::uuid);
+```
+
+- 같은 가계부에 다시 실행하면 행을 바꿉니다(중복으로 쌓이지 않음).
+- 거두려면: `delete from public.household_subscriptions where household_id = '<household id>' and source = 'manual';`
+- 켠 뒤 웹 **설정 → 요금제**에서 "플러스 이용 중"이 보이면 정상입니다.
+
+플래그를 켜는 전체 순서(유료 약관·환불·사업자 정보 표시, 테스트 결제)는 `docs/payments-setup.md` 9장을 따릅니다.

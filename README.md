@@ -159,7 +159,7 @@
 | 배포 | Vercel | 웹 호스팅 + 서버 함수 `web/api/ocr.ts` |
 | AI 인식 | Claude API (`claude-haiku-5-5`, `@anthropic-ai/sdk`, 구조화 출력) | 영수증·카드 내역 캡처 → 개별 거래 JSON |
 | 대체 인식 | tesseract.js (웹) / Apple Vision (iOS) | AI를 못 쓸 때 기기 안에서 인식 |
-| 테스트·검증 | Vitest(웹 516개) · PGlite(서버 SQL 86개) · Playwright(화면 캡처) · GitHub Actions(iOS 빌드) | |
+| 테스트·검증 | Vitest(웹 587개) · PGlite(서버 SQL 96개) · Playwright(화면 캡처) · GitHub Actions(iOS 빌드) | |
 
 > ℹ️ 서버를 설정하기 전에는 아이폰 앱이 예전처럼 기기 안(SwiftData)에서만 동작합니다. 서버·로그인·AI 키 설정은 [SETUP.md](SETUP.md)를 보세요.
 
@@ -279,6 +279,15 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 - **철회와 탈퇴**: 보호자가 "동의 철회 및 자녀 계정 삭제"를 하면 자녀 계정이 바로 지워지고 자녀가 적은 내역은 가계부에 남습니다. 동의 중인 자녀가 있는 보호자는 나가기·계정 삭제가 막힙니다(409 `guardian_has_children`). 아이폰의 보호자 메뉴는 웹의 자녀 계정 화면으로 연결합니다.
 - 이메일 확인 링크 방식이 법이 정한 확인 방법에 해당하는지는 공개 전 전문가 검토가 필요합니다([docs/legal-notes.md](docs/legal-notes.md) 5장). 설정 순서는 [SETUP.md](SETUP.md) 13-7, 서버 계약은 [docs/SYNC_CONTRACT.md](docs/SYNC_CONTRACT.md) 9장에 있습니다.
 
+
+### 3-15. 💳 구독 요금제 구조 (결제 연결 전, 기능 꺼짐)
+
+- **요금제**: 가족(가계부) 단위 '플러스' 월 4,900원 / 연 49,000원, 무료는 AI 영수증 인식 월 30장(가족 합산), 플러스는 월 200장. 금액과 장수는 아직 확정 전입니다([docs/monetization-review.md](docs/monetization-review.md)).
+- **기능 플래그**: 서버 `PAYMENTS_ENABLED`, 웹 `VITE_PAYMENTS_ENABLED`, 아이폰 `AppConfig.paymentsEnabled`가 모두 꺼져 있으면 지금과 완전히 같게 동작합니다(요금제 화면·결제 버튼 없음, 한도는 기존 `AI_LIMITS`).
+- **DB(`supabase/migrations/0006_subscriptions.sql`)**: 가계부별 구독 `household_subscriptions`(구성원은 읽기만), 결제 이벤트 기록 `payment_events`, 결제사 참조 `subscription_provider_refs`(서버만). 앱은 `my_subscription`만 부르고, 반영은 서버 비밀 키로만 합니다.
+- **서버**: `web/api/_lib/billingConfig.ts`가 요금제별 한도를 기존 한도와 합치고, `/api/billing`·`/api/billing-webhook`은 꺼져 있으면 404입니다. 결제사 연동은 공통 인터페이스(`web/api/_lib/payments/types.ts`)와 토스페이먼츠·StoreKit 2 자리(`toss.ts`, `appstore.ts`, 지금은 '준비 중' 응답)만 있고, 실제 키와 상품 ID는 없습니다.
+- **유료화 절차**: 사업자등록 → 토스 가맹 → 통신판매업 신고 → Apple 유료 앱 계약 순서와 켜는 방법은 [docs/payments-setup.md](docs/payments-setup.md)에 있습니다.
+
 ---
 
 ## 📁 4. 프로젝트 구조 및 파일 설명 (Directory Structure)
@@ -364,6 +373,9 @@ supabase/migrations/0002_groups.sql   # 그룹·그룹 예산·가계부 설정 
 supabase/migrations/0003_ai_usage.sql # AI 사용량 기록 표·한도 확인/기록 함수 (서버 전용)
 supabase/migrations/0004_account_consent.sql # AI 동의 표·계정 삭제 함수, 마지막 구성원 나가기 시 가계부 삭제
 supabase/migrations/0005_child_consent.sql # 연령 확인·법정대리인 동의·자녀 초대 코드 표와 함수 (0001·0003·0004를 다시 실행하면 이것도 다시)
+supabase/migrations/0006_subscriptions.sql # 가계부 구독·결제 이벤트 표 (결제 플래그를 켜기 전에 적용)
+web/api/_lib/payments/                # 결제사 공통 인터페이스와 토스·App Store 자리(미구현), 테스트용 mock
+docs/payments-setup.md                # 유료화 행정 절차와 결제 연동·켜는 순서
 web/                                  # 웹 버전 (React + Vite), web/README.md 참고
 web/api/ocr.ts                        # Claude AI 영수증 인식 서버 함수 (Vercel)
 web/api/_lib/aiConfig.ts              # AI 모델·한도 설정 한곳 (환경 변수로 덮어쓰기)
@@ -537,6 +549,7 @@ open MoneyCheck.xcodeproj
 | 2026-12-08 | AI 사용량 기록과 DB 기준 한도(사람·가족 하루·한 달 장수, 서비스 전체 하루 비용 상한), 모델 실측 후 영수증 인식을 Claude Haiku 5.5로 변경(장당 약 0.5원) |
 | 2026-12-08 | 외부 공개 준비: 개인정보처리방침·이용약관 페이지, 영수증 AI 전송 동의(설정에서 철회), 웹·아이폰 계정 삭제, Apple 로그인 코드 준비(유료 가입 후 켬) |
 | 2026-12-08 | 만 14세 미만 가입: 로그인 때 연령 확인, 보호자 동의 + 이메일 확인 링크 → 자녀 초대 코드로 가입, 자녀 AI 인식은 보호자 동의, 동의 철회 시 자녀 계정 삭제(DB 0005, 배포 전) |
+| 2026-12-08 | App Store 제출 준비(개인정보 매니페스트·라벨 답안·심사 체크리스트), 구독 요금제 구조와 결제 연동 뼈대(DB 0006, 기능 꺼짐) |
 
 진행 기록과 결정 사항은 [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md)에 있습니다.
 

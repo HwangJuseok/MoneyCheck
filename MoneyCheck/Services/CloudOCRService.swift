@@ -15,6 +15,10 @@ enum AppConfig {
     /// 영수증 AI 인식 동의 문구 버전 (web/src/legal/consentText.ts AI_CONSENT_VERSION과 같아야 함)
     static let aiConsentVersion = 1
 
+    /// 요금제(구독) 표시 여부. 결제 연결 전까지 false (docs/SUBSCRIPTION_PLAN.md T4).
+    /// false면 my_subscription을 부르지 않고 설정 화면에도 요금제가 보이지 않습니다.
+    static let paymentsEnabled = false
+
     /// 웹 주소 + path (끝의 "/" 정리). 만들 수 없으면 nil
     static func webURL(_ path: String) -> URL? {
         var base = webBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)

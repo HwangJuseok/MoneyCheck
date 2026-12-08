@@ -2,6 +2,7 @@
 // `page` deep-links straight to a page (see SETTINGS_PAGES); back always returns to the hub.
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import { paymentsEnabled } from '../../data/payments'
 import type { SheetProps } from '../../sheets/types'
 import { SettingsAccountPage } from './SettingsAccountPage'
 import { SettingsCalendarPage, SettingsFontPage, SettingsThemePage } from './SettingsGeneralPages'
@@ -10,6 +11,7 @@ import { SettingsChildrenPage } from './SettingsChildrenPage'
 import { SettingsGroupsPage } from './SettingsGroupsPage'
 import { SettingsHub } from './SettingsHub'
 import { SettingsPaymentSourcesPage } from './SettingsPaymentSourcesPage'
+import { SettingsPlanPage } from './SettingsPlanPage'
 import { SettingsRecurringPage } from './SettingsRecurringPage'
 import { SettingsSavingsPage } from './SettingsSavingsPage'
 import { parseSettingsPage, type SettingsPage } from './settingsUtil'
@@ -34,7 +36,7 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
 
   return (
     <div ref={rootRef} className={styles.root}>
-      {page === null && <SettingsHub onOpen={open} />}
+      {(page === null || (page === 'plan' && !paymentsEnabled())) && <SettingsHub onOpen={open} />}
       {page === 'theme' && <SettingsThemePage onBack={back} />}
       {page === 'font' && <SettingsFontPage onBack={back} />}
       {page === 'calendar' && <SettingsCalendarPage onBack={back} />}
@@ -45,6 +47,7 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
       {page === 'savings' && <SettingsSavingsPage onBack={back} />}
       {page === 'account' && <SettingsAccountPage onBack={back} onOpenChildren={() => open('children')} />}
       {page === 'children' && <SettingsChildrenPage onBack={() => setPage('account')} />}
+      {page === 'plan' && paymentsEnabled() && <SettingsPlanPage onBack={back} />}
     </div>
   )
 }
