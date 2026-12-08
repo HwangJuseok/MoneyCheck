@@ -61,8 +61,8 @@
   - 금지: main 병합·푸시, 운영 DB 적용, 유료 API·결제 키·외부 서비스 설정, 삭제·강제 푸시. 0004는 고치지 않고 0005부터
   - [x] N1 launch-readiness 보완: 6de9f7f 푸시, iOS Actions 48051596194 BUILD SUCCEEDED(기존 deprecated 경고 1종만). DB 86·웹 516
   - [x] N2 feature/app-store-prep: 51684b1 푸시, iOS Actions 48051657378 BUILD SUCCEEDED(Swift 경고 0, PrivacyInfo.xcprivacy 번들 복사 확인)
-  - [~] N3 feature/subscription-plans: 구현·보완·최종 검토(MUST 0, SHOULD 3 반영) 완료. DB 96·웹 587·빌드·린트. 커밋·푸시·iOS Actions 확인 중
-  - [ ] N4 docs/overnight-report.md + 폰 알림 1회
+  - [x] N3 feature/subscription-plans: fe9970b 푸시, iOS Actions 48055075873 BUILD SUCCEEDED(Swift 경고 0). DB 96·웹 587
+  - [x] N4 docs/overnight-report.md 작성 + 폰 알림 1회. 아침 할 일은 그 문서 3장
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
