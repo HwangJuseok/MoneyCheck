@@ -373,7 +373,11 @@ final class AuthService {
     // MARK: - ASWebAuthenticationSession
 
     private func runWebAuthentication(url: URL) async throws -> URL {
-        let provider = WebAuthPresentationProvider()
+        // 로그인 창을 띄울 창(scene)이 없으면 시작하지 않습니다. 로그인 버튼이 화면에 있는 동안에는 생기지 않는 경우입니다.
+        guard let anchor = WebAuthPresentationProvider.currentAnchor() else {
+            throw SupabaseError.authFailed("로그인 창을 열 수 없어요.")
+        }
+        let provider = WebAuthPresentationProvider(fallbackAnchor: anchor)
         presentationProvider = provider
         defer {
             webAuthSession = nil
@@ -660,14 +664,24 @@ nonisolated private final class ResumeOnceFlag: @unchecked Sendable {
 
 /// ASWebAuthenticationSession이 로그인 창을 띄울 창을 알려 줍니다.
 final class WebAuthPresentationProvider: NSObject, ASWebAuthenticationPresentationContextProviding {
+    /// 로그인을 시작할 때 찾아 둔 창. 시스템이 물어볼 때 창을 못 찾으면 이것을 씁니다.
+    /// (iOS 26에서 scene 없는 `ASPresentationAnchor()`/`UIWindow()`는 deprecated)
+    private let fallbackAnchor: ASPresentationAnchor
+
+    init(fallbackAnchor: ASPresentationAnchor) {
+        self.fallbackAnchor = fallbackAnchor
+        super.init()
+    }
+
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         // 시스템이 메인 스레드에서 호출합니다.
         MainActor.assumeIsolated {
-            WebAuthPresentationProvider.currentAnchor()
+            WebAuthPresentationProvider.currentAnchor() ?? fallbackAnchor
         }
     }
 
-    static func currentAnchor() -> ASPresentationAnchor {
+    /// 지금 화면에 있는 창. 연결된 UIWindowScene이 하나도 없으면 nil.
+    static func currentAnchor() -> ASPresentationAnchor? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         if let scene {
@@ -679,6 +693,6 @@ final class WebAuthPresentationProvider: NSObject, ASWebAuthenticationPresentati
             }
             return UIWindow(windowScene: scene)
         }
-        return ASPresentationAnchor()
+        return nil
     }
 }

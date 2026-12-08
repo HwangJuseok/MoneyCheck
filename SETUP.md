@@ -480,7 +480,7 @@ select h.id, h.name, h.created_at
 
 - 사용자를 Supabase 대시보드(**Authentication → Users → Delete user**)에서 직접 지우면 가계부 정리(마지막 멤버면 가계부 삭제, 소유자 넘기기)가 **일어나지 않습니다.** 계정 삭제는 앱의 **계정 삭제**로 하세요.
 - App Store 심사 제출 시 심사 메모에 계정 삭제 위치를 적습니다: **설정 → 계정 및 가족 공유 → 계정 삭제**.
-- 심사 제출 전에 아직 할 일: 아이폰 앱의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`)와 App Store Connect의 개인정보 라벨(앱 개인정보 보호) 작성.
+- 심사 제출 준비: 개인정보 매니페스트는 `MoneyCheck/PrivacyInfo.xcprivacy`, App Store Connect 개인정보 라벨 답안은 `docs/app-store-privacy-label.md`, 연령 등급·심사 메모·체크리스트는 `docs/app-store-submission.md`에 있습니다.
 
 ### 13-7. 만 14세 미만 법정대리인 동의(0005)
 
