@@ -18,6 +18,7 @@ import { FONT_STYLE_LABELS, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
+import { SettingsPrivacyGroup } from './SettingsPrivacyGroup'
 import { SettingsGroup, SettingsRow } from './SettingsUI'
 import type { SettingsPage } from './settingsUtil'
 import styles from './Settings.module.css'
@@ -95,6 +96,8 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
       </SettingsGroup>
 
       <SettingsBackupGroup />
+
+      <SettingsPrivacyGroup />
 
       <SettingsGroup title="앱 정보">
         <SettingsRow icon={Info} title="버전" value={APP_VERSION} />

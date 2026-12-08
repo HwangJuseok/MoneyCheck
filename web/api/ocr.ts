@@ -7,7 +7,8 @@
 //   SUPABASE_PUBLISHABLE_KEY   (falls back to VITE_SUPABASE_ANON_KEY) — verifies the user's token
 //   SUPABASE_SECRET_KEY        sb_secret_… — required for the usage ledger (ai_usage_reserve / _finalize).
 //                              Without it every request gets 503 usage_unavailable and Claude is not called.
-//   CLAUDE_OCR_MODEL, CLAUDE_OCR_EFFORT, CLAUDE_OCR_FALLBACKS, AI_KRW_PER_USD, AI_LIMITS, AI_OCR_DISABLED
+//   CLAUDE_OCR_MODEL, CLAUDE_OCR_EFFORT, CLAUDE_OCR_FALLBACKS, AI_KRW_PER_USD, AI_LIMITS, AI_OCR_DISABLED,
+//   AI_CONSENT_REQUIRED
 //                              see ./_lib/aiConfig.ts
 //
 // Local dev: `npm run dev` (Vite) does not serve /api. Use `vercel dev` in web/ to run it locally;

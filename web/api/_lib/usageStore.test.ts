@@ -49,6 +49,13 @@ describe('usageStore', () => {
     await expect(createUsageStore(fakeRpc({ data: null, error: { message: 'x' } }).client).finalize([row])).rejects.toThrow('ai_usage_finalize failed')
   })
 
+  it('sends the consent settings inside p_limits and maps consent_required', async () => {
+    const { client, rpc } = fakeRpc({ data: { ok: false, code: 'consent_required', limit: null, used: null }, error: null })
+    const limits = { userDailyImages: 20, requireConsent: true, consentMinVersion: 1 }
+    expect(await createUsageStore(client).reserve({ ...args, limits })).toEqual({ ok: false, code: 'consent_required', limit: null, used: null })
+    expect(rpc).toHaveBeenCalledWith('ai_usage_reserve', expect.objectContaining({ p_limits: limits }))
+  })
+
   it('createUsageStoreFromEnv returns null without the URL or the secret key', () => {
     expect(createUsageStoreFromEnv({})).toBeNull()
     expect(createUsageStoreFromEnv({ SUPABASE_URL: 'https://x.supabase.co' })).toBeNull()

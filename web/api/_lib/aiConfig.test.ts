@@ -52,6 +52,13 @@ describe('loadAiConfig', () => {
     warn.mockRestore()
   })
 
+  it('AI consent is required (version 1) unless AI_CONSENT_REQUIRED=off', () => {
+    expect(loadAiConfig({})).toMatchObject({ consentRequired: true, consentMinVersion: 1 })
+    expect(loadAiConfig({ AI_CONSENT_REQUIRED: ' OFF ' }).consentRequired).toBe(false)
+    expect(loadAiConfig({ AI_CONSENT_REQUIRED: 'on' }).consentRequired).toBe(true)
+    expect(loadAiConfig({ AI_CONSENT_REQUIRED: '0' }).consentRequired).toBe(true)
+  })
+
   it('AI_OCR_DISABLED=1 / true pauses AI reading', () => {
     expect(loadAiConfig({ AI_OCR_DISABLED: '1' }).disabled).toBe(true)
     expect(loadAiConfig({ AI_OCR_DISABLED: 'TRUE' }).disabled).toBe(true)

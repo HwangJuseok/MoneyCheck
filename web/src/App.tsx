@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { startApp } from './data/bootstrap'
 import { useApp } from './data/appStore'
 import { Toasts } from './components/Toasts'
+import { useAccountDeleteReturn } from './hooks/useAccountDeleteReturn'
 import { useLaunchSplash, useStartupFailed } from './hooks/useLaunchSplash'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { preloadOcr } from './ocr/preload'
@@ -35,6 +36,8 @@ function App() {
   useEffect(() => {
     if (phase === 'main') preloadOcr()
   }, [phase])
+  // Back from Apple re-authentication for account deletion → reopen the deletion confirm.
+  useAccountDeleteReturn(phase === 'main')
 
   return (
     <>

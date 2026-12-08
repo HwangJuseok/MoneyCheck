@@ -1,13 +1,35 @@
 // 계정 및 가족 공유: signed-in user, household + members, invite code, join another household,
-// leave, sign out. Demo mode shows everything disabled.
+// leave, sign out, delete account. Demo mode shows everything disabled.
 
 import { useState } from 'react'
-import { Copy, DoorOpen, House, LogOut, Ticket, TriangleAlert } from 'lucide-react'
+import { Copy, DoorOpen, House, LogOut, Ticket, TriangleAlert, UserX } from 'lucide-react'
+import {
+  ACCOUNT_DELETE_CONFIRM,
+  ACCOUNT_DELETED_MESSAGE,
+  AccountDeleteError,
+  APPLE_MANUAL_UNLINK_MESSAGE,
+  appleReturnUrl,
+  browserSessionStorage,
+  clearPendingDelete,
+  dropLocalAuthSession,
+  isReopenRequested,
+  currentAppleRefreshToken,
+  forgetAppleRefreshToken,
+  isAppleUser,
+  isDeleteConfirmText,
+  needsManualAppleUnlink,
+  requestAccountDelete,
+  setDeletedNotice,
+  startPendingDelete,
+} from '../../data/accountDelete'
 import { actions, useApp } from '../../data/appStore'
-import { signOut } from '../../data/auth'
+import { currentSession, signInWithApple, signOut } from '../../data/auth'
+import { aiConsent } from '../../data/consent'
 import type { HouseholdMember } from '../../data/household'
+import { browserStorage } from '../../data/storage'
+import { AUTH_STORAGE_KEY } from '../../data/supabase'
 import { copyText } from './settingsDom'
-import { SettingsConfirm, SettingsGroup, SettingsPageHeader, SettingsRow } from './SettingsUI'
+import { SettingsConfirm, SettingsDialog, SettingsGroup, SettingsPageHeader, SettingsRow } from './SettingsUI'
 import { formatInviteExpiry, isInviteExpired } from './settingsUtil'
 import styles from './Settings.module.css'
 
@@ -16,10 +38,154 @@ const CODE_LENGTH = 8
 
 type Confirming = 'join' | 'leave' | 'logout' | null
 
-/** Shown instead of the normal confirm text when I am the only member (nobody can invite me back). */
-const SOLE_MEMBER_LEAVE_MESSAGE =
-  "가계부에 다른 구성원이 없어요. 나가면 이 가계부에 다시 들어올 방법이 없어요. 필요하면 먼저 '데이터 백업'으로 내역을 저장해 두세요."
+// The server deletes a household once its last member leaves it (or moves to another household).
+const SOLE_MEMBER_LEAVE_WARNING = '혼자 남은 가계부라 나가면 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요.'
+const SOLE_MEMBER_MOVE_WARNING = '지금 가계부에 혼자라 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요.'
+const DATA_STAYS_NOTE = '가계부와 내역은 남은 가족에게 그대로 남아요.'
+const BACKUP_HINT = "필요하면 먼저 '데이터 백업'으로 내역을 저장해 두세요."
+/** Shown instead of the normal confirm text when I am the only member. */
+const SOLE_MEMBER_LEAVE_MESSAGE = `${SOLE_MEMBER_LEAVE_WARNING} ${BACKUP_HINT}`
+const SOLE_MEMBER_MOVE_MESSAGE = `${SOLE_MEMBER_MOVE_WARNING} ${BACKUP_HINT}`
 const SOLE_MEMBER_LEAVE_LABEL = '그래도 나가기'
+
+/**
+ * Deleting the account: explains what happens, asks for the typed confirmation and calls the server.
+ * Apple users first re-authenticate with Apple (the page leaves and comes back with `?account-delete=1`,
+ * see hooks/useAccountDeleteReturn.ts); `appleReturned` is true once that round trip is done.
+ */
+function AccountDeleteDialog({
+  soleMember,
+  hasHousehold,
+  appleUser,
+  appleReturned,
+  userId,
+  onClose,
+}: {
+  soleMember: boolean
+  hasHousehold: boolean
+  appleUser: boolean
+  appleReturned: boolean
+  userId: string | null
+  onClose: () => void
+}) {
+  const [text, setText] = useState(appleReturned ? ACCOUNT_DELETE_CONFIRM : '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // Apple re-authentication could not start: allow deleting without the Apple token.
+  const [appleSkipped, setAppleSkipped] = useState(false)
+  const appleToken = appleReturned ? currentAppleRefreshToken() : null
+  const needsAppleStep = appleUser && !appleReturned && !appleSkipped
+  const canSubmit = isDeleteConfirmText(text) && !busy
+
+  const close = () => {
+    if (busy) return
+    forgetAppleRefreshToken()
+    onClose()
+  }
+
+  const startApple = async () => {
+    if (!userId) return
+    setBusy(true)
+    setError(null)
+    const storage = browserSessionStorage()
+    startPendingDelete(storage, userId, Date.now())
+    try {
+      await signInWithApple(appleReturnUrl(window.location.origin))
+      // The browser navigates to Apple; keep the dialog busy until then.
+    } catch {
+      clearPendingDelete(storage)
+      setBusy(false)
+      setAppleSkipped(true)
+      setError(`Apple 확인을 시작하지 못했어요. 그래도 삭제할 수 있어요. ${APPLE_MANUAL_UNLINK_MESSAGE}`)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const token = (await currentSession())?.access_token ?? null
+      if (!token) throw new AccountDeleteError('로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요.', 401, 'unauthorized')
+      const result = await requestAccountDelete(token, appleUser ? appleToken : null)
+      forgetAppleRefreshToken()
+      clearPendingDelete(browserSessionStorage())
+      const lines = [ACCOUNT_DELETED_MESSAGE]
+      if (needsManualAppleUnlink(appleUser, result)) lines.push(APPLE_MANUAL_UNLINK_MESSAGE)
+      setDeletedNotice(lines)
+      // Same cleanup as logging out: this browser's 가계부 data goes, then the local session.
+      // Even if supabase signOut fails, the stored session is removed so we are not left signed in.
+      await dropLocalAuthSession(signOut, browserStorage(), AUTH_STORAGE_KEY)
+      const state = actions()
+      state.setSession(null)
+      state.reset()
+      aiConsent.setUser(null)
+      // The login screen shows ACCOUNT_DELETED_MESSAGE (+ the Apple unlink line) from setDeletedNotice.
+    } catch (err) {
+      setBusy(false)
+      setError(err instanceof AccountDeleteError ? err.message : '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    }
+  }
+
+  return (
+    <SettingsDialog
+      alert
+      title="계정을 삭제할까요?"
+      onClose={close}
+      actions={
+        <>
+          <button type="button" className={styles.cancelButton} onClick={close} disabled={busy} data-autofocus>
+            취소
+          </button>
+          {needsAppleStep ? (
+            <button type="button" className={styles.destructiveButton} onClick={() => void startApple()} disabled={!canSubmit}>
+              {busy ? '이동 중…' : 'Apple로 확인'}
+            </button>
+          ) : (
+            <button type="button" className={styles.destructiveButton} onClick={() => void remove()} disabled={!canSubmit}>
+              {busy ? '삭제 중…' : '계정 삭제'}
+            </button>
+          )}
+        </>
+      }
+    >
+      <ul className={styles.deleteList}>
+        <li>내 계정과 로그인 정보가 지워져요.</li>
+        {hasHousehold &&
+          (soleMember ? (
+            <li>이 가계부의 마지막 구성원이라 가계부와 모든 내역이 함께 지워져요.</li>
+          ) : (
+            <li>가계부와 내역은 남은 가족을 위해 그대로 남아요.</li>
+          ))}
+        <li>영수증 사진은 서버에 저장하지 않아요. 기기에 있는 사진은 그대로 남아요.</li>
+        <li>삭제하면 되돌릴 수 없어요.</li>
+      </ul>
+      {needsAppleStep && <p className={styles.deleteNote}>Apple로 로그인한 계정이라 삭제하기 전에 Apple에서 한 번 더 확인해요.</p>}
+      {appleUser && appleReturned && !appleToken && (
+        <p className={styles.deleteNote}>Apple 확인을 마치지 못했어요. 그래도 삭제할 수 있어요. {APPLE_MANUAL_UNLINK_MESSAGE}</p>
+      )}
+      <label className={styles.deleteLabel}>
+        계속하려면 &lsquo;{ACCOUNT_DELETE_CONFIRM}&rsquo;를 입력해 주세요.
+        <input
+          className={styles.input}
+          value={text}
+          placeholder={ACCOUNT_DELETE_CONFIRM}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && canSubmit) void (needsAppleStep ? startApple() : remove())
+          }}
+        />
+      </label>
+      {error && (
+        <p className={styles.deleteError} role="alert">
+          {error}
+        </p>
+      )}
+    </SettingsDialog>
+  )
+}
 
 function initial(text: string): string {
   return text.trim().charAt(0).toUpperCase() || '?'
@@ -39,6 +205,8 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
   const [confirming, setConfirming] = useState<Confirming>(null)
   const [busy, setBusy] = useState(false)
   const [openedAt] = useState(() => Date.now())
+  // Back from Apple re-authentication (useAccountDeleteReturn): open the deletion confirm right away.
+  const [deleting, setDeleting] = useState<'closed' | 'open' | 'appleReturned'>(() => (isReopenRequested() ? 'appleReturned' : 'closed'))
 
   const userId = session?.user.id?.toLowerCase() ?? null
   // Leaving (or joining another household, which also leaves this one) as the last member strands it.
@@ -157,7 +325,13 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
       <SettingsGroup
         title="초대 코드로 다른 가계부에 참여"
         padded
-        footer={demo ? DEMO_NOTICE : '참여하면 지금 가계부를 떠나 다른 가계부로 옮겨요. 이 가계부의 내역은 그대로 남아요.'}
+        footer={
+          demo
+            ? DEMO_NOTICE
+            : household == null
+              ? '참여하면 지금 가계부를 떠나 다른 가계부로 옮겨요.'
+              : `참여하면 지금 가계부를 떠나 다른 가계부로 옮겨요. ${soleMember ? SOLE_MEMBER_MOVE_WARNING : DATA_STAYS_NOTE}`
+        }
       >
         <div className={styles.inputRow}>
           <input
@@ -188,10 +362,14 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
         <SettingsRow icon={LogOut} title="로그아웃" chevron={false} disabled={demo} onClick={() => setConfirming('logout')} />
       </SettingsGroup>
 
+      <SettingsGroup footer={demo ? DEMO_NOTICE : '계정과 로그인 정보를 지워요. 마지막 구성원이면 가계부도 함께 지워져요.'}>
+        <SettingsRow icon={UserX} title="계정 삭제" danger chevron={false} disabled={demo || !session} onClick={() => setDeleting('open')} />
+      </SettingsGroup>
+
       {confirming === 'join' && (
         <SettingsConfirm
           title="다른 가계부에 참여할까요?"
-          message={soleMember ? SOLE_MEMBER_LEAVE_MESSAGE : '이 가계부를 떠나 다른 가계부로 옮겨요.'}
+          message={soleMember ? SOLE_MEMBER_MOVE_MESSAGE : `이 가계부를 떠나 다른 가계부로 옮겨요. ${DATA_STAYS_NOTE}`}
           confirmLabel={busy ? '참여 중…' : soleMember ? SOLE_MEMBER_LEAVE_LABEL : '참여'}
           destructive={soleMember}
           busy={busy}
@@ -205,13 +383,23 @@ export function SettingsAccountPage({ onBack }: { onBack: () => void }) {
           message={
             soleMember
               ? SOLE_MEMBER_LEAVE_MESSAGE
-              : '나가면 이 가계부의 내역을 볼 수 없어요. 다시 함께 쓰려면 가족에게 초대 코드를 받아야 해요.'
+              : `나가면 이 가계부의 내역을 볼 수 없어요. ${DATA_STAYS_NOTE} 다시 함께 쓰려면 가족에게 초대 코드를 받아야 해요.`
           }
           confirmLabel={busy ? '나가는 중…' : soleMember ? SOLE_MEMBER_LEAVE_LABEL : '나가기'}
           destructive
           busy={busy}
           onConfirm={() => void run('leave')}
           onCancel={() => !busy && setConfirming(null)}
+        />
+      )}
+      {deleting !== 'closed' && !demo && (
+        <AccountDeleteDialog
+          soleMember={soleMember}
+          hasHousehold={household != null}
+          appleUser={isAppleUser(session)}
+          appleReturned={deleting === 'appleReturned'}
+          userId={userId}
+          onClose={() => setDeleting('closed')}
         />
       )}
       {confirming === 'logout' && (

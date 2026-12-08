@@ -30,6 +30,8 @@
 7. Vercel 배포 → 웹 주소를 6장에 추가 (8장)
 8. 아이폰 앱에 URL·키 넣고 빌드 (9장)
 9. 가계부 만들고 가족 초대 (10장)
+10. 영수증 AI 인식 켜기 (12장, 선택)
+11. 외부에 공개하기 전: 약관·계정 삭제·AI 동의 적용, Apple 로그인 (13장)
 
 **값 메모장** - 진행하면서 아래 값을 메모해 두면 편합니다.
 
@@ -289,5 +291,190 @@ AI 인식 1장마다 사용자·가계부·모델·토큰 수·비용(원)을 `a
 | `AI_LIMITS` | `{"userDailyImages":30,"globalDailyCostKrw":10000}` | 한도 일부 바꾸기. 키: `userDailyImages`, `userMonthlyImages`, `householdDailyImages`, `householdMonthlyImages`, `userDailyAttempts`, `globalDailyCostKrw`. 값을 `null`로 주면 그 한도를 끔 |
 | `AI_OCR_DISABLED` | `1` | AI 인식을 즉시 끔(모두 기기 안 인식) |
 | `AI_KRW_PER_USD` | `1330` | 비용(원) 계산 환율 |
+| `AI_CONSENT_REQUIRED` | `off` | AI 이용 동의 확인을 끔(기본은 켜짐, 13장) |
 
 모델별 단가는 `web/api/_lib/pricing.ts` 한 곳에 있습니다. 모델별 정확도·비용 비교는 `docs/model-benchmark.md`를 보세요(`cd web` → `node scripts/model-benchmark.mjs --dry-run`으로 예상 비용 확인, `--yes`로 실제 실행. 유료 호출입니다).
+
+---
+
+## 13. 외부 공개 준비: 약관·탈퇴·AI 동의·Apple 로그인
+
+이 버전에 들어간 것:
+- 웹 `/privacy`(개인정보처리방침), `/terms`(이용약관) 페이지와 로그인 화면·설정의 링크
+- AI 인식 동의: 처음 AI 인식을 쓸 때 동의 창이 뜨고, 서버(`user_consents` 표)에 기록합니다. 동의하지 않은 사용자의 사진은 서버가 거절(403 `consent_required`)하고 앱은 기기 안 인식을 씁니다.
+- 계정 삭제(웹·아이폰 **설정 → 계정 및 가족 공유 → 계정 삭제**): 내 계정만 지우고, 가족이 남아 있으면 가계부와 내역은 가족에게 그대로 남습니다. 마지막 1명이면 가계부와 내역을 모두 지웁니다. 소유자가 나가면 가장 먼저 들어온 가족이 소유자가 됩니다.
+- **가계부 나가기**도 같은 규칙입니다: 마지막 1명이 나가면 가계부를 서버에서 지우고, 소유자가 나가면 가장 먼저 들어온 가족이 소유자가 됩니다.
+- Apple 로그인: 코드만 준비돼 있고 버튼은 숨겨 둡니다(13-5).
+
+### 13-1. 적용 순서
+
+**아래 순서를 꼭 지키세요.**
+
+1. Supabase → **SQL Editor** → `supabase/migrations/0004_account_consent.sql` **전체**를 붙여 넣고 **Run**. 다시 실행해도 안전합니다.
+2. 13-2의 확인 쿼리로 표·함수·권한을 확인합니다.
+3. 새 코드를 main에 올려 배포합니다. 웹과 서버(`/api`)가 함께 배포되므로 동의 화면과 서버의 동의 확인이 같이 나갑니다.
+4. 아이폰 앱 새 버전을 빌드해 설치합니다.
+
+순서가 틀리면 생기는 일:
+- 1번 전에 3번을 하면: 동의 저장과 계정 삭제가 실패합니다(서버에 함수가 없음).
+- 3번 전에 4번을 하면: 아이폰의 계정 삭제가 실패합니다(웹 서버에 `/api/account-delete`가 아직 없음).
+- 3번 뒤 아직 업데이트하지 않은 **예전 아이폰 앱**은 서버가 403으로 거절해 AI 인식 대신 기기 안 인식을 씁니다. 새 버전을 설치하고 동의하면 다시 AI 인식을 씁니다.
+- 지금 쓰고 있는 사용자도 모두 **한 번은 동의**해야 AI 인식을 씁니다.
+
+동의 확인을 잠시 미루려면 Vercel 환경 변수 `AI_CONSENT_REQUIRED` = `off`를 넣고 **Redeploy** 하세요. 다시 켜려면 이 변수를 지우고 Redeploy 합니다.
+
+> 나중에 `0001_init.sql`이나 `0003_ai_usage.sql`을 다시 실행했다면 `0004_account_consent.sql`도 꼭 다시 실행하세요. 0001·0003이 `leave_household`, `join_household`, `ai_usage_reserve`를 예전 모양(동의 확인 없음, 빈 가계부를 남김)으로 되돌립니다.
+
+### 13-2. 확인 쿼리
+
+SQL Editor에서 하나씩 실행합니다. 모두 읽기만 하는 쿼리입니다.
+
+```sql
+-- 1) 동의 표: true
+select to_regclass('public.user_consents') is not null as consents_table;
+
+-- 2) 함수와 실행 권한: 8줄
+select p.proname,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute')  as service_role
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_ai_consent', 'set_ai_consent', 'mc_delete_account_data',
+                     'mc_delete_household_if_empty', 'mc_promote_owner_if_none',
+                     'ai_usage_reserve', 'leave_household', 'join_household')
+ order by 1;
+
+-- 3) 동의 표 정책: user_consents_select / SELECT / {authenticated} 한 줄
+select policyname, cmd, roles from pg_policies where tablename = 'user_consents';
+
+-- 4) 동의 표 권한: authenticated는 SELECT만
+select grantee, privilege_type
+  from information_schema.role_table_grants
+ where table_schema = 'public' and table_name = 'user_consents'
+ order by 1, 2;
+```
+
+2)의 기대값:
+
+| 함수 | anon | authenticated | service_role |
+|---|---|---|---|
+| `my_ai_consent`, `set_ai_consent` | false | **true** | true |
+| `leave_household`, `join_household` | false | **true** | true |
+| `mc_delete_account_data`, `mc_delete_household_if_empty`, `mc_promote_owner_if_none` | false | **false** | true |
+| `ai_usage_reserve` | false | **false** | true |
+
+`authenticated`가 표와 다르거나, 같은 이름이 두 줄 이상 나오면 0004를 다시 실행하세요.
+
+**멤버가 없는 가계부(선택)**: 0004 전에는 마지막 멤버가 나가도 가계부가 서버에 남았습니다. 그때 남은 가계부를 확인하는 쿼리입니다.
+
+```sql
+select h.id, h.name, h.created_at
+  from public.households h
+ where not exists (select 1 from public.household_members m where m.household_id = h.id)
+ order by h.created_at;
+```
+
+지우지 않아도 앱 동작에는 문제가 없습니다. 지우면 **그 가계부의 내역·분류·예산이 모두 영구 삭제**되고 되살릴 수 없습니다. 지우려면 위 목록의 가계부가 정말 아무도 쓰지 않는 것인지 확인한 뒤 아래 주석을 풀어 실행하세요.
+
+```sql
+-- 주의: 되돌릴 수 없습니다. 위 목록을 확인한 뒤에만 실행하세요.
+-- delete from public.households h
+--  where not exists (select 1 from public.household_members m where m.household_id = h.id);
+```
+
+### 13-3. 배포 후 확인
+
+웹(`https://<vercel-domain>`)에서:
+1. `/privacy`, `/terms` 주소가 열리는지 확인합니다. 로그인 화면과 **설정 → 개인정보 및 약관**에도 링크가 있습니다.
+2. 로그인 → 영수증 버튼 → 사진 선택 → **동의 창이 한 번** 뜨는지 확인합니다. 동의하면 AI 인식이 진행되고, 다음부터는 묻지 않습니다.
+3. SQL Editor에서 `select * from user_consents;` → 내 행이 있고 `revoked_at`이 비어 있어야 합니다.
+4. **설정 → 개인정보 및 약관 → AI 영수증 인식**을 끕니다 → 같은 쿼리에서 `revoked_at`에 시각이 들어가면 정상입니다. (아이폰은 **설정 → 계정 및 가족 공유**의 같은 스위치)
+
+계정 삭제는 **테스트용 계정으로만** 확인합니다. 실제로 쓰는 계정으로 하면 되돌릴 수 없습니다. (Google 테스트 상태라면 테스트 계정 Gmail도 4장 테스트 사용자에 추가)
+1. 테스트 계정으로 로그인 → 가계부 만들기 → 내역 몇 개 입력 → AI 인식 한 번 사용.
+2. 삭제 전에 SQL Editor에서 테스트 계정의 user id와 가계부 id를 적어 둡니다.
+   ```sql
+   select user_id, household_id from public.household_members where email = '<테스트 계정 이메일>';
+   select count(*) from public.ai_usage where user_id = '<user id>';
+   ```
+3. 웹 **설정 → 계정 및 가족 공유 → 계정 삭제** → "계정 삭제" 입력 → 삭제.
+4. 확인:
+   ```sql
+   select count(*) from public.household_members where user_id = '<user id>';  -- 0
+   select count(*) from public.user_consents     where user_id = '<user id>';  -- 0
+   select count(*) from public.households        where id = '<household id>';  -- 0 (혼자였던 가계부)
+   select count(*) from public.transactions      where household_id = '<household id>';  -- 0
+   select count(*) from public.ai_usage          where user_id = '<user id>';  -- 0 (기록은 남고 사용자 연결만 끊김)
+   ```
+   - **Authentication → Users** 목록에서 테스트 계정이 사라졌는지 확인합니다.
+   - AI 사용량 기록은 지우지 않고 `user_id`, `household_id`만 비웁니다(비용 집계용). 2번에서 센 건수만큼 `select count(*) from public.ai_usage where user_id is null;`이 늘어나 있으면 정상입니다.
+5. (선택) 테스트 계정 2개로 같은 가계부에 들어간 뒤 한 명을 삭제하면, 가계부와 내역은 남고 남은 사람이 소유자가 되는지 확인합니다.
+
+### 13-4. 약관 빈칸 채우기
+
+`web/src/legal/operator.ts`에서 `[채워야 함]`으로 된 두 값을 채우고 배포합니다.
+- `contactEmail`: 문의 이메일
+- `effectiveDate`: 시행일(공개일, 예: `2027-01-15`)
+
+그 밖에 공개 전에 확인할 것(사업자 정보, 국외 이전 근거, 만 14세 미만 법정대리인 동의 절차 등)은 `docs/legal-notes.md`의 "3. 공개 전 확인할 것" 목록을 보세요. 처리방침·약관은 초안이며 **법률 자문이 아닙니다.** 공개 전에 전문가 검토를 받으세요.
+
+### 13-5. Apple 로그인 켜기 (유료 Apple Developer Program 가입 후에만)
+
+무료 개인 팀은 Apple 로그인 권한으로 서명할 수 없어서, 지금은 버튼을 숨겨 두었습니다. 가입(연 $99)을 마친 뒤 아래 순서로 켭니다.
+
+**값 메모장**
+
+| 이름 | 예시 모양 | 어디서 얻나 |
+|---|---|---|
+| Team ID | `ABCDE12345` | developer.apple.com → Account → Membership details |
+| Services ID | `com.juseok.Money-Check.web` | 2번 |
+| Key ID | `XYZ9876543` | 3번 |
+| .p8 키 파일 | `AuthKey_XYZ9876543.p8` | 3번 |
+
+1. **App ID에 Apple 로그인 켜기**: https://developer.apple.com/account → **Certificates, Identifiers & Profiles → Identifiers** → `com.juseok.Money-Check`(없으면 **+ → App IDs**로 이 번들 ID를 만듦) → **Capabilities**에서 **Sign in with Apple** 체크 → **Save**.
+2. **Services ID 만들기**(웹 로그인용): **Identifiers → + → Services IDs** → Identifier 예: `com.juseok.Money-Check.web` → 만든 뒤 열어서 **Sign in with Apple** 체크 → **Configure**:
+   - **Primary App ID**: `com.juseok.Money-Check`
+   - **Domains and Subdomains**: `<project-ref>.supabase.co`
+   - **Return URLs**: `https://<project-ref>.supabase.co/auth/v1/callback`
+   - **Next → Done → Continue → Save**
+3. **Key 만들기**: **Keys → +** → 이름(예: `MoneyCheck Sign in with Apple`) → **Sign in with Apple** 체크 → **Configure**에서 Primary App ID `com.juseok.Money-Check` → **Continue → Register → Download**.
+   - `.p8` 파일은 **한 번만** 내려받을 수 있습니다. **저장소 폴더 밖**(예: 개인 문서 폴더)에 보관하세요. GitHub에 올리면 안 됩니다.
+   - 화면의 **Key ID**를 메모합니다.
+4. **Supabase에 넣을 비밀값(JWT) 만들기**: 저장소 폴더에서
+   ```
+   node web/scripts/apple-client-secret.mjs --team-id <Team ID> --key-id <Key ID> --client-id <Services ID> --key-file <.p8 파일 경로>
+   ```
+   화면에 나온 긴 문자열(JWT)을 복사합니다. 만료일도 함께 나옵니다.
+5. **Supabase에 Apple 로그인 켜기**: **Authentication → Sign In / Providers → Apple**
+   - **Enable Sign in with Apple** 켜기
+   - **Client IDs**: `<Services ID>,com.juseok.Money-Check` (**Services ID를 맨 앞**에, 쉼표로 구분, 띄어쓰기 없이)
+   - **Secret Key (for OAuth)**: 4번의 JWT
+   - **Save**
+   > **이 비밀값은 6개월마다 만료됩니다.** 만료되면 웹 Apple 로그인이 멈추니, 만료 전에 4번을 다시 실행해 새 값으로 바꾸세요. 달력에 알림(예: 5개월 뒤)을 걸어 두기를 권합니다.
+6. **Vercel 환경 변수**(**Production**과 **Preview**) → 추가 후 **Redeploy**:
+
+   | 이름 | 값 |
+   |---|---|
+   | `APPLE_TEAM_ID` | Team ID |
+   | `APPLE_KEY_ID` | Key ID |
+   | `APPLE_PRIVATE_KEY` | `.p8` 파일 내용 전체(`-----BEGIN PRIVATE KEY-----`부터 `-----END PRIVATE KEY-----`까지, 여러 줄 그대로 붙여 넣어도 됨) |
+   | `APPLE_CLIENT_ID_IOS` | `com.juseok.Money-Check` |
+   | `APPLE_CLIENT_ID_WEB` | Services ID |
+   | `VITE_APPLE_SIGN_IN` | `1` (로그인 화면에 "Apple로 계속하기" 표시) |
+
+   `APPLE_*` 값은 계정 삭제 때 Apple 연결을 끊는 데 씁니다. 없어도 계정 삭제는 되지만 Apple 연결은 사용자가 직접 끊어야 합니다. `APPLE_PRIVATE_KEY`는 비밀값이라 `VITE_`로 시작하는 이름이나 파일·앱에 넣지 마세요.
+7. **아이폰 앱**:
+   - 권한 파일 연결: `MoneyCheck.xcodeproj/project.pbxproj`의 MoneyCheck 타깃 **Debug**와 **Release** 설정에 `CODE_SIGN_ENTITLEMENTS = MoneyCheck.entitlements;`를 넣습니다. 또는 Xcode → MoneyCheck 타깃 → **Signing & Capabilities → + Capability → Sign in with Apple**을 추가한 뒤 권한 파일을 저장소 루트의 `MoneyCheck.entitlements`로 지정합니다.
+   - `MoneyCheck/Services/CloudOCRService.swift`의 `AppConfig.appleSignInEnabled`를 `true`로 바꿉니다.
+   - 서명한 빌드를 **실기기**에 설치해 확인합니다. 서명 없는 시뮬레이터 빌드(CI 빌드 포함)에서는 Apple 로그인을 시험할 수 없습니다.
+8. 확인: 웹 로그인 화면에 "Apple로 계속하기", 아이폰 **설정 → 계정 및 가족 공유**에 Apple 로그인 버튼이 보이고, 로그인 후 Supabase **Authentication → Users**에 Provider가 apple인 사용자가 생기면 정상입니다.
+
+**같은 사람의 Google·Apple 계정**: 이메일이 같으면 Supabase가 자동으로 한 계정으로 연결합니다(같은 가계부가 보임). Apple 로그인에서 **이메일 가리기**를 고르면 다른 이메일로 들어오므로 **별도 계정**이 됩니다. 이때는 초대 코드로 같은 가계부에 참여하면 됩니다.
+
+### 13-6. 주의
+
+- 사용자를 Supabase 대시보드(**Authentication → Users → Delete user**)에서 직접 지우면 가계부 정리(마지막 멤버면 가계부 삭제, 소유자 넘기기)가 **일어나지 않습니다.** 계정 삭제는 앱의 **계정 삭제**로 하세요.
+- App Store 심사 제출 시 심사 메모에 계정 삭제 위치를 적습니다: **설정 → 계정 및 가족 공유 → 계정 삭제**.
+- 심사 제출 전에 아직 할 일: 아이폰 앱의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`)와 App Store Connect의 개인정보 라벨(앱 개인정보 보호) 작성.

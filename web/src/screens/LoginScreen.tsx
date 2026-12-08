@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { signInWithGoogle } from '../data/auth'
+import { getDeletedNotice, setDeletedNotice } from '../data/accountDelete'
+import { appleSignInEnabled, signInWithApple, signInWithGoogle } from '../data/auth'
+import { LEGAL_PATHS } from '../legal/route'
 import { actions, useApp } from '../data/appStore'
 import styles from './AuthScreens.module.css'
 
@@ -14,18 +16,32 @@ function GoogleMark() {
   )
 }
 
+function AppleMark() {
+  return (
+    <svg width="17" height="20" viewBox="0 0 17 20" aria-hidden="true" fill="currentColor">
+      <path d="M14.04 10.62c-.02-2.33 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.8-3.37-1.83-1.43-.15-2.8.85-3.53.85-.73 0-1.85-.83-3.04-.81-1.56.02-3 .91-3.8 2.31-1.63 2.82-.42 6.99 1.17 9.28.78 1.12 1.7 2.38 2.91 2.33 1.17-.05 1.61-.75 3.02-.75 1.41 0 1.81.75 3.04.73 1.26-.02 2.05-1.14 2.82-2.27.89-1.3 1.25-2.56 1.27-2.62-.03-.01-2.44-.94-2.48-3.72zM11.72 3.77c.64-.78 1.08-1.86.96-2.94-.93.04-2.05.62-2.71 1.39-.6.69-1.12 1.79-.98 2.85 1.03.08 2.09-.53 2.73-1.3z" />
+    </svg>
+  )
+}
+
+type Provider = 'google' | 'apple'
+
 export function LoginScreen() {
   const mode = useApp((s) => s.mode)
   const configured = mode === 'supabase'
-  const [busy, setBusy] = useState(false)
+  const showApple = appleSignInEnabled()
+  const [busy, setBusy] = useState<Provider | null>(null)
+  // Shown once right after the account was deleted (memory only).
+  const [deletedNotice] = useState(getDeletedNotice)
 
-  const signIn = async () => {
-    setBusy(true)
+  const signIn = async (provider: Provider) => {
+    setDeletedNotice(null)
+    setBusy(provider)
     try {
-      await signInWithGoogle()
+      await (provider === 'apple' ? signInWithApple() : signInWithGoogle())
     } catch (error) {
       actions().showToast(error instanceof Error ? error.message : String(error), 'error')
-      setBusy(false)
+      setBusy(null)
     }
   }
 
@@ -40,10 +56,29 @@ export function LoginScreen() {
           가족과 같은 가계부를 함께 쓰고, 아이폰 앱과 자동으로 맞춰져요.
         </p>
 
-        <button type="button" className={styles.google} onClick={signIn} disabled={!configured || busy}>
+        {deletedNotice && (
+          <div className={styles.notice} role="status">
+            <strong>{deletedNotice[0]}</strong>
+            {deletedNotice.slice(1).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
+
+        <button type="button" className={styles.google} onClick={() => void signIn('google')} disabled={!configured || busy !== null}>
           <GoogleMark />
-          {busy ? '이동 중…' : 'Google로 계속하기'}
+          {busy === 'google' ? '이동 중…' : 'Google로 계속하기'}
         </button>
+        {showApple && (
+          <button type="button" className={styles.apple} onClick={() => void signIn('apple')} disabled={!configured || busy !== null}>
+            <AppleMark />
+            {busy === 'apple' ? '이동 중…' : 'Apple로 계속하기'}
+          </button>
+        )}
+
+        <p className={styles.legal}>
+          계속하면 <a href={LEGAL_PATHS.terms}>이용약관</a>과 <a href={LEGAL_PATHS.privacy}>개인정보처리방침</a>에 동의하는 것으로 봐요.
+        </p>
 
         {!configured && (
           <div className={styles.notice} role="note">

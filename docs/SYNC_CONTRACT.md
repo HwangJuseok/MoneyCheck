@@ -80,8 +80,8 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 |---|---|---|
 | `create_household(p_name text) returns json` | definer | 이미 멤버면 예외 `already_member`. 가계부 + owner 멤버 생성. display_name·email은 `auth.jwt()`의 `user_metadata.full_name`/`email`. 반환은 `my_household()`와 같은 형태. |
 | `create_invite_code() returns text` | definer | 멤버만. `upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))`, 만료 7일, 기존 코드 교체. |
-| `join_household(p_code text) returns json` | definer | 코드 `upper(trim())`, 없으면 `invalid_code`, 만료면 `expired_code`. `household_members` insert `on conflict (user_id) do update set household_id = excluded.household_id, role='member'`. 반환은 `my_household()` 형태. |
-| `leave_household() returns void` | definer | 자기 멤버십 삭제. |
+| `join_household(p_code text) returns json` | definer | 코드 `upper(trim())`, 없으면 `invalid_code`, 만료면 `expired_code`. `household_members` insert `on conflict (user_id) do update set household_id = excluded.household_id, role='member'`. 반환은 `my_household()` 형태. 떠난 가계부 처리는 0004(§8). |
+| `leave_household() returns void` | definer | 자기 멤버십 삭제. 빈 가계부 삭제·소유자 승계는 0004(§8). |
 | `my_household() returns json` | definer | `{id, name, role, invite_code, invite_expires_at, members:[{user_id, display_name, email, role}]}` 또는 null. |
 | `pull_changes(p_since_ms bigint default null) returns json` | invoker | 자기 가계부 기준 `{household_id, server_time_ms, transactions:[], categories:[], payment_sources:[], monthly_configs:[], savings_accounts:[], payment_groups:[], group_budgets:[], household_settings:[]}`(0002가 뒤 3개 배열과 payment_sources 행의 `group_id`를 추가, 기존 필드는 그대로). 각 행은 그 테이블의 열 전부(공통 열 포함). `p_since_ms` null → `deleted = false` 행만, 값 있으면 `updated_at > to_timestamp(p_since_ms/1000.0)` 행 전부(삭제 포함). 빈 배열은 `[]`. `occurred_on`은 `'yyyy-MM-dd'` 문자열, numeric은 JSON number. 가계부 없으면 null. |
 
@@ -183,3 +183,42 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 5. `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES`: 파일마다 쓰는 프레임워크를 직접 import (Foundation, SwiftUI, SwiftData, Observation, AuthenticationServices, CryptoKit, Security, UIKit).
 6. `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: 서비스는 MainActor, `Task.detached`·`actor` 금지. ASWebAuthenticationSession 완료 핸들러에서는 continuation resume만. 세션 객체는 강한 참조 보관. presentation context provider는 별도 `NSObject` 클래스.
 7. 기존 함수·init 시그니처는 기본값 인자만 추가. 바꾼 경우 모든 호출부 grep 대조.
+
+## 8. AI 동의·계정 삭제 서버 계약 (`0004_account_consent.sql`, 2026-12-08)
+
+0003까지 실행한 DB에 추가로 실행한다. 0004는 `ai_usage_reserve`(0003)와 `leave_household`·`join_household`(0001)를 같은 시그니처로 다시 정의하므로, 0001이나 0003을 다시 실행했다면 0004도 다시 실행한다.
+
+**표** `user_consents(user_id uuid references auth.users on delete cascade, kind text check in ('ai_ocr'), version int, granted_at timestamptz, revoked_at timestamptz null, source text null, updated_at timestamptz)`, PK `(user_id, kind)`. RLS: 본인 행 select만. 쓰기는 RPC로만. Realtime 발행 없음.
+
+**RPC**
+| 함수 | 권한 | 동작 |
+|---|---|---|
+| `my_ai_consent() returns json` | authenticated | `{granted: bool, version: int\|null, granted_at: string\|null}`. granted = 행이 있고 `revoked_at`이 null. 철회 상태면 version·granted_at도 null. `granted_at`은 UTC ISO 8601(`'2026-12-08T03:00:00.000Z'`). |
+| `set_ai_consent(p_granted boolean, p_version int, p_source text default null) returns json` | authenticated | 동의: version·granted_at 갱신, revoked_at = null. 철회: 행은 남기고 revoked_at = now(). 반환은 `my_ai_consent()` 형태. 예외: `not_authenticated`, `invalid_version`(1 미만), `invalid_source`(20자 초과). source는 웹 `'web'`, iOS `'ios'`. |
+| `mc_delete_account_data(p_user_id, p_owner_deletes_household default false, p_delete_created_rows default false) returns jsonb` | service_role만 | 탈퇴 데이터 정리(멱등). `{household_id, household_deleted, members_remaining, owner_transferred_to, rows_deleted}`. |
+| `mc_delete_household_if_empty(uuid)`, `mc_promote_owner_if_none(uuid)` | service_role만 | 내부용(빈 가계부 삭제 / 소유자가 없으면 승계). |
+
+- **동의 버전**: 웹 `AI_CONSENT_VERSION`(`web/src/legal/consentText.ts`)과 iOS `AppConfig.aiConsentVersion`은 같은 값(현재 1). 동의 문구 뜻이 바뀌면 둘 다 올린다. 예전 동의를 더는 인정하지 않으려면 서버 `consentMinVersion`(`web/api/_lib/aiConfig.ts`, 기본 1)도 올린다.
+- **가계부 떠나기**(`leave_household`, 다른 가계부로 옮기는 `join_household`, 탈퇴 공통): 떠난 가계부에 멤버가 없으면 가계부와 데이터 8개 표를 삭제(cascade). 멤버가 남고 떠난 사람이 owner였으면 가장 먼저 들어온 멤버(`joined_at`, 같으면 `user_id` 순)가 owner. 반환 형태는 0001과 같다.
+- **탈퇴 정책**(`web/api/_lib/accountConfig.ts`): `OWNER_DELETES_HOUSEHOLD = false`, `DELETE_CREATED_ROWS = false` → 탈퇴한 사람만 빠지고 남은 가족의 가계부·내역은 그대로. `ai_usage`는 지우지 않고 `user_id`·`household_id`가 null이 된다(FK `on delete set null`).
+
+**`POST /api/ocr` 동의 확인**: 서버 환경 변수 `AI_CONSENT_REQUIRED`(기본 켬, `off`면 끔)가 켜져 있으면 `ai_usage_reserve`에 `requireConsent: true`, `consentMinVersion`을 넘긴다. 유효한 동의가 없으면 Claude를 부르지 않고 **403** `{error: "AI 인식 동의가 필요해요.", code: "consent_required"}`. 클라이언트는 기기 안 인식으로 넘어가고 동의 상태를 고친다(웹은 미동의로 표시, iOS는 `my_ai_consent`를 다시 읽음). 다음 AI 인식 때 다시 묻는다.
+
+**`POST /api/account-delete`** (헤더 `Authorization: Bearer <Supabase access token>`)
+- 본문: `{confirm: "계정 삭제", apple: null | {client: "ios", authorizationCode} | {client: "web", refreshToken}}`. confirm은 앞뒤 공백을 무시하고 비교. apple은 Apple로 로그인한 계정일 때만 사용(웹은 Apple 재인증 후 `provider_refresh_token`, iOS는 Apple 확인 단계의 authorization code).
+- 순서: 토큰 확인 → 확인 문구 → 사용자당 10분에 5회 → Apple 토큰 해지(실패해도 진행) → `mc_delete_account_data` → `auth.admin.deleteUser`.
+- 성공 **200** `{ok: true, householdDeleted: bool, appleRevoke: "revoked" | "failed" | "skipped" | "not_applicable"}`. `skipped`는 서버에 `APPLE_*` 값이 없을 때, `revoked`가 아니면서 Apple 계정이면 클라이언트가 "Apple ID 설정에서 직접 연결 해제" 안내.
+- 오류(본문 `{error: 한국어 문구, code}`):
+
+| 상태 | code | 뜻 |
+|---|---|---|
+| 405 | `method_not_allowed` | POST 아님 |
+| 401 | `unauthorized` | 토큰 없음·만료 |
+| 400 | `bad_request` | 본문 JSON·apple 형식 오류 |
+| 400 | `confirm_mismatch` | 확인 문구 다름 |
+| 429 | `rate_limited` | 10분에 5회 초과 |
+| 503 | `auth_unavailable` | 로그인 확인 서버 오류 |
+| 503 | `delete_unavailable` | 서버에 `SUPABASE_SECRET_KEY` 없음 |
+| 500 | `delete_failed` | 삭제 중 오류. `retryable: true`(데이터 정리가 멱등이라 다시 시도해도 안전) |
+
+- 성공 후 클라이언트는 로그아웃하고, 가계부에 연결된 기기의 로컬 데이터(아이폰은 사진 포함)를 지운다. 연결된 적 없는 아이폰의 로컬 내역은 유일한 사본이라 남긴다.

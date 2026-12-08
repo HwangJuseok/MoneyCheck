@@ -7,6 +7,37 @@ import UIKit
 enum AppConfig {
     /// 웹 버전(Vercel) 주소. 영수증 AI 인식(`/api/ocr`)도 여기에 있습니다.
     static let webBaseURL = "https://mnck.vercel.app"
+
+    /// Apple로 로그인 버튼 표시 여부. 유료 Apple Developer 가입 + 권한 연결 후 true
+    /// (MoneyCheck.entitlements를 타깃의 CODE_SIGN_ENTITLEMENTS에 연결해야 함)
+    static let appleSignInEnabled = false
+
+    /// 영수증 AI 인식 동의 문구 버전 (web/src/legal/consentText.ts AI_CONSENT_VERSION과 같아야 함)
+    static let aiConsentVersion = 1
+
+    /// 웹 주소 + path (끝의 "/" 정리). 만들 수 없으면 nil
+    static func webURL(_ path: String) -> URL? {
+        var base = webBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") {
+            base.removeLast()
+        }
+        return URL(string: base + path)
+    }
+
+    /// 이용약관 페이지
+    static var termsURL: URL? {
+        webURL("/terms")
+    }
+
+    /// 개인정보처리방침 페이지
+    static var privacyURL: URL? {
+        webURL("/privacy")
+    }
+
+    /// 계정 삭제 API
+    static var accountDeleteURL: URL? {
+        webURL("/api/account-delete")
+    }
 }
 
 // MARK: - 서버 JSON (web/api/_lib/ocrCore.ts와 같은 모양, camelCase)
@@ -96,9 +127,12 @@ nonisolated struct CloudOCRResponseDTO: Decodable, Sendable {
 
 nonisolated struct CloudOCRErrorDTO: Decodable, Sendable {
     let error: String?
+    /// 서버 오류 코드 (예: "consent_required")
+    let code: String?
 
     enum CodingKeys: String, CodingKey {
         case error
+        case code
     }
 }
 
@@ -106,8 +140,17 @@ nonisolated enum CloudOCRError: Error, Equatable {
     case notAvailable
     case encoding
     case network
-    case server(status: Int, message: String?)
+    /// code: 서버 JSON의 code (예: 403 "consent_required")
+    case server(status: Int, message: String?, code: String?)
     case decoding
+
+    /// 서버가 AI 인식 동의가 없다고 거절했는지 (403 consent_required)
+    var isConsentRequired: Bool {
+        if case let .server(status, _, code) = self, status == 403, code == "consent_required" {
+            return true
+        }
+        return false
+    }
 }
 
 // MARK: - 서비스
@@ -183,8 +226,8 @@ final class CloudOCRService {
         }
 
         guard (200...299).contains(http.statusCode) else {
-            let message = (try? JSONDecoder().decode(CloudOCRErrorDTO.self, from: data))?.error
-            throw CloudOCRError.server(status: http.statusCode, message: message)
+            let errorBody = try? JSONDecoder().decode(CloudOCRErrorDTO.self, from: data)
+            throw CloudOCRError.server(status: http.statusCode, message: errorBody?.error, code: errorBody?.code)
         }
         let decoded: CloudOCRResponseDTO
         do {

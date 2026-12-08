@@ -249,6 +249,13 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 - 카테고리 추가 시 **아이콘 63종·색상 24색**에서 고릅니다(음식·교통·공과금·건강·여가·가족/반려동물·금융 등).
 - 그룹 수정 화면에서 그룹 이름·색·기본 월 예산·소속 분류를 한 번에 정하고, 새 분류도 바로 만들 수 있습니다.
 
+### 3-13. 🔐 개인정보 보호와 계정 관리 (약관 · AI 동의 · 계정 삭제)
+
+- **약관 페이지**: 개인정보처리방침([/privacy](https://mnck.vercel.app/privacy))과 이용약관([/terms](https://mnck.vercel.app/terms))은 앱을 띄우지 않고 바로 열리는 공개 페이지입니다(`web/src/legal/`). 본문은 실제 코드가 수집·전송하는 데이터를 근거로 썼고, 로그인 화면·설정·아이폰 앱에서 연결됩니다.
+- **AI 전송 동의**: 영수증 사진을 Anthropic으로 처음 보내기 전에 무엇이 어디로 가는지 보여 주고 동의를 받습니다. 동의 여부와 시각은 서버(`user_consents`, `set_ai_consent`)에 저장해 웹·아이폰이 함께 쓰고, 설정에서 끌 수 있습니다. 동의가 없으면 서버도 AI 인식을 거절(403)하고 기기 안 인식만 씁니다.
+- **계정 삭제**: 설정 → 계정 및 가족 공유 → 계정 삭제에서 '계정 삭제'를 입력하면 서버 함수(`web/api/account-delete.ts`)가 권한을 확인한 뒤 `mc_delete_account_data`로 데이터를 정리하고 로그인 계정을 지웁니다. 가족이 남아 있으면 가계부는 남고 가장 먼저 들어온 가족이 소유자가 되며, 마지막 1명이면 가계부와 모든 내역이 삭제됩니다. AI 사용 기록은 누구의 것인지 알 수 없게 바꿔 비용 통계로만 남깁니다.
+- **Apple 로그인(준비만)**: 아이폰은 Apple 기본 로그인 + Supabase ID 토큰, 웹은 Supabase OAuth로 동작하도록 코드를 넣었고, 탈퇴할 때 Apple 연결 해지(`web/api/_lib/appleAuth.ts`)까지 처리합니다. 유료 Apple Developer 가입 전이라 버튼은 숨겨 두었습니다(웹 `VITE_APPLE_SIGN_IN`, 아이폰 `AppConfig.appleSignInEnabled`). 켜는 방법은 [SETUP.md](SETUP.md) 13장에 있습니다.
+
 ---
 
 ## 📁 4. 프로젝트 구조 및 파일 설명 (Directory Structure)
@@ -332,16 +339,23 @@ MoneyCheck/MoneyCheck/
 supabase/migrations/0001_init.sql     # 서버 테이블·보안 규칙·초대 코드 함수
 supabase/migrations/0002_groups.sql   # 그룹·그룹 예산·가계부 설정 표 (테스트: supabase/tests)
 supabase/migrations/0003_ai_usage.sql # AI 사용량 기록 표·한도 확인/기록 함수 (서버 전용)
+supabase/migrations/0004_account_consent.sql # AI 동의 표·계정 삭제 함수, 마지막 구성원 나가기 시 가계부 삭제
 web/                                  # 웹 버전 (React + Vite), web/README.md 참고
 web/api/ocr.ts                        # Claude AI 영수증 인식 서버 함수 (Vercel)
 web/api/_lib/aiConfig.ts              # AI 모델·한도 설정 한곳 (환경 변수로 덮어쓰기)
 web/api/_lib/pricing.ts               # 모델별 단가와 비용(원) 계산
 web/api/_lib/usageStore.ts            # 사용량 예약·확정 (서버 비밀 키 사용)
+web/api/account-delete.ts             # 계정 삭제 서버 함수 (확인 문구 → Apple 해지 → 데이터 정리 → 계정 삭제)
+web/api/_lib/appleAuth.ts             # Apple 로그인 연결 해지용 서명·요청
+web/src/legal/                        # 개인정보처리방침·이용약관 본문과 공개 페이지(/privacy, /terms), AI 동의 문구
+web/scripts/apple-client-secret.mjs   # Supabase Apple 로그인용 6개월 서명 키(JWT) 만들기
 web/scripts/model-benchmark.mjs       # 모델별 정확도·비용 실측 도구 (유료 호출, --dry-run 먼저)
 docs/SYNC_CONTRACT.md                 # 아이폰·웹·서버가 공유하는 동기화 규칙
 docs/GROUPS_PLAN.md                   # 그룹 기능 설계서
 docs/model-benchmark.md               # AI 모델 실측 결과와 선택 근거
 docs/monetization-review.md           # 외부 공개·수익화 점검 보고서
+docs/legal-notes.md                   # 약관 작성 근거·출처와 공개 전 확인 목록 (법률 자문 아님)
+MoneyCheck.entitlements               # 아이폰 Apple 로그인 권한 (유료 가입 후 연결, SETUP.md 13장)
 docs/screenshots/                     # README 화면 캡처
 SETUP.md                              # Supabase · Google 로그인 · Vercel · AI 키 설정 안내
 .github/workflows/ios-build.yml       # GitHub Actions에서 iOS 컴파일 확인
@@ -351,7 +365,7 @@ SETUP.md                              # Supabase · Google 로그인 · Vercel �
 
 ## 🚀 5. Getting Started (설치 및 실행 가이드)
 
-> **아이폰 앱만 기기 안에서 쓸 때**는 키 설정 없이 아래 단계만 따라 하면 됩니다. **가족 공유 동기화·Google 로그인·AI 영수증 인식·웹**까지 쓰려면 [SETUP.md](SETUP.md) 순서대로 Supabase(SQL 0001 → 0002 → 0003 실행), Google 로그인, Vercel(환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`)을 설정하고, `MoneyCheck/Services/SupabaseConfig.swift`에 주소와 공개 키를 넣으세요. **키를 넣은 파일은 커밋하지 마세요.**
+> **아이폰 앱만 기기 안에서 쓸 때**는 키 설정 없이 아래 단계만 따라 하면 됩니다. **가족 공유 동기화·Google 로그인·AI 영수증 인식·웹**까지 쓰려면 [SETUP.md](SETUP.md) 순서대로 Supabase(SQL 0001 → 0002 → 0003 → 0004 실행), Google 로그인, Vercel(환경 변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`)을 설정하고, `MoneyCheck/Services/SupabaseConfig.swift`에 주소와 공개 키를 넣으세요. **키를 넣은 파일은 커밋하지 마세요.**
 
 ### 5-1. 사전 준비물 (Prerequisites)
 
@@ -485,6 +499,7 @@ open MoneyCheck.xcodeproj
 | 2026-12-07 | Claude Opus 5.5 AI 영수증 인식(기기 안 인식으로 자동 대체), 로그인 유지 문제 수정, 모바일 목록 표시 수정 |
 | 2026-12-07 | 그룹(큰 분류) 기능: 그룹 탭·그룹 예산·예산 기간 기준, 홈 화면 앱 시작 화면 |
 | 2026-12-08 | AI 사용량 기록과 DB 기준 한도(사람·가족 하루·한 달 장수, 서비스 전체 하루 비용 상한), 모델 실측 후 영수증 인식을 Claude Haiku 5.5로 변경(장당 약 0.5원) |
+| 2026-12-08 | 외부 공개 준비: 개인정보처리방침·이용약관 페이지, 영수증 AI 전송 동의(설정에서 철회), 웹·아이폰 계정 삭제, Apple 로그인 코드 준비(유료 가입 후 켬) |
 
 진행 기록과 결정 사항은 [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md)에 있습니다.
 

@@ -157,6 +157,14 @@ button.row:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
+a.rowLink {
+  text-decoration: none;
+}
+
+a.rowLink:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
 button.row:disabled {
   cursor: default;
 }
@@ -642,7 +650,8 @@ button.row:disabled {
   color: var(--on-accent);
 }
 
-.confirmButton:disabled {
+.confirmButton:disabled,
+.destructiveButton:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -912,4 +921,62 @@ button.row:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Account deletion dialog */
+
+.deleteList {
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.deleteList li + li {
+  margin-top: 4px;
+}
+
+.deleteNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.deleteLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.deleteLabel .input {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.deleteError {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--danger);
+}
+
+/* AI consent dialog (SettingsPrivacyGroup) */
+
+.consentList {
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.consentList li + li {
+  margin-top: 4px;
 }

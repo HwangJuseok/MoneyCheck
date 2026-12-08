@@ -1,0 +1,41 @@
+# 개인정보처리방침·이용약관 작성 메모
+
+> **법률 자문이 아닙니다. 공개 전 전문가 검토가 필요합니다.** 이 메모와 웹의 `/privacy`, `/terms` 초안은 2026-12-08에 코드와 공개 자료를 바탕으로 작성했습니다.
+> 페이지 본문에는 이 경고를 넣지 않고 이 파일에만 남깁니다.
+
+## 1. 확인한 기준 (2026-12-08 웹 확인)
+
+| 기준 | 내용 | 출처 |
+|---|---|---|
+| 처리방침 기재 항목(법 제30조, 시행령 제31조) | 처리 목적, 처리 항목, 보유·이용 기간, 파기 절차·방법, 제3자 제공, 처리 위탁, 국외 이전, 안전성 확보조치, 자동 수집 장치, 정보주체 권리·행사 방법, 개인정보 보호책임자, 권익침해 구제 방법, 처리방침 변경 | [개인정보위 처리방침 작성지침 안내](https://pipc.go.kr/np/default/page.do?mCode=D060040010), [작성지침 목차 해설](https://www.daeryunlaw.com/newsletter/news/151) |
+| 작성지침 2025년 개정 | 현행화·사례 추가, 기재가 어려운 경우 유형별 기재 예외 허용 | [대륜 뉴스레터](https://www.daeryunlaw.com/newsletter/news/151), [국민일보](https://www.kukinews.com/article/view/kuk202504210125) |
+| 작성지침 2026년 개정(생성형 AI) | 이용자 입력 데이터의 AI 학습 활용 여부와 거부 절차 안내, 수탁자 변경이 잦으면 유형화 기재 허용 | [뉴시스 2026-04-24](https://mobile.newsis.com/view/NISX20260424_0003604909), [바이라인네트워크](https://byline.network/2026/04/24-580/) |
+| 국외 이전(법 제28조의8) | 이전 항목, 국가·시기·방법, 이전받는 자 명칭·연락처, 이용 목적·보유 기간, 이전 거부 방법·절차·효과를 처리방침에 공개(시행령 제31조 제1항). 근거: 별도 동의 또는 계약 이행에 필요한 처리위탁·보관 등 | [개인정보 포털 국외이전 안내](https://www.privacy.go.kr/front/contents/cntntsView.do?contsNo=367), [법령 개정 이력](https://www.law.go.kr/lsRvsDocListP.do?lsId=011357) |
+| 2027-03-09 시행 개정법 | AI 기술 개발 특례 신설(법률 제21910호). 국외 이전 조항 변경은 확인 안 됨 → 시행 전 재확인 | [법률신문](https://www.lawtimes.co.kr/news/articleViewAmp.html?idxno=226126) |
+| Apple 제3자 AI 공유 | 지침 5.1.2(i): 제3자 AI를 포함해 개인정보를 공유할 때 명확히 알리고 명시적 허락 필요 | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Apple 계정 삭제 | 앱 안에서 계정 삭제 시작 가능해야 함(5.1.1(v)). Sign in with Apple 사용 시 삭제할 때 REST API로 토큰 해지. 토큰이 없어도 삭제 요청은 이행해야 함 | [TN3194](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple), [Revoke tokens](https://developer.apple.com/documentation/signinwithapplerestapi/revoke-tokens) |
+| Anthropic API 데이터 | 상업 약관상 고객 데이터로 모델 학습 안 함, API 데이터 기본 30일 보관 | [Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [데이터 보관](https://docs.claude.com/en/docs/claude-code/data-usage) |
+| Supabase Apple 로그인 | 웹은 Services ID, 네이티브 iOS는 ID 토큰 + nonce. 둘 다 쓰면 Client IDs 맨 앞에 Services ID | [Supabase Sign in with Apple](https://supabase.com/docs/guides/auth/social-login/auth-apple) |
+
+## 2. 결정 사항 (DECISIONS.md Q23~Q26)
+- 운영자·개인정보 보호책임자: 황주석(개인 운영)
+- 문의 이메일: [채워야 함] — 공개 전 사용자가 직접 채움
+- 탈퇴: 본인 계정만 삭제, 가계부 내역은 남은 가족에게 유지(작성자 ID는 남지만 계정이 삭제되어 식별 불가), 마지막 1명이면 가계부 전체 삭제
+- AI 사용량 기록: 탈퇴 시 사용자·가계부 연결을 끊고 비용 집계용으로만 보관
+
+## 3. 공개 전 확인할 것
+- [ ] 문의 이메일 채우기
+- [ ] 사업자등록 후 상호·사업자등록번호 추가(유료화 시 전자상거래법 표시 의무)
+- [ ] 국외 이전 근거(계약 이행을 위한 처리위탁·보관 vs 별도 동의) 전문가 확인
+- [ ] 개인정보위 최신 작성지침(2026년 개정본) 원문과 대조
+- [ ] 시행일 채우기(`web/src/legal/operator.ts`의 effectiveDate, 공개일)
+- [ ] Supabase 프로젝트 지역이 실제로 서울(ap-northeast-2)인지 대시보드에서 확인(처리방침 4번 표)
+- [ ] Vercel 서버 함수 실행 지역 확인(처리방침 4번 표는 "미국 등"으로 적음)
+- [ ] 만 14세 미만: 사용자 선택은 "제한 없음"(Q28). 처리방침 8번에 법정대리인 동의 원칙만 적었고 **동의 절차는 없음** → 공개 전 절차를 만들거나 연령 제한으로 바꿔야 함
+- [ ] 각 위탁 업체의 개인정보 문의 연락처를 처리방침 링크와 대조
+
+## 4. 본문 위치
+- 처리방침: `web/src/legal/privacy.ts` → https://mnck.vercel.app/privacy
+- 이용약관: `web/src/legal/terms.ts` → https://mnck.vercel.app/terms
+- 운영자 정보: `web/src/legal/operator.ts`
+- AI 동의 문구: `web/src/legal/consentText.ts`(웹), iOS는 `OCRImportView.swift`에 같은 문구. 뜻이 바뀌면 `AI_CONSENT_VERSION`을 올려 다시 동의받음

@@ -8,6 +8,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const migrationSql = readFileSync(join(here, '..', 'migrations', '0001_init.sql'), 'utf8');
 const groupsSql = readFileSync(join(here, '..', 'migrations', '0002_groups.sql'), 'utf8');
 const aiUsageSql = readFileSync(join(here, '..', 'migrations', '0003_ai_usage.sql'), 'utf8');
+const consentSql = readFileSync(join(here, '..', 'migrations', '0004_account_consent.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -101,10 +102,12 @@ beforeAll(async () => {
   await db.exec(migrationSql);
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
-  // 0001 → 0002 → 0003 을 다시 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(consentSql);
+  // 0001 → 0002 → 0003 → 0004 를 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
+  await db.exec(consentSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
   hidA = h.id;
@@ -130,7 +133,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(11); // 0003 의 ai_usage 포함 (실시간 발행에는 없음)
+    expect(rls.rows.length).toBe(12); // 0003 의 ai_usage, 0004 의 user_consents 포함 (실시간 발행에는 없음)
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -1063,5 +1066,602 @@ describe('(12) ai_usage', () => {
     await expect(reserve({ user: D, images: 11, now })).rejects.toThrow(/invalid_images/);
     expect(await countRows(D, '2026-03-06')).toBe(0);
     expect((await reserve({ user: D, images: 10, now })).ids.length).toBe(10);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0004_account_consent: AI 이용 동의 / ai_usage_reserve 동의 확인 / 탈퇴 데이터 정리
+// ---------------------------------------------------------------------------
+
+const DATA_TABLES = [
+  'transactions', 'categories', 'payment_sources', 'monthly_configs', 'savings_accounts',
+  'payment_groups', 'group_budgets', 'household_settings',
+] as const;
+
+/** 테스트용 auth.users 행 추가 */
+async function addUsers(...ids: string[]) {
+  for (const id of ids) {
+    await db.query(`insert into auth.users (id, email) values ($1, $2) on conflict do nothing`, [id, `${id.slice(-3)}@example.com`]);
+  }
+}
+
+/** uid 사용자로 8개 데이터 테이블에 한 행씩 넣는다. n 은 키 충돌을 피하기 위한 번호(1..9). */
+async function seedAll(uid: string, hid: string, n: number) {
+  await as(uid, `insert into transactions (household_id, id, occurred_on, type, amount, category, memo, client_updated_ms)
+                 values ($1, gen_random_uuid(), '2026-12-01', '지출', 100, '식비', 'seed', 1)`, [hid]);
+  await as(uid, `insert into categories (household_id, id, name, icon_name, kind, client_updated_ms)
+                 values ($1, gen_random_uuid(), 'c', 'star', '지출', 1)`, [hid]);
+  await as(uid, `insert into payment_sources (household_id, id, name, color_hex, client_updated_ms)
+                 values ($1, gen_random_uuid(), 'p', '#000000', 1)`, [hid]);
+  await as(uid, `insert into monthly_configs (household_id, year_month, salary_day, budget, client_updated_ms)
+                 values ($1, $2, 25, 1000, 1)`, [hid, `2030-0${n}`]);
+  await as(uid, `insert into savings_accounts (household_id, id, name, kind, amount, client_updated_ms)
+                 values ($1, gen_random_uuid(), 's', '비상금', 1, 1)`, [hid]);
+  await as(uid, `insert into payment_groups (household_id, id, name, color_hex, client_updated_ms)
+                 values ($1, gen_random_uuid(), 'g', '#000000', 1)`, [hid]);
+  await as(uid, `insert into group_budgets (household_id, group_id, year_month, budget, client_updated_ms)
+                 values ($1, gen_random_uuid(), $2, 1, 1)`, [hid, `2030-0${n}`]);
+  await as(uid, `insert into household_settings (household_id, key, value, client_updated_ms)
+                 values ($1, $2, 'v', 1)`, [hid, `seed_${n}`]);
+}
+
+/** 가계부의 테이블별 행 수 (household_members 포함) */
+async function countAll(hid: string): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const t of [...DATA_TABLES, 'household_members']) {
+    const r = await db.query<{ n: number }>(`select count(*)::int as n from ${t} where household_id = $1`, [hid]);
+    out[t] = r.rows[0].n;
+  }
+  const h = await db.query<{ n: number }>(`select count(*)::int as n from households where id = $1`, [hid]);
+  out.households = h.rows[0].n;
+  return out;
+}
+
+/** owner 가 가계부를 만들고 members 를 초대 코드로 가입시킨다. 가계부 id 반환. */
+async function makeHousehold(owner: string, members: string[], name = '탈퇴 테스트'): Promise<string> {
+  const h = await rpc(owner, 'create_household', `$1`, [name]);
+  for (const m of members) {
+    const code: string = await rpc(owner, 'create_invite_code');
+    await rpc(m, 'join_household', `$1`, [code]);
+  }
+  return h.id;
+}
+
+async function deleteAccount(uid: string, ownerDeletes = false, deleteRows = false): Promise<any> {
+  const rows = await asService<{ r: any }>(
+    `select public.mc_delete_account_data($1::uuid, $2::boolean, $3::boolean) as r`, [uid, ownerDeletes, deleteRows]);
+  return rows[0].r;
+}
+
+const consentRow = async (uid: string) =>
+  (await db.query<any>(`select * from user_consents where user_id = $1`, [uid])).rows;
+
+describe('(13) user_consents / AI consent RPC', () => {
+  it('table has RLS and is not in realtime publication', async () => {
+    const t = await db.query<any>(`select relrowsecurity from pg_class where oid = 'public.user_consents'::regclass`);
+    expect(t.rows[0].relrowsecurity).toBe(true);
+    const pub = await db.query<any>(
+      `select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'user_consents'`);
+    expect(pub.rows).toEqual([]);
+  });
+
+  it('grant / revoke / re-grant; my_ai_consent shape', async () => {
+    const none = await rpc(A, 'my_ai_consent');
+    expect(none).toEqual({ granted: false, version: null, granted_at: null });
+
+    const g1 = await rpc(A, 'set_ai_consent', `true, 1, 'web'`);
+    expect(Object.keys(g1).sort()).toEqual(['granted', 'granted_at', 'version']);
+    expect(g1).toMatchObject({ granted: true, version: 1 });
+    expect(g1.granted_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(Math.abs(new Date(g1.granted_at).getTime() - Date.now())).toBeLessThan(60_000);
+    expect(await rpc(A, 'my_ai_consent')).toEqual(g1);
+    let row = (await consentRow(A))[0];
+    expect(row).toMatchObject({ user_id: A, kind: 'ai_ocr', version: 1, source: 'web', revoked_at: null });
+
+    const r = await rpc(A, 'set_ai_consent', `false, 1, 'web'`);
+    expect(r).toEqual({ granted: false, version: null, granted_at: null });
+    const rows = await consentRow(A);
+    expect(rows.length).toBe(1); // 철회해도 행은 남는다
+    expect(rows[0].revoked_at).not.toBeNull();
+    expect(rows[0].version).toBe(1);
+
+    const g2 = await rpc(A, 'set_ai_consent', `true, 2, 'ios'`);
+    expect(g2).toMatchObject({ granted: true, version: 2 });
+    row = (await consentRow(A))[0];
+    expect(row).toMatchObject({ version: 2, source: 'ios', revoked_at: null });
+
+    // 기본 인자(p_source 생략)
+    const g3 = await rpc(A, 'set_ai_consent', `true, 2`);
+    expect(g3).toMatchObject({ granted: true, version: 2 });
+    expect((await consentRow(A))[0].source).toBeNull();
+  });
+
+  it('revoke without prior row inserts a revoked row', async () => {
+    expect(await consentRow(B)).toEqual([]);
+    const r = await rpc(B, 'set_ai_consent', `false, 1, 'web'`);
+    expect(r).toEqual({ granted: false, version: null, granted_at: null });
+    const rows = await consentRow(B);
+    expect(rows.length).toBe(1);
+    expect(rows[0].revoked_at).not.toBeNull();
+  });
+
+  it('validates arguments and requires a logged-in user', async () => {
+    await expect(rpc(A, 'set_ai_consent', `true, 0, 'web'`)).rejects.toThrow(/invalid_version/);
+    await expect(rpc(A, 'set_ai_consent', `true, null, 'web'`)).rejects.toThrow(/invalid_version/);
+    await expect(rpc(A, 'set_ai_consent', `null, 1, 'web'`)).rejects.toThrow(/invalid_granted/);
+    await expect(rpc(A, 'set_ai_consent', `true, 1, $1`, ['x'.repeat(21)])).rejects.toThrow(/invalid_source/);
+    expect((await rpc(A, 'set_ai_consent', `true, 2, $1`, ['x'.repeat(20)])).granted).toBe(true);
+
+    // authenticated 역할이지만 auth.uid() 가 null
+    await db.exec('set role authenticated');
+    try {
+      await expect(db.query(`select public.set_ai_consent(true, 1, 'web')`)).rejects.toThrow(/not_authenticated/);
+      const r = await db.query<any>(`select public.my_ai_consent() as r`);
+      expect(r.rows[0].r).toEqual({ granted: false, version: null, granted_at: null });
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+
+  it('anon cannot call consent RPCs or read user_consents', async () => {
+    await expect(asAnon(`select public.set_ai_consent(true, 1, 'web')`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.my_ai_consent()`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select * from public.user_consents`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('user sees only own consent rows; no direct insert/update/delete by authenticated', async () => {
+    const seenA = await as<any>(A, `select user_id from user_consents`);
+    expect(seenA.map((r) => r.user_id)).toEqual([A]);
+    const seenB = await as<any>(B, `select user_id from user_consents`);
+    expect(seenB.map((r) => r.user_id)).toEqual([B]);
+    expect(await as(C, `select * from user_consents`)).toEqual([]);
+
+    await expect(as(C, `insert into user_consents (user_id, kind, version) values ($1, 'ai_ocr', 1)`, [C]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(A, `update user_consents set version = 99 where user_id = $1`, [A]))
+      .rejects.toThrow(/permission denied/);
+    await expect(as(A, `delete from user_consents where user_id = $1`, [A]))
+      .rejects.toThrow(/permission denied/);
+    expect((await consentRow(A))[0].version).toBe(2);
+  });
+});
+
+describe('(14) ai_usage_reserve requireConsent', () => {
+  const G = '00000000-0000-0000-0000-000000000101'; // 동의 없음
+  const H = '00000000-0000-0000-0000-000000000102'; // 동의 후 철회
+  const I = '00000000-0000-0000-0000-000000000103'; // 동의 v1
+  const J = '00000000-0000-0000-0000-000000000104'; // 동의 v2
+  const NOW = '2027-01-10T03:00:00Z';
+
+  const reserve = async (user: string, limits: Record<string, unknown>, images = 1): Promise<any> => {
+    const rows = await asService<{ r: any }>(
+      `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', $2::int, 'claude-opus-5-5', 10, $3::jsonb, $4::uuid, $5::timestamptz) as r`,
+      [user, images, JSON.stringify(limits), crypto.randomUUID(), NOW],
+    );
+    return rows[0].r;
+  };
+  const countRows = async (user: string): Promise<number> =>
+    (await db.query<{ n: number }>(`select count(*)::int as n from ai_usage where user_id = $1`, [user])).rows[0].n;
+  const REJECT = { ok: false, code: 'consent_required', limit: null, used: null };
+
+  beforeAll(async () => {
+    await addUsers(G, H, I, J);
+    await rpc(H, 'set_ai_consent', `true, 1, 'web'`);
+    await rpc(H, 'set_ai_consent', `false, 1, 'web'`);
+    await rpc(I, 'set_ai_consent', `true, 1, 'web'`);
+    await rpc(J, 'set_ai_consent', `true, 2, 'ios'`);
+  });
+
+  it('without the flag behaves like 0003 (no consent needed, limits still apply)', async () => {
+    const r = await reserve(G, {});
+    expect(r).toMatchObject({ ok: true, household_id: null, usage_day: '2027-01-10' });
+    expect(r.ids.length).toBe(1);
+    expect((await reserve(G, { requireConsent: false })).ok).toBe(true);
+    expect(await reserve(G, { userDailyImages: 2 })).toEqual({ ok: false, code: 'user_daily', limit: 2, used: 2 });
+    expect(await countRows(G)).toBe(2);
+  });
+
+  it('requireConsent with no consent → consent_required, nothing inserted, checked before limits', async () => {
+    const before = await countRows(G);
+    expect(await reserve(G, { requireConsent: true })).toEqual(REJECT);
+    // 한도 초과 상태여도 동의 확인이 먼저
+    expect(await reserve(G, { requireConsent: true, userDailyImages: 0 })).toEqual(REJECT);
+    expect(await reserve(G, { requireConsent: true }, 3)).toEqual(REJECT);
+    expect(await countRows(G)).toBe(before);
+  });
+
+  it('revoked consent → consent_required', async () => {
+    expect(await reserve(H, { requireConsent: true })).toEqual(REJECT);
+    expect(await countRows(H)).toBe(0);
+  });
+
+  it('consent version below consentMinVersion → consent_required; valid consent → ok', async () => {
+    expect(await reserve(I, { requireConsent: true, consentMinVersion: 2 })).toEqual(REJECT);
+    expect(await countRows(I)).toBe(0);
+    expect((await reserve(I, { requireConsent: true, consentMinVersion: 1 })).ok).toBe(true);
+    expect((await reserve(I, { requireConsent: true })).ok).toBe(true); // 기본 최소 버전 1
+    expect((await reserve(J, { requireConsent: true, consentMinVersion: 2 })).ok).toBe(true);
+    expect(await reserve(J, { requireConsent: true, consentMinVersion: 3 })).toEqual(REJECT);
+    // 동의가 있어도 한도는 그대로 적용
+    expect(await reserve(I, { requireConsent: true, userDailyImages: 2 }))
+      .toEqual({ ok: false, code: 'user_daily', limit: 2, used: 2 });
+  });
+
+  it('re-granting after revoke makes reserve succeed', async () => {
+    await rpc(H, 'set_ai_consent', `true, 1, 'web'`);
+    expect((await reserve(H, { requireConsent: true })).ok).toBe(true);
+  });
+
+  it('grants unchanged: only service_role can execute reserve', async () => {
+    const sig = `public.ai_usage_reserve(uuid, text, int, text, numeric, jsonb, uuid, timestamptz)`;
+    const r = await db.query<any>(
+      `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+              has_function_privilege('anon', '${sig}', 'execute') as anon,
+              has_function_privilege('service_role', '${sig}', 'execute') as svc`);
+    expect(r.rows[0]).toEqual({ auth: false, anon: false, svc: true });
+    await expect(
+      as(I, `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', 1, 'x', 0, '{"requireConsent":true}'::jsonb, gen_random_uuid())`, [I]),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('(15) mc_delete_account_data / mc_delete_household_if_empty', () => {
+  const K = '00000000-0000-0000-0000-000000000111'; // owner
+  const L = '00000000-0000-0000-0000-000000000112'; // member (가장 늦게 가입)
+  const M = '00000000-0000-0000-0000-000000000113'; // member (owner 다음으로 가입)
+  const N = '00000000-0000-0000-0000-000000000121';
+  const O = '00000000-0000-0000-0000-000000000122';
+  const Q = '00000000-0000-0000-0000-000000000123';
+  const S = '00000000-0000-0000-0000-000000000131';
+  const T = '00000000-0000-0000-0000-000000000132';
+  const U = '00000000-0000-0000-0000-000000000141';
+  const V = '00000000-0000-0000-0000-000000000143';
+  const W = '00000000-0000-0000-0000-000000000142';
+  const NULL_RESULT = {
+    household_id: null, household_deleted: false, members_remaining: 0, owner_transferred_to: null, rows_deleted: 0,
+  };
+
+  beforeAll(async () => {
+    await addUsers(K, L, M, N, O, Q, S, T, U, V, W);
+  });
+
+  it('(a) members leave one by one: data kept, owner passes to earliest joined; last member deletes everything', async () => {
+    const hk = await makeHousehold(K, [L, M], 'K집');
+    await db.query(`update household_members set joined_at = $2 where user_id = $1`, [K, '2026-01-01T00:00:00Z']);
+    await db.query(`update household_members set joined_at = $2 where user_id = $1`, [M, '2026-01-02T00:00:00Z']);
+    await db.query(`update household_members set joined_at = $2 where user_id = $1`, [L, '2026-01-03T00:00:00Z']);
+    await seedAll(K, hk, 1);
+    await seedAll(L, hk, 2);
+    for (const u of [K, L, M]) await rpc(u, 'set_ai_consent', `true, 1, 'web'`);
+
+    // K 의 AI 사용 기록(가계부 id 포함)
+    const res = await asService<{ r: any }>(
+      `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', 1, 'x', 0, '{}'::jsonb, gen_random_uuid(), '2027-02-01T03:00:00Z') as r`, [K]);
+    const usageId = res[0].r.ids[0];
+    expect(res[0].r.household_id).toBe(hk);
+
+    const otherBefore = await countAll(hidA);
+    const before = await countAll(hk);
+    expect(before).toMatchObject({ household_members: 3, households: 1 });
+    for (const t of DATA_TABLES) expect(before[t]).toBe(2);
+
+    // 1) owner K 탈퇴(기본 정책) → 가계부 유지, M 이 owner
+    expect(await deleteAccount(K)).toEqual({
+      household_id: hk, household_deleted: false, members_remaining: 2, owner_transferred_to: M, rows_deleted: 0,
+    });
+    const roles = (await db.query<any>(
+      `select user_id, role from household_members where household_id = $1 order by user_id`, [hk])).rows;
+    expect(roles).toEqual([{ user_id: L, role: 'member' }, { user_id: M, role: 'owner' }]);
+    const afterK = await countAll(hk);
+    expect(afterK).toEqual({ ...before, household_members: 2 });
+    expect(await consentRow(K)).toEqual([]);
+    expect((await consentRow(L)).length).toBe(1);
+    expect(await rpc(K, 'my_household')).toBeNull();
+    expect((await rpc(M, 'my_household')).role).toBe('owner');
+
+    // 2) 두 번째 호출은 오류 없이 null 결과(멱등)
+    expect(await deleteAccount(K)).toEqual(NULL_RESULT);
+
+    // 3) 일반 멤버 L 탈퇴 → owner 변경 없음
+    expect(await deleteAccount(L)).toEqual({
+      household_id: hk, household_deleted: false, members_remaining: 1, owner_transferred_to: null, rows_deleted: 0,
+    });
+    expect(await consentRow(L)).toEqual([]);
+
+    // 4) 마지막 멤버 M 탈퇴 → 가계부와 모든 데이터 삭제
+    expect(await deleteAccount(M)).toEqual({
+      household_id: hk, household_deleted: true, members_remaining: 0, owner_transferred_to: null, rows_deleted: 0,
+    });
+    const after = await countAll(hk);
+    for (const k of Object.keys(after)) expect(after[k]).toBe(0);
+    expect(await consentRow(M)).toEqual([]);
+    expect(await deleteAccount(M)).toEqual(NULL_RESULT);
+
+    // 다른 가계부는 그대로
+    expect(await countAll(hidA)).toEqual(otherBefore);
+
+    // ai_usage 는 지우지 않는다. 가계부 삭제로 household_id 만 null.
+    let u = (await db.query<any>(`select user_id, household_id from ai_usage where id = $1`, [usageId])).rows[0];
+    expect(u).toEqual({ user_id: K, household_id: null });
+    // auth 사용자 삭제 후 user_id 도 null, 행은 남는다
+    await db.query(`delete from auth.users where id = $1`, [K]);
+    u = (await db.query<any>(`select user_id, household_id from ai_usage where id = $1`, [usageId])).rows[0];
+    expect(u).toEqual({ user_id: null, household_id: null });
+  });
+
+  it('(b) p_owner_deletes_household: only the owner deletes the whole household', async () => {
+    const hn = await makeHousehold(N, [O, Q], 'N집');
+    await seedAll(O, hn, 3);
+
+    // 일반 멤버가 플래그를 줘도 가계부는 유지
+    expect(await deleteAccount(O, true)).toEqual({
+      household_id: hn, household_deleted: false, members_remaining: 2, owner_transferred_to: null, rows_deleted: 0,
+    });
+    expect((await countAll(hn)).transactions).toBe(1);
+
+    // owner + 플래그 → 남은 멤버가 있어도 가계부 삭제
+    expect(await deleteAccount(N, true)).toEqual({
+      household_id: hn, household_deleted: true, members_remaining: 0, owner_transferred_to: null, rows_deleted: 0,
+    });
+    const after = await countAll(hn);
+    for (const k of Object.keys(after)) expect(after[k]).toBe(0);
+    expect(await rpc(Q, 'my_household')).toBeNull();
+  });
+
+  it('(c) p_delete_created_rows soft-deletes only that user\'s transactions', async () => {
+    const hs = await makeHousehold(S, [T], 'S집');
+    const s1 = 'c0000000-0000-0000-0000-000000000001';
+    const t1 = 'c0000000-0000-0000-0000-000000000002';
+    const t2 = 'c0000000-0000-0000-0000-000000000003';
+    const t3 = 'c0000000-0000-0000-0000-000000000004';
+    const future = 4_102_444_800_000; // 2100년: 현재 시각보다 큰 ms → ms + 1
+    await as(S, `insert into transactions (household_id, id, occurred_on, type, amount, category, memo, client_updated_ms)
+                 values ($1, $2, '2026-12-01', '지출', 1, '식비', 'S 메모', 5)`, [hs, s1]);
+    await as(T, `insert into transactions (household_id, id, occurred_on, type, amount, category, memo, client_updated_ms)
+                 values ($1, $2, '2026-12-01', '지출', 1, '식비', 'T 메모', 5),
+                        ($1, $3, '2026-12-01', '지출', 1, '식비', 'T 미래', $5),
+                        ($1, $4, '2026-12-01', '지출', 1, '식비', '이미 삭제', 5)`, [hs, t1, t3, t2, future]);
+    await as(T, `update transactions set deleted = true, client_updated_ms = 6 where household_id = $1 and id = $2`, [hs, t2]);
+    await as(T, `insert into categories (household_id, id, name, icon_name, kind, client_updated_ms)
+                 values ($1, gen_random_uuid(), 'T분류', 'star', '지출', 1)`, [hs]);
+    const pulled = await rpc(S, 'pull_changes');
+    const since = pulled.server_time_ms;
+    await sleep(20);
+
+    const startMs = Date.now();
+    expect(await deleteAccount(T, false, true)).toEqual({
+      household_id: hs, household_deleted: false, members_remaining: 1, owner_transferred_to: null, rows_deleted: 2,
+    });
+
+    const rows = (await db.query<any>(
+      `select id, deleted, memo, client_updated_ms, created_by from transactions where household_id = $1 order by id`, [hs])).rows;
+    const byId = Object.fromEntries(rows.map((r: any) => [r.id, r]));
+    expect(byId[s1]).toMatchObject({ deleted: false, memo: 'S 메모', created_by: S });
+    expect(Number(byId[s1].client_updated_ms)).toBe(5);
+    expect(byId[t1]).toMatchObject({ deleted: true, memo: '', created_by: T });
+    expect(Number(byId[t1].client_updated_ms)).toBeGreaterThanOrEqual(startMs - 1000);
+    expect(byId[t3]).toMatchObject({ deleted: true, memo: '', created_by: T });
+    expect(Number(byId[t3].client_updated_ms)).toBe(future + 1);
+    expect(byId[t2]).toMatchObject({ deleted: true, memo: '이미 삭제' }); // 이미 삭제된 행은 건드리지 않음
+    expect(Number(byId[t2].client_updated_ms)).toBe(6);
+    expect((await countAll(hs)).categories).toBe(1); // 다른 테이블은 그대로
+
+    // 남은 멤버는 다음 pull 에서 삭제를 받는다
+    const delta = await rpc(S, 'pull_changes', `$1::bigint`, [since]);
+    expect(delta.transactions.map((r: any) => [r.id, r.deleted]).sort()).toEqual([[t1, true], [t3, true]].sort());
+
+    // 멱등
+    expect(await deleteAccount(T, false, true)).toEqual(NULL_RESULT);
+  });
+
+  it('(d) household kept: leaver\'s ai_usage is unlinked from the household, remaining member\'s rows keep it', async () => {
+    const R1 = '00000000-0000-0000-0000-000000000191'; // owner, 남는 사람
+    const R2 = '00000000-0000-0000-0000-000000000192'; // member, 탈퇴
+    await addUsers(R1, R2);
+    const hr = await makeHousehold(R1, [R2], 'R집');
+    const reserveFor = async (uid: string, images: number): Promise<string[]> => {
+      const res = await asService<{ r: any }>(
+        `select public.ai_usage_reserve($1::uuid, 'receipt_ocr', $2::int, 'x', 0, '{}'::jsonb, gen_random_uuid(), '2027-03-01T03:00:00Z') as r`,
+        [uid, images]);
+      expect(res[0].r.household_id).toBe(hr);
+      return res[0].r.ids;
+    };
+    const leaverIds = await reserveFor(R2, 2);
+    const keeperIds = await reserveFor(R1, 1);
+    const usageRows = async (ids: string[]) =>
+      (await db.query<any>(`select user_id, household_id from ai_usage where id = any($1::uuid[]) order by id`, [ids])).rows;
+
+    expect(await deleteAccount(R2)).toEqual({
+      household_id: hr, household_deleted: false, members_remaining: 1, owner_transferred_to: null, rows_deleted: 0,
+    });
+    expect((await countAll(hr)).households).toBe(1);
+    // 떠난 사람의 기록은 남지만 가계부에서 떨어져 나간다
+    expect(await usageRows(leaverIds)).toEqual([
+      { user_id: R2, household_id: null }, { user_id: R2, household_id: null },
+    ]);
+    // 남은 가족의 기록은 가계부 id 유지
+    expect(await usageRows(keeperIds)).toEqual([{ user_id: R1, household_id: hr }]);
+    const hhCount = await db.query<{ n: number }>(`select count(*)::int as n from ai_usage where household_id = $1`, [hr]);
+    expect(hhCount.rows[0].n).toBe(1);
+
+    // auth 사용자 삭제 후 user_id 도 null, 행은 남는다
+    await db.query(`delete from auth.users where id = $1`, [R2]);
+    expect(await usageRows(leaverIds)).toEqual([
+      { user_id: null, household_id: null }, { user_id: null, household_id: null },
+    ]);
+    expect(await usageRows(keeperIds)).toEqual([{ user_id: R1, household_id: hr }]);
+  });
+
+  it('owner transfer tie on joined_at is broken by user_id', async () => {
+    const hu = await makeHousehold(U, [V, W], 'U집');
+    await db.query(`update household_members set joined_at = '2026-05-01T00:00:00Z' where household_id = $1 and user_id <> $2`, [hu, U]);
+    const r = await deleteAccount(U);
+    expect(r).toMatchObject({ household_id: hu, household_deleted: false, members_remaining: 2, owner_transferred_to: W });
+    const owners = (await db.query<any>(`select user_id from household_members where household_id = $1 and role = 'owner'`, [hu])).rows;
+    expect(owners).toEqual([{ user_id: W }]);
+  });
+
+  it('user without household: consents deleted, null result', async () => {
+    const X = '00000000-0000-0000-0000-000000000151';
+    await addUsers(X);
+    await rpc(X, 'set_ai_consent', `true, 1, 'web'`);
+    expect(await deleteAccount(X)).toEqual(NULL_RESULT);
+    expect(await consentRow(X)).toEqual([]);
+    // auth 사용자 삭제 시에도 user_consents 는 cascade
+    await rpc(X, 'set_ai_consent', `true, 1, 'web'`);
+    await db.query(`delete from auth.users where id = $1`, [X]);
+    expect(await consentRow(X)).toEqual([]);
+    await expect(asService(`select public.mc_delete_account_data(null)`)).rejects.toThrow(/invalid_user/);
+  });
+
+  it('mc_delete_household_if_empty deletes only empty households', async () => {
+    const hu = (await rpc(V, 'my_household')).id;
+    const call = async (hid: string | null) =>
+      (await asService<{ r: boolean }>(`select public.mc_delete_household_if_empty($1::uuid) as r`, [hid]))[0].r;
+    expect(await call(hu)).toBe(false);
+    expect(await call(crypto.randomUUID())).toBe(false);
+    expect(await call(null)).toBe(false);
+
+    const empty = (await db.query<any>(`insert into households (name) values ('빈 가계부') returning id`)).rows[0].id;
+    expect(await call(empty)).toBe(true);
+    expect((await db.query<any>(`select 1 from households where id = $1`, [empty])).rows).toEqual([]);
+    expect(await call(empty)).toBe(false);
+    expect((await countAll(hu)).households).toBe(1);
+  });
+
+  it('authenticated / anon cannot execute delete RPCs', async () => {
+    await expect(as(V, `select public.mc_delete_account_data($1::uuid)`, [V])).rejects.toThrow(/permission denied/);
+    await expect(as(V, `select public.mc_delete_household_if_empty(gen_random_uuid())`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_delete_account_data(gen_random_uuid())`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_delete_household_if_empty(gen_random_uuid())`)).rejects.toThrow(/permission denied/);
+    for (const sig of ['public.mc_delete_account_data(uuid, boolean, boolean)', 'public.mc_delete_household_if_empty(uuid)']) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon,
+                has_function_privilege('service_role', '${sig}', 'execute') as svc`);
+      expect(r.rows[0]).toEqual({ auth: false, anon: false, svc: true });
+    }
+    expect((await rpc(V, 'my_household')).id).toBeTruthy();
+  });
+});
+
+describe('(16) leave_household / join_household delete an emptied household', () => {
+  const P1 = '00000000-0000-0000-0000-000000000161';
+  const P2 = '00000000-0000-0000-0000-000000000162';
+  const P3 = '00000000-0000-0000-0000-000000000163';
+  const P4 = '00000000-0000-0000-0000-000000000164';
+
+  beforeAll(async () => {
+    await addUsers(P1, P2, P3, P4);
+  });
+
+  it('non-last member leaves → household kept; last member leaves → household and all data gone', async () => {
+    const hp = await makeHousehold(P1, [P2], 'P집');
+    await seedAll(P1, hp, 4);
+    await seedAll(P2, hp, 5);
+    const otherBefore = await countAll(hidA);
+
+    await rpc(P2, 'leave_household');
+    expect(await rpc(P2, 'my_household')).toBeNull();
+    const kept = await countAll(hp);
+    expect(kept).toMatchObject({ households: 1, household_members: 1 });
+    for (const t of DATA_TABLES) expect(kept[t]).toBe(2);
+
+    await rpc(P1, 'leave_household');
+    expect(await rpc(P1, 'my_household')).toBeNull();
+    const gone = await countAll(hp);
+    for (const k of Object.keys(gone)) expect(gone[k]).toBe(0);
+
+    // 가계부 없이 다시 불러도 오류 없음
+    await rpc(P1, 'leave_household');
+    expect(await countAll(hidA)).toEqual(otherBefore);
+  });
+
+  it('join moving out of a household where the user was the last member deletes the old household', async () => {
+    const hOld = await makeHousehold(P3, [], 'P3집');
+    await seedAll(P3, hOld, 6);
+    const hNew = await makeHousehold(P4, [], 'P4집');
+    const code: string = await rpc(P4, 'create_invite_code');
+
+    const moved = await rpc(P3, 'join_household', `$1`, [code]);
+    expect(moved.id).toBe(hNew);
+    const gone = await countAll(hOld);
+    for (const k of Object.keys(gone)) expect(gone[k]).toBe(0);
+    expect((await countAll(hNew)).household_members).toBe(2);
+
+    // 같은 가계부에 다시 join → 그대로(삭제 없음)
+    expect((await rpc(P3, 'join_household', `$1`, [code])).id).toBe(hNew);
+    expect((await countAll(hNew)).households).toBe(1);
+  });
+
+  it('join moving out of a household that still has members keeps it', async () => {
+    // P4 집(P4 + P3) 에서 P3 가 P2 의 새 가계부로 옮김 → P4 집은 P4 가 남아 유지
+    const hNew = (await rpc(P4, 'my_household')).id;
+    const h2 = await makeHousehold(P2, [], 'P2집');
+    const code: string = await rpc(P2, 'create_invite_code');
+    expect((await rpc(P3, 'join_household', `$1`, [code])).id).toBe(h2);
+    expect(await countAll(hNew)).toMatchObject({ households: 1, household_members: 1 });
+  });
+
+  it('owner leaves via leave_household → earliest-joined remaining member becomes owner', async () => {
+    const Y1 = '00000000-0000-0000-0000-000000000171';
+    const Y2 = '00000000-0000-0000-0000-000000000172';
+    const Y3 = '00000000-0000-0000-0000-000000000173';
+    await addUsers(Y1, Y2, Y3);
+    const hy = await makeHousehold(Y1, [Y2, Y3], 'Y집');
+    // 가입 순서와 반대로: Y3 가 Y2 보다 먼저 가입한 것으로
+    await db.query(`update household_members set joined_at = '2026-07-02T00:00:00Z' where user_id = $1`, [Y2]);
+    await db.query(`update household_members set joined_at = '2026-07-01T00:00:00Z' where user_id = $1`, [Y3]);
+    await seedAll(Y1, hy, 7);
+
+    await rpc(Y1, 'leave_household');
+    expect(await rpc(Y1, 'my_household')).toBeNull();
+    const roles = (await db.query<any>(
+      `select user_id, role from household_members where household_id = $1 order by user_id`, [hy])).rows;
+    expect(roles).toEqual([{ user_id: Y2, role: 'member' }, { user_id: Y3, role: 'owner' }]);
+    expect((await rpc(Y3, 'my_household')).role).toBe('owner');
+    expect((await countAll(hy)).transactions).toBe(1);
+
+    // 일반 멤버가 나가면 owner 는 그대로
+    await rpc(Y2, 'leave_household');
+    const after = (await db.query<any>(`select user_id, role from household_members where household_id = $1`, [hy])).rows;
+    expect(after).toEqual([{ user_id: Y3, role: 'owner' }]);
+
+    // 마지막 owner 가 나가면 가계부 삭제
+    await rpc(Y3, 'leave_household');
+    const gone = await countAll(hy);
+    for (const k of Object.keys(gone)) expect(gone[k]).toBe(0);
+  });
+
+  it('owner moves to another household via join → remaining member becomes owner', async () => {
+    const Z1 = '00000000-0000-0000-0000-000000000181';
+    const Z2 = '00000000-0000-0000-0000-000000000182';
+    const Z3 = '00000000-0000-0000-0000-000000000183';
+    await addUsers(Z1, Z2, Z3);
+    const hz = await makeHousehold(Z1, [Z2], 'Z집');
+    await makeHousehold(Z3, [], 'Z3집');
+    const code: string = await rpc(Z3, 'create_invite_code');
+
+    await rpc(Z1, 'join_household', `$1`, [code]);
+    const left = (await db.query<any>(`select user_id, role from household_members where household_id = $1`, [hz])).rows;
+    expect(left).toEqual([{ user_id: Z2, role: 'owner' }]);
+    expect((await rpc(Z1, 'my_household')).role).toBe('member');
+  });
+
+  it('grants unchanged: authenticated can execute, anon cannot', async () => {
+    const helper = 'public.mc_promote_owner_if_none(uuid)';
+    const hr = await db.query<any>(
+      `select has_function_privilege('authenticated', '${helper}', 'execute') as auth,
+              has_function_privilege('anon', '${helper}', 'execute') as anon,
+              has_function_privilege('service_role', '${helper}', 'execute') as svc`);
+    expect(hr.rows[0]).toEqual({ auth: false, anon: false, svc: true });
+    await expect(as(P4, `select public.mc_promote_owner_if_none(gen_random_uuid())`)).rejects.toThrow(/permission denied/);
+    for (const sig of ['public.leave_household()', 'public.join_household(text)']) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon`);
+      expect(r.rows[0]).toEqual({ auth: true, anon: false });
+    }
+    await expect(asAnon(`select public.leave_household()`)).rejects.toThrow(/permission denied/);
   });
 });

@@ -511,6 +511,8 @@ function logError(error: unknown): void {
 // ---------------------------------------------------------------------------
 
 export const USAGE_UNAVAILABLE = 'AI 인식을 잠시 쓸 수 없어요.'
+/** 403 when ai_usage_reserve answers consent_required (the user has not agreed to AI reading yet). */
+export const CONSENT_REQUIRED = 'AI 인식 동의가 필요해요.'
 
 /** 429 messages for ai_usage_reserve codes. The clients append their own "on-device" sentence. */
 export function limitMessage(code: string, limit: number | null): string {
@@ -702,9 +704,16 @@ export function createOcrHandler(deps: HandlerDeps): (request: Request) => Promi
         images: req.images.length,
         requestedModel: options.model,
         reservedCostKrw: billing.reservedCostKrw,
-        limits: deps.config.limits,
+        limits: {
+          ...deps.config.limits,
+          requireConsent: deps.config.consentRequired,
+          consentMinVersion: deps.config.consentMinVersion,
+        },
         requestId: newRequestId(),
       })
+      if (!reserved.ok && reserved.code === 'consent_required') {
+        return errorBody(403, CONSENT_REQUIRED, { code: 'consent_required' })
+      }
       if (!reserved.ok) {
         return errorBody(429, limitMessage(reserved.code, reserved.limit), {
           code: reserved.code,

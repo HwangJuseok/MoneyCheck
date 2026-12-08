@@ -5,7 +5,7 @@ import CryptoKit
 import Security
 import UIKit
 
-/// 로그인 세션. Keychain에 JSON {accessToken, refreshToken, expiresAt(epoch초), userID, email, name}으로 저장합니다.
+/// 로그인 세션. Keychain에 JSON {accessToken, refreshToken, expiresAt(epoch초), userID, email, name, providers}으로 저장합니다.
 nonisolated struct AuthSession: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String
@@ -14,6 +14,8 @@ nonisolated struct AuthSession: Codable, Equatable, Sendable {
     var userID: String
     var email: String?
     var name: String?
+    /// 로그인 방식 목록 (app_metadata.providers, 예: ["google"], ["apple"]). 예전에 저장된 세션에는 없어서 옵셔널입니다.
+    var providers: [String]? = nil
 }
 
 /// Supabase Auth + Google 로그인(PKCE) (docs/SYNC_CONTRACT.md §5 인증)
@@ -46,9 +48,16 @@ final class AuthService {
         return session?.email
     }
 
+    /// Apple로 로그인한 계정인지 (계정 삭제 때 Apple 연결 해제 단계에 씀)
+    var isAppleUser: Bool {
+        session?.providers?.contains("apple") ?? false
+    }
+
     @ObservationIgnored private var refreshTask: Task<AuthSession, Error>? = nil
     @ObservationIgnored private var webAuthSession: ASWebAuthenticationSession? = nil
     @ObservationIgnored private var presentationProvider: WebAuthPresentationProvider? = nil
+    /// Apple 로그인 요청에 넣은 nonce의 원문 (Apple에는 SHA256 값, Supabase에는 원문을 보냄)
+    @ObservationIgnored private var appleRawNonce: String? = nil
 
     /// 갱신을 미리 하는 여유 시간 (초)
     private static let refreshLeewaySeconds = 60
@@ -89,6 +98,130 @@ final class AuthService {
             lastError = error.errorDescription
         } catch {
             lastError = "로그인에 실패했어요: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Apple 로그인
+
+    /// SignInWithAppleButton의 onRequest에서 부릅니다. 이름·이메일을 요청하고 새 nonce를 만듭니다.
+    func configureAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        let rawNonce = Self.makeRawNonce()
+        appleRawNonce = rawNonce
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = Self.sha256Hex(rawNonce)
+    }
+
+    /// SignInWithAppleButton의 onCompletion 결과로 Supabase에 로그인합니다.
+    /// 실패하면 lastError에 한국어 메시지를 남깁니다. 사용자가 취소하면 메시지 없이 끝납니다.
+    func completeAppleSignIn(_ result: Result<ASAuthorization, Error>) async {
+        // await 전에 필요한 값을 모두 꺼내 둡니다.
+        let rawNonce = appleRawNonce
+        appleRawNonce = nil
+        let idToken: String
+        let fullName: String?
+        switch result {
+        case .failure(let error):
+            if Self.isAppleCancellation(error) {
+                return
+            }
+            lastError = "Apple 로그인에 실패했어요: \(error.localizedDescription)"
+            return
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = credential.identityToken,
+                  let token = String(data: tokenData, encoding: .utf8),
+                  !token.isEmpty else {
+                lastError = "Apple 로그인 정보를 받지 못했어요. 다시 시도해 주세요."
+                return
+            }
+            idToken = token
+            fullName = Self.displayName(from: credential.fullName)
+        }
+        guard SupabaseConfig.isConfigured else {
+            lastError = SupabaseError.notConfigured.errorDescription
+            return
+        }
+        guard let rawNonce, !rawNonce.isEmpty else {
+            lastError = "Apple 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요."
+            return
+        }
+        guard !isSigningIn else { return }
+        isSigningIn = true
+        lastError = nil
+        defer { isSigningIn = false }
+
+        do {
+            let body = try JSONEncoder().encode(IDTokenBody(provider: "apple", idToken: idToken, nonce: rawNonce))
+            let response = try await tokenRequest(grantType: "id_token", body: body)
+            setSession(Self.makeSession(from: response, previous: nil))
+        } catch let error as SupabaseError {
+            if case .cancelled = error {
+                return
+            }
+            lastError = error.errorDescription
+            return
+        } catch {
+            lastError = "로그인에 실패했어요: \(error.localizedDescription)"
+            return
+        }
+
+        // Apple은 이름을 처음 로그인할 때 한 번만 줍니다. 받았으면 서버 프로필에도 남겨 둡니다(실패는 무시).
+        if let fullName {
+            await updateUserFullName(fullName)
+        }
+    }
+
+    /// Apple 인증 결과에서 authorizationCode(문자열)를 꺼냅니다. 계정 삭제 때 Apple 연결 해제에 씁니다.
+    static func appleAuthorizationCode(from result: Result<ASAuthorization, Error>) -> String? {
+        guard case .success(let authorization) = result,
+              let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let codeData = credential.authorizationCode,
+              let code = String(data: codeData, encoding: .utf8),
+              !code.isEmpty else {
+            return nil
+        }
+        return code
+    }
+
+    /// 사용자가 Apple 로그인 창을 닫았는지
+    static func isAppleCancellation(_ error: Error) -> Bool {
+        if let authError = error as? ASAuthorizationError, authError.code == .canceled {
+            return true
+        }
+        return false
+    }
+
+    /// `PUT /auth/v1/user` {"data":{"full_name":...}}. 성공하면 세션의 이름도 채웁니다. 실패는 무시합니다.
+    private func updateUserFullName(_ fullName: String) async {
+        guard SupabaseConfig.isConfigured,
+              let base = SupabaseConfig.baseURLString,
+              let url = URL(string: base + "/auth/v1/user"),
+              let token = session?.accessToken else {
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.timeoutInterval = 30
+        request.setValue(SupabaseConfig.apiKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let body = try? JSONEncoder().encode(UserMetadataUpdateBody(data: ["full_name": fullName])) else {
+            return
+        }
+        request.httpBody = body
+        do {
+            let (_, http) = try await SupabaseREST.perform(request)
+            guard (200..<300).contains(http.statusCode) else {
+                print("Supabase user name update failed: \(http.statusCode)")
+                return
+            }
+            if var current = session, (current.name ?? "").isEmpty {
+                current.name = fullName
+                setSession(current)
+            }
+        } catch {
+            print("Supabase user name update failed: \(error)")
         }
     }
 
@@ -232,7 +365,8 @@ final class AuthService {
             expiresAt: expiresAt,
             userID: response.user?.id ?? previous?.userID ?? "",
             email: response.user?.email ?? previous?.email,
-            name: metadataName ?? previous?.name
+            name: metadataName ?? previous?.name,
+            providers: response.user?.providers ?? previous?.providers
         )
     }
 
@@ -292,6 +426,40 @@ final class AuthService {
             }
         }
         return base64URLEncoded(Data(bytes))
+    }
+
+    /// Apple 로그인 nonce 원문 (32 랜덤 바이트의 base64url)
+    static func makeRawNonce() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        if status != errSecSuccess {
+            var generator = SystemRandomNumberGenerator()
+            for index in bytes.indices {
+                bytes[index] = UInt8.random(in: UInt8.min...UInt8.max, using: &generator)
+            }
+        }
+        return base64URLEncoded(Data(bytes))
+    }
+
+    /// SHA256(text)의 소문자 16진수 문자열 (Apple 요청의 nonce)
+    static func sha256Hex(_ text: String) -> String {
+        let digest = SHA256.hash(data: Data(text.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Apple이 준 이름 → 표시용 문자열 (없거나 비었으면 nil)
+    static func displayName(from components: PersonNameComponents?) -> String? {
+        guard let components else { return nil }
+        let formatted = PersonNameComponentsFormatter.localizedString(from: components, style: .default, options: [])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !formatted.isEmpty {
+            return formatted
+        }
+        let joined = [components.givenName, components.familyName]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return joined.isEmpty ? nil : joined
     }
 
     /// base64url(SHA256(verifier)), 패딩 없음
@@ -364,6 +532,28 @@ nonisolated private struct PKCETokenBody: Encodable {
     }
 }
 
+/// `grant_type=id_token` 본문 (Apple: nonce는 원문)
+nonisolated private struct IDTokenBody: Encodable {
+    let provider: String
+    let idToken: String
+    let nonce: String
+
+    enum CodingKeys: String, CodingKey {
+        case provider
+        case idToken = "id_token"
+        case nonce
+    }
+}
+
+/// `PUT /auth/v1/user` 본문 {"data": {...}} (user_metadata 갱신)
+nonisolated private struct UserMetadataUpdateBody: Encodable {
+    let data: [String: String]
+
+    enum CodingKeys: String, CodingKey {
+        case data
+    }
+}
+
 nonisolated private struct RefreshTokenBody: Encodable {
     let refreshToken: String
 
@@ -403,16 +593,24 @@ nonisolated private struct TokenUser: Decodable {
     let email: String?
     let fullName: String?
     let name: String?
+    /// app_metadata.providers (없으면 app_metadata.provider 하나). 둘 다 없으면 nil
+    let providers: [String]?
 
     enum CodingKeys: String, CodingKey {
         case id
         case email
         case userMetadata = "user_metadata"
+        case appMetadata = "app_metadata"
     }
 
     enum MetadataKeys: String, CodingKey {
         case fullName = "full_name"
         case name
+    }
+
+    enum AppMetadataKeys: String, CodingKey {
+        case provider
+        case providers
     }
 
     init(from decoder: Decoder) throws {
@@ -425,6 +623,19 @@ nonisolated private struct TokenUser: Decodable {
         } else {
             fullName = nil
             name = nil
+        }
+        if let appMetadata = try? container.nestedContainer(keyedBy: AppMetadataKeys.self, forKey: .appMetadata) {
+            let list = (try? appMetadata.decodeIfPresent([String].self, forKey: .providers)) ?? nil
+            let single = (try? appMetadata.decodeIfPresent(String.self, forKey: .provider)) ?? nil
+            if let list, !list.isEmpty {
+                providers = list
+            } else if let single, !single.isEmpty {
+                providers = [single]
+            } else {
+                providers = nil
+            }
+        } else {
+            providers = nil
         }
     }
 }

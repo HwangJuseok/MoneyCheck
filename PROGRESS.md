@@ -48,6 +48,15 @@
 - 다음 후보(사용자 결정): 약관·처리방침 + AI 전송 동의 → 회원 탈퇴 → Apple 로그인 (docs/monetization-review.md "다음에 할 작업" 2·3·9번)
   - (이전 메모) 배포 대기: 커밋 ee55ee0(브랜치 feature/ai-usage-limits, 푸시 안 함). 사용자가 ① Supabase SQL Editor에서 0003 실행 ② Vercel에 SUPABASE_SECRET_KEY 등록(기존 CLAUDE_OCR_MODEL/EFFORT 있으면 삭제)을 마치면 → main에 병합·푸시(자동 배포) → ai_usage에 success 행 확인
 
+- 외부 공개 준비 (브랜치 feature/launch-readiness, 2026-12-08 시작, 커밋까지만·푸시는 승인 후)
+  - [x] L0 계획(planner) + 사용자 결정 Q23~Q29(DECISIONS.md). 구현 T1 SQL·T2 서버·T3 웹·T4 iOS 병렬 진행 중
+  - [x] L1 처리방침·약관(/privacy, /terms, 로그인·설정·iOS 링크). 휴대폰에서 표 카드형 표시
+  - [x] L2 회원 탈퇴(0004 + /api/account-delete + 웹·iOS). 나가기·옮기기·탈퇴 모두 소유자 승계·빈 가계부 삭제, 탈퇴자 AI 기록 익명화
+  - [x] L3 Apple 로그인 코드 준비(웹 VITE_APPLE_SIGN_IN, iOS AppConfig.appleSignInEnabled로 숨김, 권한 파일 미연결). 켜는 절차 SETUP.md 13-5(유료 가입 후)
+  - [x] L4 영수증 AI 동의(웹·iOS·서버 확인·DB). 웹 테스트 391, DB 64
+  - [x] L5 최종 검토 반영(MUST 2·SHOULD 5). DB 65·웹 395 테스트, 빌드·린트 통과. iOS 컴파일 미검증 → 푸시 후 Actions
+  - [ ] L6 사용자 승인 후 푸시 → iOS Actions 확인 → 0004 적용(사용자) → main 병합·배포
+
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
 - (완료) Supabase 프로젝트·SQL·Google 로그인 설정 확인(권한 차단 정상, google 활성화), web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합

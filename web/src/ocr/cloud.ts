@@ -84,12 +84,21 @@ export class CloudOcrError extends Error {
 /** Generic notice when the cloud path failed and the photos were read on the device instead. */
 export const CLOUD_FALLBACK = 'AI 인식에 실패해 기기 안에서 인식했어요'
 
+/** Notice when the server refused cloud reading because the AI consent is missing (HTTP 403 consent_required). */
+export const CONSENT_REQUIRED_NOTICE = 'AI 인식 동의가 필요해요. 기기 안에서 인식했어요.'
+
+/** /api/ocr answered 403 consent_required: the caller marks the consent as not granted. */
+export function isConsentRequiredError(error: unknown): boolean {
+  return error instanceof CloudOcrError && error.status === 403 && error.code === 'consent_required'
+}
+
 /**
  * Notice after falling back to on-device OCR. A usage limit (HTTP 429) shows the server's sentence
- * (e.g. "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") followed by "기기 안에서 인식했어요."; anything else
- * keeps the generic text.
+ * (e.g. "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") followed by "기기 안에서 인식했어요."; a missing
+ * AI consent (403 consent_required) shows CONSENT_REQUIRED_NOTICE; anything else keeps the generic text.
  */
 export function cloudFallbackNotice(error: unknown): string {
+  if (isConsentRequiredError(error)) return CONSENT_REQUIRED_NOTICE
   if (error instanceof CloudOcrError && error.status === 429) {
     const sentence = error.message.trim()
     if (sentence.length > 0 && !/^HTTP \d+$/.test(sentence)) {

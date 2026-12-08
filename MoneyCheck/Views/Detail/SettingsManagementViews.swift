@@ -31,6 +31,7 @@ struct SettingsHubView: View {
                 managementSection
                 budgetSection
                 securitySection
+                legalSection
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)
@@ -237,6 +238,23 @@ struct SettingsHubView: View {
             NavigationLink { ScreenLockSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "화면 잠금", icon: "lock.fill") }
             NavigationLink { AccountSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "계정 및 가족 공유", icon: "person.2.fill") }
             NavigationLink { BackupRestoreView(viewModel: viewModel) } label: { SettingsRow(title: "수동 백업/복원", icon: "arrow.up.arrow.down") }
+            }
+            .settingsGroupCard()
+        }
+    }
+
+    /// 이용약관 / 개인정보처리방침 (웹 페이지로 열림)
+    @ViewBuilder
+    private var legalSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            settingsSectionTitle("약관 및 정책")
+            VStack(spacing: 8) {
+                if let terms = AppConfig.termsURL {
+                    Link(destination: terms) { SettingsRow(title: "이용약관", icon: "doc.text.fill") }
+                }
+                if let privacy = AppConfig.privacyURL {
+                    Link(destination: privacy) { SettingsRow(title: "개인정보처리방침", icon: "hand.raised.fill") }
+                }
             }
             .settingsGroupCard()
         }

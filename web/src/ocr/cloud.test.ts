@@ -4,6 +4,8 @@ import {
   CLOUD_ENDPOINT,
   CLOUD_FALLBACK,
   CloudOcrError,
+  CONSENT_REQUIRED_NOTICE,
+  isConsentRequiredError,
   cloudCategories,
   cloudFallbackNotice,
   itemsFromCloud,
@@ -211,5 +213,22 @@ describe('cloudFallbackNotice', () => {
     expect(cloudFallbackNotice(new CloudOcrError('잠시 후 다시 시도해 주세요', 503, 'usage_unavailable'))).toBe(CLOUD_FALLBACK)
     expect(cloudFallbackNotice(new CloudOcrError('network'))).toBe(CLOUD_FALLBACK)
     expect(cloudFallbackNotice(new Error('boom'))).toBe(CLOUD_FALLBACK)
+  })
+})
+
+describe('cloudFallbackNotice for a missing AI consent', () => {
+  it('403 consent_required → consent notice', () => {
+    const error = new CloudOcrError('AI 인식 동의가 필요해요.', 403, 'consent_required')
+    expect(isConsentRequiredError(error)).toBe(true)
+    expect(cloudFallbackNotice(error)).toBe(CONSENT_REQUIRED_NOTICE)
+    expect(CONSENT_REQUIRED_NOTICE).toBe('AI 인식 동의가 필요해요. 기기 안에서 인식했어요.')
+  })
+  it('other 403s keep the generic text; 429 behavior unchanged', () => {
+    const other = new CloudOcrError('forbidden', 403, 'other')
+    expect(isConsentRequiredError(other)).toBe(false)
+    expect(cloudFallbackNotice(other)).toBe(CLOUD_FALLBACK)
+    expect(cloudFallbackNotice(new CloudOcrError('오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.', 429, 'user_daily'))).toBe(
+      '오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. 기기 안에서 인식했어요.',
+    )
   })
 })

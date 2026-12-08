@@ -2,6 +2,7 @@
 
 import { appMode, appStore } from './appStore'
 import { onSessionChange } from './auth'
+import { aiConsent } from './consent'
 import { DEMO_HOUSEHOLD } from './demo'
 import { startFocusRefresh, startRealtime } from './realtime'
 
@@ -17,6 +18,8 @@ export function startApp(): () => void {
         const state = appStore.getState()
         const userChanged = (state.session?.user.id ?? null) !== (session?.user.id ?? null)
         state.setSession(session)
+        // AI receipt-reading consent of this user (cached for OCR / settings; cleared on sign-out).
+        aiConsent.setUser(session?.user.id ?? null)
         if (!session) {
           state.reset()
           return

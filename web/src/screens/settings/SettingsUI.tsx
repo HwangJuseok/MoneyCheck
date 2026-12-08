@@ -66,7 +66,9 @@ interface SettingsRowProps {
   value?: ReactNode
   trailing?: ReactNode
   onClick?: () => void
-  /** Shows a chevron (navigation rows). Defaults to true when onClick is set. */
+  /** Renders the row as a link (e.g. /privacy). Ignored when onClick is set. */
+  href?: string
+  /** Shows a chevron (navigation rows). Defaults to true when onClick / href is set. */
   chevron?: boolean
   disabled?: boolean
   muted?: boolean
@@ -83,6 +85,7 @@ export function SettingsRow({
   value,
   trailing,
   onClick,
+  href,
   chevron,
   disabled,
   muted,
@@ -90,7 +93,7 @@ export function SettingsRow({
   accent,
   ariaLabel,
 }: SettingsRowProps) {
-  const showChevron = chevron ?? !!onClick
+  const showChevron = chevron ?? (!!onClick || !!href)
   const content = (
     <>
       {leading ?? (Icon && (
@@ -113,6 +116,13 @@ export function SettingsRow({
       <button type="button" className={className} onClick={onClick} disabled={disabled} aria-label={ariaLabel}>
         {content}
       </button>
+    )
+  }
+  if (href && !disabled) {
+    return (
+      <a className={cx(className, styles.rowLink)} href={href} aria-label={ariaLabel}>
+        {content}
+      </a>
     )
   }
   return (

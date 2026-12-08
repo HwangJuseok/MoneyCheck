@@ -3,11 +3,13 @@ import { Check, ImagePlus, Plus, ScanText } from 'lucide-react'
 import { defaultPaymentSourceIdForTab, formatNumber, koreanDateAndWeekday, parseDayKey } from '../domain'
 import { actions, appMode, useApp } from '../data/appStore'
 import { currentSession } from '../data/auth'
-import { analyzeWithCloud, cloudFallbackNotice, type CloudRunContext } from '../ocr/cloud'
+import { aiConsent, aiConsentDecision, useAiConsent, type AiConsentChoice } from '../data/consent'
+import { analyzeWithCloud, cloudFallbackNotice, isConsentRequiredError, type CloudRunContext } from '../ocr/cloud'
 import { getWorker } from '../ocr/engine'
 import { analyzeImage } from '../ocr/pipeline'
 import { useOcrStatus } from '../ocr/status'
 import type { SheetProps } from '../sheets/types'
+import { AiConsentDialog } from './AiConsentDialog'
 import { OcrEditDialog } from './OcrImportEdit'
 import { draftsFromItems, itemFromResult, MAX_IMAGES, typeColorVar, type OcrItem } from './OcrImport.logic'
 import styles from './OcrImport.module.css'
@@ -27,21 +29,28 @@ const NOT_RECOGNIZED = '날짜나 금액을 인식하지 못했어요. 더 선�
 const ENGINE_FAILED = '인식 데이터를 준비하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.'
 const PRIVACY = '사진은 이 기기 안에서만 분석돼요'
 const PRIVACY_CLOUD = '사진은 내역 인식에만 쓰이고 저장되지 않아요'
+const CONSENT_SAVE_FAILED = '동의를 저장하지 못해 기기 안에서 인식했어요'
 
 /**
  * Receipt / card-history import (iOS OCRImportView). Signed in (Supabase mode): photos are read by the
  * server (/api/ocr → Claude), falling back to on-device Tesseract on any failure. Demo mode: on-device only.
+ * The AI path needs the user's consent (data/consent.ts): asked once before the first cloud call;
+ * "기기 안에서만 읽기" on this device keeps every photo on-device.
  */
 export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   const signedIn = useApp((s) => s.auth === 'signedIn')
   const cloudAvailable = appMode === 'supabase' && signedIn
-  const privacy = cloudAvailable ? PRIVACY_CLOUD : PRIVACY
+  const consentDeclined = useAiConsent((s) => aiConsentDecision(s.record, s.declined) === 'declined')
+  const cloudLikely = cloudAvailable && !consentDeclined
+  const privacy = cloudLikely ? PRIVACY_CLOUD : PRIVACY
   const [thumbs, setThumbs] = useState<Thumb[]>([])
   const [items, setItems] = useState<OcrItem[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [editing, setEditing] = useState<OcrItem | null>(null)
+  const [asking, setAsking] = useState(false)
+  const consentAnswer = useRef<((choice: AiConsentChoice) => void) | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const runId = useRef(0)
   const urls = useRef<string[]>([])
@@ -49,17 +58,40 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
   // On-device only: start the worker while the user is still picking photos (downloads the data first if
   // needed). With the AI path the worker starts only on fallback.
   useEffect(() => {
-    if (!cloudAvailable) void getWorker().catch(() => undefined)
-  }, [cloudAvailable])
+    if (!cloudLikely) void getWorker().catch(() => undefined)
+  }, [cloudLikely])
 
   useEffect(() => {
     const run = runId
     const objectUrls = urls
+    const answer = consentAnswer
     return () => {
       run.current++
       objectUrls.current.forEach((u) => URL.revokeObjectURL(u))
+      answer.current?.('cancel')
+      answer.current = null
     }
   }, [])
+
+  /** Shows the consent sheet and waits for the answer (used by aiConsent.ensure). */
+  const askConsent = () =>
+    new Promise<AiConsentChoice>((resolve) => {
+      consentAnswer.current = resolve
+      setAsking(true)
+    })
+
+  const answerConsent = (choice: AiConsentChoice) => {
+    const resolve = consentAnswer.current
+    consentAnswer.current = null
+    setAsking(false)
+    resolve?.(choice)
+  }
+
+  const clearPhotos = () => {
+    urls.current.forEach((u) => URL.revokeObjectURL(u))
+    urls.current = []
+    setThumbs([])
+  }
 
   const busy = stage.kind !== 'idle'
   const selectedCount = items.filter((i) => i.selected).length
@@ -95,7 +127,25 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
     const local: Blob[] = []
     let fellBack = false
     let fallbackNotice = ''
-    if (cloudAvailable) {
+    let useCloud = cloudAvailable
+    if (useCloud) {
+      // AI consent first: granted → cloud; declined on this device → on-device; otherwise ask.
+      setStage({ kind: 'preparing' })
+      const step = await aiConsent.ensure(askConsent)
+      if (id !== runId.current) return
+      if (step === 'cancel') {
+        setStage({ kind: 'idle' })
+        setNotice(null)
+        clearPhotos()
+        return
+      }
+      if (step !== 'cloud') useCloud = false
+      if (step === 'saveFailed') {
+        fellBack = true
+        fallbackNotice = CONSENT_SAVE_FAILED
+      }
+    }
+    if (useCloud) {
       const ctx: CloudRunContext = {
         customDefs: s.categories,
         sources: s.paymentSources,
@@ -114,6 +164,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
         try {
           parsed.push(...(await analyzeWithCloud(files[i], ctx)))
         } catch (cloudError) {
+          if (isConsentRequiredError(cloudError)) aiConsent.markRequired()
           fellBack = true
           fallbackNotice = cloudFallbackNotice(cloudError)
           local.push(files[i])
@@ -248,6 +299,8 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
           </button>
         </div>
       )}
+
+      {asking && <AiConsentDialog onChoose={answerConsent} />}
 
       {editing && (
         <OcrEditDialog

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import Observation
+import AuthenticationServices
 
 /// 계정 및 가족 공유 (Google 로그인, 가계부 만들기/참여, 초대 코드, 동기화 상태)
 /// docs/SYNC_CONTRACT.md §2, §5
@@ -8,6 +9,7 @@ struct AccountSettingsView: View {
     var viewModel: BudgetViewModel
     @Environment(AuthService.self) private var auth
     @Environment(SyncService.self) private var sync
+    @Environment(\.colorScheme) private var colorScheme
 
     /// 가계부 만들기 / 참여 확인 대기 중인 작업
     private enum HouseholdAction {
@@ -18,6 +20,8 @@ struct AccountSettingsView: View {
     @State private var householdName = "우리 가계부"
     @State private var inviteCodeInput = ""
     @State private var pendingAction: HouseholdAction? = nil
+    /// 혼자 남은 가계부를 떠나는 확인 창이면 버튼을 위험 표시로(서버에서 가계부가 삭제됨)
+    @State private var mergeConfirmDestructive = false
     @State private var showingMergeConfirm = false
     /// 가계부 만들기/참여 확인 창 문구 (요청할 때 정함)
     @State private var mergeConfirmTitle = ""
@@ -40,6 +44,14 @@ struct AccountSettingsView: View {
     @State private var isLoadingHousehold = false
     @State private var errorMessage: String? = nil
     @State private var didCopyCode = false
+    /// AI 영수증 인식 설정을 서버에 저장하는 중
+    @State private var isUpdatingAIConsent = false
+    /// 계정 삭제 시트 (열 때의 상태를 담아 둠)
+    @State private var deletionContext: AccountDeletionContext? = nil
+    /// 삭제가 끝나 시트를 닫은 뒤 보여 줄 안내 (nil이면 삭제하지 않고 닫음)
+    @State private var pendingDeletionNotice: String? = nil
+    @State private var showingDeletionDone = false
+    @State private var deletionDoneMessage = ""
 
     var body: some View {
         List {
@@ -54,9 +66,23 @@ struct AccountSettingsView: View {
         .screenSettingsStyle(title: "계정 및 가족 공유")
         .task {
             await loadHouseholdIfNeeded()
+            if SupabaseConfig.isConfigured, auth.isSignedIn, sync.aiConsentGranted == nil {
+                await sync.refreshAIConsent()
+            }
+        }
+        .sheet(item: $deletionContext, onDismiss: { showDeletionNoticeIfNeeded() }) { context in
+            AccountDeletionSheet(context: context) { notice in
+                pendingDeletionNotice = notice
+                deletionContext = nil
+            }
+        }
+        .alert("계정을 삭제했어요.", isPresented: $showingDeletionDone) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(deletionDoneMessage)
         }
         .alert(mergeConfirmTitle, isPresented: $showingMergeConfirm) {
-            Button("계속") { performPendingAction() }
+            Button("계속", role: mergeConfirmDestructive ? ButtonRole.destructive : nil) { performPendingAction() }
             Button("취소", role: .cancel) { pendingAction = nil }
         } message: {
             Text(mergeConfirmMessage)
@@ -112,13 +138,52 @@ struct AccountSettingsView: View {
                 .padding(.vertical, 6)
                 .listRowBackground(Theme.backgroundColor)
             signInButton
+            if AppConfig.appleSignInEnabled {
+                appleSignInButton
+            }
             if let lastError = auth.lastError, !lastError.isEmpty {
                 Text(lastError)
                     .font(.footnote)
                     .foregroundColor(.red)
                     .listRowBackground(Theme.cardBackgroundColor)
             }
+        } footer: {
+            legalAgreementNotice
         }
+    }
+
+    /// Apple로 로그인 (AppConfig.appleSignInEnabled일 때만 표시)
+    private var appleSignInButton: some View {
+        SignInWithAppleButton(
+            .signIn,
+            onRequest: { request in
+                auth.configureAppleRequest(request)
+            },
+            onCompletion: { result in
+                Task { await sync.completeAppleSignIn(result) }
+            }
+        )
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+        .frame(height: 44)
+        .disabled(auth.isSigningIn)
+        .listRowBackground(Theme.cardBackgroundColor)
+    }
+
+    /// 로그인 버튼 아래 약관 안내 (목록 행이 아닌 footer라 링크를 각각 누를 수 있음)
+    private var legalAgreementNotice: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("계속하면 이용약관과 개인정보처리방침에 동의하는 것으로 봐요.")
+            HStack(spacing: 16) {
+                if let terms = AppConfig.termsURL {
+                    Link("이용약관", destination: terms)
+                }
+                if let privacy = AppConfig.privacyURL {
+                    Link("개인정보처리방침", destination: privacy)
+                }
+            }
+        }
+        .font(.footnote)
+        .padding(.top, 4)
     }
 
     private var signInButton: some View {
@@ -156,7 +221,98 @@ struct AccountSettingsView: View {
             joinHouseholdSection
         }
         syncStatusSection
+        aiConsentSection
         signOutSection
+        deleteAccountSection
+    }
+
+    // MARK: - AI 영수증 인식 동의
+
+    private var aiConsentSection: some View {
+        Section {
+            Toggle(isOn: aiConsentBinding) {
+                HStack(spacing: 10) {
+                    Text("AI 영수증 인식")
+                        .foregroundColor(.primary)
+                    if isUpdatingAIConsent {
+                        ProgressView()
+                    }
+                }
+            }
+            .tint(Theme.accentColor)
+            .disabled(isUpdatingAIConsent)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } header: {
+            Text("영수증 인식")
+        } footer: {
+            Text("켜면 고른 사진과 분류 목록, 오늘 날짜를 Anthropic(미국)의 Claude AI로 보내 내역을 읽어요. 끄면 이 기기 안에서만 읽어요.")
+        }
+    }
+
+    /// 켜짐 = 서버 동의 있음 + 이 기기에서 거절하지 않음
+    private var aiConsentBinding: Binding<Bool> {
+        Binding(
+            get: { sync.aiConsentGranted == true && !sync.aiConsentDeclined },
+            set: { updateAIConsent($0) }
+        )
+    }
+
+    /// 켜기: 서버에 동의 기록 후 이 기기의 거절 표시를 지움.
+    /// 끄기: 이 기기에서 먼저 거절로 표시(바로 기기 안 인식만 씀)한 뒤 서버에 철회 기록.
+    private func updateAIConsent(_ enabled: Bool) {
+        guard !isUpdatingAIConsent else { return }
+        isUpdatingAIConsent = true
+        Task {
+            do {
+                if enabled {
+                    try await sync.setAIConsent(true)
+                    sync.setAIConsentDeclinedOnDevice(false)
+                } else {
+                    sync.setAIConsentDeclinedOnDevice(true)
+                    try await sync.setAIConsent(false)
+                }
+            } catch {
+                errorMessage = enabled
+                    ? "AI 인식 동의를 저장하지 못했어요. 인터넷 연결을 확인해 주세요."
+                    : "서버에 동의 철회를 저장하지 못했어요. 이 기기에서는 AI 인식을 쓰지 않아요."
+            }
+            isUpdatingAIConsent = false
+        }
+    }
+
+    // MARK: - 계정 삭제
+
+    private var deleteAccountSection: some View {
+        Section {
+            Button(role: .destructive) {
+                requestDeleteAccount()
+            } label: {
+                Text("계정 삭제")
+                    .foregroundColor(.red)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } footer: {
+            Text("계정과 로그인 정보를 지워요. 되돌릴 수 없어요.")
+        }
+    }
+
+    private func requestDeleteAccount() {
+        guard !isWorking else { return }
+        pendingDeletionNotice = nil
+        deletionContext = AccountDeletionContext(
+            isAppleUser: auth.isAppleUser,
+            isLinkedToHousehold: sync.isLinkedToHousehold
+        )
+    }
+
+    /// 시트가 닫힌 뒤: 삭제했으면 완료 알림을 띄웁니다.
+    private func showDeletionNoticeIfNeeded() {
+        guard let notice = pendingDeletionNotice else { return }
+        pendingDeletionNotice = nil
+        issuedInviteCode = nil
+        deletionDoneMessage = notice
+        showingDeletionDone = true
     }
 
     // MARK: - 로그인 계정
@@ -168,7 +324,7 @@ struct AccountSettingsView: View {
                     .font(.title2)
                     .foregroundColor(.primary.opacity(0.8))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(auth.userDisplayName ?? "Google 계정")
+                    Text(auth.userDisplayName ?? (auth.isAppleUser ? "Apple 계정" : "Google 계정"))
                         .foregroundColor(.primary)
                     if let email = auth.userEmail, !email.isEmpty, email != auth.userDisplayName {
                         Text(email)
@@ -462,13 +618,23 @@ struct AccountSettingsView: View {
     private func requestHouseholdAction(_ action: HouseholdAction) {
         guard !isWorking else { return }
         pendingAction = action
+        mergeConfirmDestructive = false
         if sync.isFirstLink {
             mergeConfirmTitle = "이 기기의 내역 \(sync.localTransactionCount)건이 가계부에 합쳐집니다"
             mergeConfirmMessage = "카테고리·그룹·분류·저축 계좌를 포함해 모두 \(sync.localRecordCount)건이 올라가요. 계속할까요?"
         } else if sync.isLinkedToHousehold {
             mergeConfirmTitle = "다른 가계부로 옮길까요?"
-            mergeConfirmMessage = "지금 가계부 내역은 이 기기에서 지워지고, 새 가계부 내역을 받아와요."
-                + photoWipeNotice(sync.localPhotoCount, suggestBackup: false)
+            var message = "지금 가계부 내역은 이 기기에서 지워지고, 새 가계부 내역을 받아와요."
+            // 서버는 마지막 구성원이 떠난 가계부를 삭제합니다. 구성원 정보를 모르면(nil) 덧붙이지 않습니다.
+            if let household = sync.household {
+                if household.members.count <= 1 {
+                    message += " 지금 가계부에 혼자라 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요."
+                    mergeConfirmDestructive = true
+                } else {
+                    message += " 가계부와 내역은 남은 가족에게 그대로 남아요."
+                }
+            }
+            mergeConfirmMessage = message + photoWipeNotice(sync.localPhotoCount, suggestBackup: false)
         } else {
             let count = sync.localTransactionCount
             guard count > 0 else {
@@ -485,13 +651,17 @@ struct AccountSettingsView: View {
         guard !isWorking else { return }
         // 구성원 정보를 아직 모르면(nil) 일반 안내를 씁니다.
         if let household = sync.household, household.members.count <= 1 {
-            // 마지막 구성원: 나가면 아무도 이 가계부에 들어올 수 없습니다(초대 코드를 만들 사람이 없음).
-            leaveConfirmMessage = "가계부에 다른 구성원이 없어요. 나가면 이 가계부에 다시 들어올 방법이 없고, 내역도 이 기기에서 지워져요. 필요하면 먼저 '수동 백업'으로 내역을 저장해 두세요(사진 제외)."
+            // 마지막 구성원: 서버가 가계부와 모든 내역을 삭제합니다(leave_household).
+            leaveConfirmMessage = "혼자 남은 가계부라 나가면 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요. 이 기기의 내역도 지워지니 필요하면 먼저 '수동 백업'으로 내역을 저장해 두세요(사진 제외)."
                 + photoWipeNotice(sync.localPhotoCount, suggestBackup: false)
             leaveConfirmButtonTitle = "그래도 나가기"
         } else {
-            leaveConfirmMessage = "이 기기에서 가계부 내역을 지우고, 더 이상 가족과 동기화되지 않아요. 서버에는 그대로 남아 다른 구성원은 계속 볼 수 있어요."
-                + photoWipeNotice(sync.localPhotoCount, suggestBackup: false)
+            var message = "이 기기에서 가계부 내역을 지우고, 더 이상 가족과 동기화되지 않아요."
+            if sync.household != nil {
+                // 다른 구성원이 있음(구성원 수를 모르면 덧붙이지 않습니다)
+                message += " 가계부와 내역은 남은 가족에게 그대로 남아요."
+            }
+            leaveConfirmMessage = message + photoWipeNotice(sync.localPhotoCount, suggestBackup: false)
             leaveConfirmButtonTitle = "나가기"
         }
         showingLeaveConfirm = true
@@ -601,5 +771,218 @@ struct AccountSettingsView: View {
 
     static func inviteShareText(_ code: String) -> String {
         "MoneyCheck 가계부 초대 코드: \(code) (7일간 유효)"
+    }
+}
+
+// MARK: - 계정 삭제 시트
+
+/// 계정 삭제 시트를 열 때의 상태
+nonisolated struct AccountDeletionContext: Identifiable, Equatable {
+    let id = UUID()
+    /// Apple로 로그인한 계정 (Apple 연결 해제용 확인 단계를 보여 줌)
+    let isAppleUser: Bool
+    /// 이 기기가 가계부에 연결돼 있음 (삭제 후 기기의 가계부 데이터가 지워짐)
+    let isLinkedToHousehold: Bool
+}
+
+/// 계정 삭제: 결과 안내 → "계정 삭제" 입력 → (Apple 계정이면) Apple 확인 → 삭제
+struct AccountDeletionSheet: View {
+    let context: AccountDeletionContext
+    /// 삭제 성공 시 완료 알림에 보여 줄 문구를 넘깁니다. (부모가 시트를 닫음)
+    let onDeleted: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AuthService.self) private var auth
+    @Environment(SyncService.self) private var sync
+
+    /// Apple 확인 단계
+    private enum AppleStep: Equatable {
+        case pending
+        case authorized(code: String)
+        /// 취소했거나 실패함 → 코드 없이 진행 (연결은 사용자가 직접 해제)
+        case skipped
+    }
+
+    static let confirmPhrase = "계정 삭제"
+    static let appleManualRevokeNotice = "Apple ID 설정 → Apple로 로그인에서 MoneyCheck 연결을 직접 해제해 주세요."
+
+    @State private var confirmText = ""
+    @State private var appleStep: AppleStep = .pending
+    @State private var isDeleting = false
+    @State private var errorMessage: String? = nil
+
+    var body: some View {
+        NavigationStack {
+            List {
+                consequencesSection
+                confirmSection
+                if context.isAppleUser {
+                    appleSection
+                }
+                deleteSection
+            }
+            .screenSettingsStyle(title: "계정 삭제")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { dismiss() }
+                        .disabled(isDeleting)
+                }
+            }
+        }
+        .interactiveDismissDisabled(isDeleting)
+    }
+
+    private var consequencesSection: some View {
+        Section {
+            bullet("내 계정과 로그인 정보가 삭제돼요.")
+            bullet("내가 가계부의 마지막 구성원이면 가계부와 모든 내역이 서버에서 함께 삭제돼요.")
+            bullet("다른 가족이 있으면 가계부와 내역은 가족을 위해 그대로 남아요.")
+            if context.isLinkedToHousehold {
+                bullet("이 기기의 가계부 내역과 영수증 사진도 함께 지워져요.")
+            } else {
+                bullet("가계부에 올라가지 않은 이 기기의 내역은 그대로 남아요.")
+            }
+            bullet("삭제하면 되돌릴 수 없어요.")
+        } header: {
+            Text("삭제하면 이렇게 돼요")
+        }
+    }
+
+    private func bullet(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text("•")
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+        .foregroundColor(.primary)
+        .listRowBackground(Theme.cardBackgroundColor)
+    }
+
+    private var confirmSection: some View {
+        Section {
+            TextField(Self.confirmPhrase, text: $confirmText)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .disabled(isDeleting)
+                .listRowBackground(Theme.cardBackgroundColor)
+        } header: {
+            Text("확인을 위해 '\(Self.confirmPhrase)'를 입력해 주세요")
+        }
+    }
+
+    private var appleSection: some View {
+        Section {
+            switch appleStep {
+            case .pending:
+                SignInWithAppleButton(
+                    .continue,
+                    onRequest: { request in
+                        auth.configureAppleRequest(request)
+                    },
+                    onCompletion: { result in
+                        handleAppleResult(result)
+                    }
+                )
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 44)
+                .disabled(isDeleting)
+                .listRowBackground(Theme.cardBackgroundColor)
+            case .authorized:
+                Label("Apple 확인을 마쳤어요.", systemImage: "checkmark.circle.fill")
+                    .foregroundColor(.primary)
+                    .listRowBackground(Theme.cardBackgroundColor)
+            case .skipped:
+                Text(Self.appleManualRevokeNotice)
+                    .font(.subheadline)
+                    .foregroundColor(.primary)
+                    .listRowBackground(Theme.cardBackgroundColor)
+            }
+        } header: {
+            Text("Apple 계정 확인")
+        } footer: {
+            Text("MoneyCheck의 Apple 로그인 연결도 함께 해제하려면 한 번 더 확인해 주세요. 건너뛰어도 계정은 삭제할 수 있어요.")
+        }
+    }
+
+    private var deleteSection: some View {
+        Section {
+            Button(role: .destructive) {
+                deleteAccount()
+            } label: {
+                HStack {
+                    Text(isDeleting ? "삭제하는 중…" : "계정 삭제")
+                        .foregroundColor(.red)
+                    Spacer()
+                    if isDeleting {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(!canDelete)
+            .listRowBackground(Theme.cardBackgroundColor)
+        } footer: {
+            if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .foregroundColor(.red)
+            }
+        }
+    }
+
+    // MARK: - 동작
+
+    private var canDelete: Bool {
+        guard !isDeleting else { return false }
+        guard confirmText.trimmingCharacters(in: .whitespacesAndNewlines) == Self.confirmPhrase else { return false }
+        if context.isAppleUser && appleStep == .pending {
+            return false
+        }
+        return true
+    }
+
+    private var appleAuthorizationCode: String? {
+        if case .authorized(let code) = appleStep {
+            return code
+        }
+        return nil
+    }
+
+    private func handleAppleResult(_ result: Result<ASAuthorization, Error>) {
+        if let code = AuthService.appleAuthorizationCode(from: result) {
+            appleStep = .authorized(code: code)
+        } else {
+            appleStep = .skipped
+        }
+    }
+
+    private func deleteAccount() {
+        guard canDelete else { return }
+        isDeleting = true
+        errorMessage = nil
+        let code = appleAuthorizationCode
+        let isAppleUser = context.isAppleUser
+        Task {
+            do {
+                let result = try await sync.deleteAccount(appleAuthorizationCode: code)
+                isDeleting = false
+                onDeleted(Self.completionNotice(result: result, isAppleUser: isAppleUser))
+            } catch {
+                isDeleting = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// 완료 알림 본문 (제목은 "계정을 삭제했어요.")
+    private static func completionNotice(result: AccountDeletionResult, isAppleUser: Bool) -> String {
+        var lines: [String] = []
+        if result.householdDeleted {
+            lines.append("가계부와 내역도 서버에서 함께 삭제했어요.")
+        }
+        if isAppleUser && result.appleRevoke != "revoked" {
+            lines.append(appleManualRevokeNotice)
+        }
+        return lines.joined(separator: "\n")
     }
 }

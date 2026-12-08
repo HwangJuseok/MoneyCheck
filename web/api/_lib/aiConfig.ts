@@ -9,6 +9,7 @@
 //   AI_LIMITS              partial JSON merged over the default limits, e.g. {"userDailyImages":10}
 //                          (null for a key = no limit for that key)
 //   AI_OCR_DISABLED        "1" / "true" → every request gets 429 service_paused, nothing is reserved
+//   AI_CONSENT_REQUIRED    "off" → ai_usage_reserve does not check the user's AI consent (default: checked)
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -65,6 +66,10 @@ export interface AiConfig {
   krwPerUsd: number
   /** true → every request is answered with 429 service_paused before anything is reserved. */
   disabled: boolean
+  /** ai_usage_reserve refuses (403 consent_required) users without an AI consent >= consentMinVersion. */
+  consentRequired: boolean
+  /** Lowest accepted AI consent version; raise it when the consent text changes materially. */
+  consentMinVersion: number
   limits: AiLimits
   /** In-memory, per-instance burst limiter (requests per window per user). */
   burst: { requests: number; windowMs: number }
@@ -78,6 +83,8 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   maxTokens: 16000,
   krwPerUsd: 1330,
   disabled: false,
+  consentRequired: true,
+  consentMinVersion: 1,
   limits: {
     userDailyImages: 20,
     userMonthlyImages: 150,
@@ -150,6 +157,8 @@ export function loadAiConfig(env: Env = process.env): AiConfig {
 
   const disabled = get('AI_OCR_DISABLED').toLowerCase()
   if (disabled === '1' || disabled === 'true') config.disabled = true
+
+  if (get('AI_CONSENT_REQUIRED').toLowerCase() === 'off') config.consentRequired = false
 
   return config
 }

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SwiftData
 import SwiftUI
+import AuthenticationServices
 
 // MARK: 연결 방법
 //
@@ -77,6 +78,48 @@ nonisolated enum LeaveOutcome: Equatable {
     case pendingRemains(count: Int, offline: Bool)
 }
 
+/// 계정 삭제 결과 (`POST /api/account-delete` 200 응답)
+nonisolated struct AccountDeletionResult: Equatable, Sendable {
+    /// 마지막 구성원이라 가계부와 내역까지 지워졌는지
+    let householdDeleted: Bool
+    /// "revoked" | "failed" | "skipped" | "not_applicable" (모르면 nil)
+    let appleRevoke: String?
+}
+
+/// 계정 삭제 오류. 설명은 화면에 그대로 보여 줄 수 있는 한국어입니다.
+nonisolated enum AccountDeletionError: LocalizedError, Equatable {
+    /// 서버가 2xx가 아닌 응답을 줌 (code: confirm_mismatch, unauthorized, rate_limited, delete_failed, delete_unavailable)
+    case server(status: Int, code: String?, message: String?)
+    /// 요청 주소를 만들 수 없음
+    case unavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable:
+            return "계정 삭제 주소를 만들 수 없어요."
+        case .server(let status, let code, let message):
+            switch code ?? "" {
+            case "confirm_mismatch":
+                return "확인 문구가 맞지 않아요. '계정 삭제'를 정확히 입력해 주세요."
+            case "unauthorized":
+                return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
+            case "rate_limited":
+                return "요청이 너무 잦아요. 잠시 후 다시 시도해 주세요."
+            case "delete_failed":
+                return "계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요."
+            case "delete_unavailable":
+                return "지금은 계정을 삭제할 수 없어요. 잠시 후 다시 시도해 주세요."
+            default:
+                if status == 401 {
+                    return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
+                }
+                let detail = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return detail.isEmpty ? "계정을 삭제하지 못했어요. (오류 \(status))" : detail
+            }
+        }
+    }
+}
+
 /// 업로드 대기 중인 한 행
 private struct PendingUpload<Row> {
     let key: String
@@ -115,6 +158,10 @@ final class SyncService {
     private(set) var household: HouseholdInfo? = nil
     /// 마지막으로 끝까지 성공한 동기화 시각
     private(set) var lastSyncedAt: Date? = nil
+    /// 영수증 AI 인식 동의 (서버 my_ai_consent, 현재 문구 버전 기준). nil = 아직 모름(로그아웃·조회 실패 포함)
+    private(set) var aiConsentGranted: Bool? = nil
+    /// 이 기기에서 AI 인식을 거절했는지 (UserDefaults mc.aiConsentDeclined). true면 묻지 않고 기기 안에서만 읽습니다.
+    private(set) var aiConsentDeclined = false
 
     /// 진행 중인지 (버튼 비활성화 등)
     var isSyncing: Bool {
@@ -191,11 +238,14 @@ final class SyncService {
     static let tombstoneBatchSize = 100
     /// 서버 시각과 기기 시각 차이를 감안해 cursor를 당겨 둡니다.
     static let cursorSafetyMarginMs = 10_000
+    /// UserDefaults: 이 기기에서 AI 인식을 거절함 (Bool)
+    static let aiConsentDeclinedDefaultsKey = "mc.aiConsentDeclined"
 
     init(viewModel: BudgetViewModel, auth: AuthService) {
         self.viewModel = viewModel
         self.auth = auth
         self.rest = SupabaseREST(auth: auth)
+        aiConsentDeclined = UserDefaults.standard.bool(forKey: Self.aiConsentDeclinedDefaultsKey)
         if !SupabaseConfig.isConfigured {
             status = .notConfigured
         } else if !auth.isSignedIn {
@@ -326,6 +376,16 @@ final class SyncService {
         guard auth.isSignedIn else { return }
         await refreshHousehold()
         await syncNow()
+        await refreshAIConsent()
+    }
+
+    /// Apple 로그인(SignInWithAppleButton 결과) → 가계부 확인 → 동기화. Google 로그인 뒤와 같은 순서입니다.
+    func completeAppleSignIn(_ result: Result<ASAuthorization, Error>) async {
+        await auth.completeAppleSignIn(result)
+        guard auth.isSignedIn else { return }
+        await refreshHousehold()
+        await syncNow()
+        await refreshAIConsent()
     }
 
     /// 로그아웃 (docs/SYNC_CONTRACT.md §2 "기존 로컬 데이터 / 계정 전환").
@@ -353,8 +413,113 @@ final class SyncService {
         // 선택 탭(mc.selectedGroupKey)은 로그아웃 때 지웁니다.
         viewModel.selectGroupTab(BudgetViewModel.allGroupKey)
         household = nil
+        aiConsentGranted = nil
         status = SupabaseConfig.isConfigured ? .needsLogin : .notConfigured
         return .signedOut
+    }
+
+    // MARK: - 계정 삭제
+
+    /// 계정을 삭제합니다 (`POST {webBaseURL}/api/account-delete`).
+    /// 성공하면 로그아웃(force)과 같은 방식으로 세션을 지우고, 가계부에 연결된 기기면 기기의 가계부 데이터(사진 포함)를 지웁니다.
+    /// - Parameter appleAuthorizationCode: Apple 계정이면 방금 받은 authorizationCode (서버가 Apple 연결을 해제). 없으면 nil
+    /// - Throws: AccountDeletionError(서버 code → 한국어), SupabaseError(.offline 등)
+    @discardableResult
+    func deleteAccount(appleAuthorizationCode: String?) async throws -> AccountDeletionResult {
+        try ensureSignedIn()
+        guard let url = AppConfig.accountDeleteURL else { throw AccountDeletionError.unavailable }
+        let token = try await auth.validAccessToken()
+
+        let apple = appleAuthorizationCode.map { AccountDeleteAppleDTO(client: "ios", authorizationCode: $0) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(AccountDeleteRequestDTO(confirm: "계정 삭제", apple: apple))
+
+        let (data, http) = try await SupabaseREST.perform(request)
+        guard (200..<300).contains(http.statusCode) else {
+            let errorBody = try? JSONDecoder().decode(AccountDeleteErrorDTO.self, from: data)
+            print("Account delete failed: \(http.statusCode) \(errorBody?.code ?? "-")")
+            throw AccountDeletionError.server(status: http.statusCode, code: errorBody?.code, message: errorBody?.error)
+        }
+        let decoded = try? JSONDecoder().decode(AccountDeleteResponseDTO.self, from: data)
+        let result = AccountDeletionResult(
+            householdDeleted: decoded?.householdDeleted ?? false,
+            appleRevoke: decoded?.appleRevoke
+        )
+
+        // 서버 계정은 이미 지워졌으므로 올리지 못한 변경이 있어도 확인 없이 로그아웃 처리합니다.
+        _ = await signOut(force: true)
+        return result
+    }
+
+    // MARK: - AI 인식 동의
+
+    /// 서버의 AI 인식 동의(my_ai_consent)를 다시 읽어 aiConsentGranted에 담습니다.
+    /// 로그인하지 않았거나 실패하면 aiConsentGranted = nil, false를 돌려줍니다(동의 안 함으로 취급).
+    @discardableResult
+    func refreshAIConsent() async -> Bool {
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else {
+            aiConsentGranted = nil
+            return false
+        }
+        do {
+            let data = try await rest.rpcRaw("my_ai_consent")
+            let granted = Self.isCurrentConsent(Self.decodeConsent(data))
+            aiConsentGranted = granted
+            return granted
+        } catch {
+            print("my_ai_consent failed: \(error)")
+            aiConsentGranted = nil
+            return false
+        }
+    }
+
+    /// 서버에 AI 인식 동의/철회를 기록합니다 (set_ai_consent, 문구 버전 AppConfig.aiConsentVersion, source "ios").
+    /// - Throws: SupabaseError
+    func setAIConsent(_ granted: Bool) async throws {
+        try ensureSignedIn()
+        let params = AIConsentParams(granted: granted, version: AppConfig.aiConsentVersion, source: "ios")
+        let data = try await rest.rpcRaw("set_ai_consent", params: params)
+        if let state = Self.decodeConsent(data) {
+            aiConsentGranted = Self.isCurrentConsent(state)
+        } else {
+            aiConsentGranted = granted
+        }
+    }
+
+    /// 이 기기에서 AI 인식을 거절했는지 기록합니다 (true면 다시 묻지 않고 기기 안에서만 읽음).
+    func setAIConsentDeclinedOnDevice(_ declined: Bool) {
+        aiConsentDeclined = declined
+        if declined {
+            UserDefaults.standard.set(true, forKey: Self.aiConsentDeclinedDefaultsKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.aiConsentDeclinedDefaultsKey)
+        }
+    }
+
+    /// 응답 JSON(객체, 또는 한 행짜리 배열) → 동의 상태. 읽을 수 없으면 nil
+    private static func decodeConsent(_ data: Data) -> AIConsentStateDTO? {
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        if let state = try? JSONDecoder().decode(AIConsentStateDTO.self, from: data) {
+            return state
+        }
+        if let rows = try? JSONDecoder().decode([AIConsentStateDTO].self, from: data) {
+            return rows.first
+        }
+        return nil
+    }
+
+    /// 동의했고, 동의한 문구 버전이 지금 버전 이상인지 (버전이 없으면 동의 여부만 봄)
+    private static func isCurrentConsent(_ state: AIConsentStateDTO?) -> Bool {
+        guard let state, state.granted else { return false }
+        guard let version = state.version else { return true }
+        return version >= AppConfig.aiConsentVersion
     }
 
     // MARK: - 동기화
@@ -1135,5 +1300,93 @@ final class SyncService {
             }
         }
         return .error(error.localizedDescription)
+    }
+}
+
+// MARK: - 계정 삭제 / AI 동의 요청·응답
+
+/// `POST /api/account-delete` 본문 {"confirm": "계정 삭제", "apple": null | {...}} (apple은 nil이어도 null로 씀)
+nonisolated struct AccountDeleteRequestDTO: Encodable {
+    let confirm: String
+    let apple: AccountDeleteAppleDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case confirm
+        case apple
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(confirm, forKey: .confirm)
+        if let apple {
+            try container.encode(apple, forKey: .apple)
+        } else {
+            try container.encodeNil(forKey: .apple)
+        }
+    }
+}
+
+nonisolated struct AccountDeleteAppleDTO: Encodable {
+    let client: String
+    let authorizationCode: String
+
+    enum CodingKeys: String, CodingKey {
+        case client
+        case authorizationCode
+    }
+}
+
+nonisolated struct AccountDeleteResponseDTO: Decodable {
+    let ok: Bool?
+    let householdDeleted: Bool?
+    let appleRevoke: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok
+        case householdDeleted
+        case appleRevoke
+    }
+}
+
+nonisolated struct AccountDeleteErrorDTO: Decodable {
+    let error: String?
+    let code: String?
+
+    enum CodingKeys: String, CodingKey {
+        case error
+        case code
+    }
+}
+
+/// set_ai_consent 인자 {p_granted, p_version, p_source}
+nonisolated struct AIConsentParams: Encodable {
+    let granted: Bool
+    let version: Int
+    let source: String
+
+    enum CodingKeys: String, CodingKey {
+        case granted = "p_granted"
+        case version = "p_version"
+        case source = "p_source"
+    }
+}
+
+/// my_ai_consent / set_ai_consent 응답 {granted, version, granted_at}
+nonisolated struct AIConsentStateDTO: Decodable {
+    let granted: Bool
+    let version: Int?
+    let grantedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case granted
+        case version
+        case grantedAt = "granted_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        granted = ((try? container.decodeIfPresent(Bool.self, forKey: .granted)) ?? nil) ?? false
+        version = container.flexibleInt(forKey: .version)
+        grantedAt = (try? container.decodeIfPresent(String.self, forKey: .grantedAt)) ?? nil
     }
 }

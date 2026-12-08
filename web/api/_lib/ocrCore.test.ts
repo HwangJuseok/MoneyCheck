@@ -409,7 +409,7 @@ describe('createOcrHandler', () => {
       images: 1,
       requestedModel: 'claude-opus-5-5',
       reservedCostKrw: worstCaseCostKrw('claude-opus-5-5', 16000, 1330),
-      limits: DEFAULT_AI_CONFIG.limits,
+      limits: { ...DEFAULT_AI_CONFIG.limits, requireConsent: true, consentMinVersion: 1 },
       requestId: '00000000-0000-4000-8000-000000000001',
     })
     expect(finalize).toHaveBeenCalledTimes(1)
@@ -481,6 +481,22 @@ describe('createOcrHandler', () => {
     expect(await res.json()).toEqual({ error: '오늘 쓸 수 있는 AI 인식 20장을 다 썼어요. 내일 다시 쓸 수 있어요.', code: 'user_daily', limit: 20 })
     expect(create).not.toHaveBeenCalled()
     expect(usageStore.finalize).not.toHaveBeenCalled()
+  })
+
+  it('403 consent_required when the user has not agreed to AI reading; Claude is not called', async () => {
+    const usageStore = fakeStore({ reserve: async () => ({ ok: false, code: 'consent_required', limit: null, used: null }) })
+    const { handler, create } = setup({ getUsageStore: () => usageStore.store })
+    const res = await handler(post(validBody))
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'AI 인식 동의가 필요해요.', code: 'consent_required' })
+    expect(create).not.toHaveBeenCalled()
+    expect(usageStore.finalize).not.toHaveBeenCalled()
+  })
+
+  it('passes the consent settings inside the limits (off → requireConsent false)', async () => {
+    const { handler, reserve } = setup({}, { consentRequired: false, consentMinVersion: 3 })
+    expect((await handler(post(validBody))).status).toBe(200)
+    expect(reserve.mock.calls[0][0].limits).toEqual({ ...DEFAULT_AI_CONFIG.limits, requireConsent: false, consentMinVersion: 3 })
   })
 
   it('503 usage_unavailable when the store is missing or reserve throws; Claude is not called', async () => {

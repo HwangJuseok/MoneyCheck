@@ -1,9 +1,16 @@
 // AI usage ledger (supabase/migrations/0003_ai_usage.sql): reserve before calling Claude, finalize after.
-// This is the ONLY place that uses SUPABASE_SECRET_KEY (sb_secret_…, server only, never a VITE_ variable),
-// and only for the two RPCs below, which are executable by service_role only.
+// Uses the service-role client from ./serviceClient.ts (SUPABASE_SECRET_KEY, server only, never a VITE_
+// variable), and only for the two RPCs below, which are executable by service_role only.
 
-import { createClient } from '@supabase/supabase-js'
 import type { AiLimits } from './aiConfig.js'
+import { createServiceClientFromEnv } from './serviceClient.js'
+
+/** p_limits for ai_usage_reserve: the usage limits plus the AI consent check (0004). */
+export interface ReserveLimits extends AiLimits {
+  /** true → the user must have an ai_consent of at least consentMinVersion (else code consent_required). */
+  requireConsent?: boolean
+  consentMinVersion?: number
+}
 
 export interface ReserveArgs {
   userId: string
@@ -12,7 +19,7 @@ export interface ReserveArgs {
   requestedModel: string
   /** Worst-case cost reserved PER IMAGE (KRW). */
   reservedCostKrw: number
-  limits: AiLimits
+  limits: ReserveLimits
   /** uuid shared by all rows of one request. */
   requestId: string
 }
@@ -109,16 +116,6 @@ export function createUsageStore(client: RpcClient): UsageStore {
  * SUPABASE_SECRET_KEY is missing. Never throws (a malformed URL also gives null).
  */
 export function createUsageStoreFromEnv(env: Record<string, string | undefined> = process.env): UsageStore | null {
-  const url = env.SUPABASE_URL?.trim() || env.VITE_SUPABASE_URL?.trim() || ''
-  const key = env.SUPABASE_SECRET_KEY?.trim() || ''
-  if (!url || !key) return null
-  try {
-    const client = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
-    return createUsageStore(client as unknown as RpcClient)
-  } catch {
-    console.warn('[ocr] could not create the usage store client')
-    return null
-  }
+  const client = createServiceClientFromEnv(env)
+  return client ? createUsageStore(client as unknown as RpcClient) : null
 }

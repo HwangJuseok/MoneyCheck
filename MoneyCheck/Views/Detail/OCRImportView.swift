@@ -52,6 +52,7 @@ public struct OCRItem: Identifiable {
 public struct OCRImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthService.self) private var auth
+    @Environment(SyncService.self) private var sync
     var viewModel: BudgetViewModel
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var imageData: [Data] = []
@@ -62,6 +63,10 @@ public struct OCRImportView: View {
     @State private var progressText = "선택한 사진을 분석하고 있습니다..."
     /// AI 인식이 실패해 기기 안 인식으로 바꿨을 때 보여 주는 짧은 안내
     @State private var notice: String?
+    /// AI 인식 동의 시트
+    @State private var showingAIConsent = false
+    /// 동의 답을 기다리는 사진
+    @State private var pendingConsentItems: [PhotosPickerItem] = []
     private let ocrService = OCRService()
     private let parser = OCRParserService()
 
@@ -96,7 +101,7 @@ public struct OCRImportView: View {
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
-                Task { await process(items: Array(items.prefix(5))) }
+                Task { await startProcessing(Array(items.prefix(5))) }
             }
             .sheet(item: $editingItem) { item in
                 TransactionFormView(
@@ -110,6 +115,13 @@ public struct OCRImportView: View {
             .alert("OCR 안내", isPresented: errorAlertBinding) {
                 Button("확인", role: .cancel) { errorMessage = nil }
             } message: { Text(errorMessage ?? "인식된 거래가 없습니다.") }
+        }
+        .sheet(isPresented: $showingAIConsent) {
+            AIConsentSheet(
+                onAgree: { agreeToAIConsent() },
+                onDecline: { declineAIConsent() }
+            )
+            .interactiveDismissDisabled()
         }
     }
 
@@ -205,11 +217,65 @@ public struct OCRImportView: View {
     private var selectedCount: Int { ocrItems.filter(\.isSelected).count }
     /// 로그인했으면 서버 AI로 읽고, 아니면 기기 안에서만 읽습니다.
     private var privacyCaption: String {
-        CloudOCRService.isAvailable(auth: auth) ? "사진은 내역 인식에만 쓰이고 저장되지 않아요" : "사진은 이 기기 안에서만 분석돼요"
+        cloudAllowedOnDevice ? "사진은 내역 인식에만 쓰이고 저장되지 않아요" : "사진은 이 기기 안에서만 분석돼요"
+    }
+    /// 서버 AI를 쓸 수 있고 이 기기에서 거절하지 않았는지
+    private var cloudAllowedOnDevice: Bool {
+        CloudOCRService.isAvailable(auth: auth) && !sync.aiConsentDeclined
     }
     private var errorAlertBinding: Binding<Bool> { Binding(get: { errorMessage != nil && !isProcessing }, set: { if !$0 { errorMessage = nil } }) }
 
-    private func process(items: [PhotosPickerItem]) async {
+    /// 사진을 고른 뒤: AI 인식을 쓸 수 있으면 동의를 확인하고(없으면 동의 시트), 아니면 기기 안에서 읽습니다.
+    private func startProcessing(_ items: [PhotosPickerItem]) async {
+        guard cloudAllowedOnDevice else {
+            await process(items: items, allowCloud: false)
+            return
+        }
+        var granted = sync.aiConsentGranted == true
+        if !granted {
+            isProcessing = true
+            progressText = "잠시만 기다려 주세요..."
+            granted = await sync.refreshAIConsent()
+            isProcessing = false
+        }
+        if granted {
+            await process(items: items, allowCloud: true)
+        } else {
+            pendingConsentItems = items
+            showingAIConsent = true
+        }
+    }
+
+    /// 동의: 서버에 기록한 뒤 AI로 읽습니다. 기록에 실패하면 기기 안에서 읽습니다.
+    private func agreeToAIConsent() {
+        showingAIConsent = false
+        let items = pendingConsentItems
+        pendingConsentItems = []
+        Task {
+            var saved = true
+            do {
+                try await sync.setAIConsent(true)
+                sync.setAIConsentDeclinedOnDevice(false)
+            } catch {
+                saved = false
+            }
+            await process(items: items, allowCloud: saved)
+            if !saved {
+                notice = Self.consentSaveFailedNotice
+            }
+        }
+    }
+
+    /// 거절: 이 기기에서는 다시 묻지 않고 기기 안에서만 읽습니다. (설정에서 다시 켤 수 있음)
+    private func declineAIConsent() {
+        showingAIConsent = false
+        let items = pendingConsentItems
+        pendingConsentItems = []
+        sync.setAIConsentDeclinedOnDevice(true)
+        Task { await process(items: items, allowCloud: false) }
+    }
+
+    private func process(items: [PhotosPickerItem], allowCloud: Bool) async {
         await MainActor.run {
             isProcessing = true
             errorMessage = nil
@@ -222,7 +288,7 @@ public struct OCRImportView: View {
         let defaultSourceID = viewModel.defaultPaymentSourceID
         // 로그인했으면 서버 AI(/api/ocr)로 먼저 읽고, 한 번이라도 실패하면 그 사진과 남은 사진은 기기 안에서 읽습니다.
         let cloud = CloudOCRService(auth: auth)
-        var useCloud = CloudOCRService.isAvailable(auth: auth)
+        var useCloud = allowCloud && CloudOCRService.isAvailable(auth: auth)
         var fellBack = false
         var fallbackMessage = Self.cloudFallbackNotice
         var parsed: [OCRItem] = []
@@ -241,6 +307,10 @@ public struct OCRImportView: View {
                     useCloud = false
                     fellBack = true
                     fallbackMessage = Self.fallbackNotice(for: error)
+                    if let cloudError = error as? CloudOCRError, cloudError.isConsentRequired {
+                        // 서버에 동의가 없음(다른 기기에서 철회 등) → 동의 상태를 다시 읽어 다음에 묻도록 합니다.
+                        await sync.refreshAIConsent()
+                    }
                 }
             }
             await MainActor.run { progressText = "사진 분석 중 (\(index + 1)/\(total))" }
@@ -263,12 +333,17 @@ public struct OCRImportView: View {
     }
 
     private static let cloudFallbackNotice = "AI 인식에 실패해 기기 안에서 인식했어요"
+    private static let consentRequiredNotice = "AI 인식 동의가 필요해요. 기기 안에서 인식했어요."
+    private static let consentSaveFailedNotice = "AI 인식 동의를 저장하지 못해 기기 안에서 인식했어요."
 
     /// AI 인식이 실패해 기기 안에서 읽었을 때의 안내.
     /// 사용량 한도(HTTP 429)면 서버 문장(예: "오늘 쓸 수 있는 AI 인식 20장을 다 썼어요.") 뒤에 "기기 안에서 인식했어요."를 붙입니다.
     private static func fallbackNotice(for error: Error) -> String {
+        if let cloudError = error as? CloudOCRError, cloudError.isConsentRequired {
+            return consentRequiredNotice
+        }
         guard let cloudError = error as? CloudOCRError,
-              case let .server(status, message) = cloudError,
+              case let .server(status, message, _) = cloudError,
               status == 429,
               let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines),
               !sentence.isEmpty
@@ -307,5 +382,71 @@ public struct OCRImportView: View {
         )
         legacy.isChecked = item.isSelected
         return legacy
+    }
+}
+
+// MARK: - AI 인식 동의 시트 (문구는 web/src/legal/consentText.ts와 같음, 버전 AppConfig.aiConsentVersion)
+
+enum AIConsentText {
+    static let title = "AI로 영수증을 읽을까요?"
+    static let points: [String] = [
+        "고른 사진과 분류 목록, 오늘 날짜를 Anthropic(미국)의 Claude AI로 보내 내역을 읽어요.",
+        "Anthropic은 이 데이터를 AI 학습에 쓰지 않고, 안전 점검을 위해 최대 30일 보관한 뒤 지워요.",
+        "MoneyCheck 서버는 사진을 저장하지 않아요. 사용량(시각·장수·비용)만 기록해요.",
+        "동의하지 않아도 사진은 이 기기 안에서 읽을 수 있어요. 설정에서 언제든 바꿀 수 있어요."
+    ]
+    static let agree = "동의하고 AI로 읽기"
+    static let decline = "기기 안에서만 읽기"
+}
+
+struct AIConsentSheet: View {
+    let onAgree: () -> Void
+    let onDecline: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(AIConsentText.title)
+                .font(.title3.weight(.bold))
+                .foregroundColor(.primary)
+                .padding(.top, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(AIConsentText.points, id: \.self) { point in
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("•")
+                            Text(point)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.subheadline)
+                        .foregroundColor(.primary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: 10) {
+                Button {
+                    onAgree()
+                } label: {
+                    Text(AIConsentText.agree)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Color.appSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                Button {
+                    onDecline()
+                } label: {
+                    Text(AIConsentText.decline)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.appSecondary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                }
+            }
+        }
+        .padding(24)
+        .presentationDetents([.medium, .large])
     }
 }

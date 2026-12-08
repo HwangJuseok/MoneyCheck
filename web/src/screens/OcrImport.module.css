@@ -396,3 +396,43 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* AI consent sheet (AiConsentDialog) */
+
+.consent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+}
+
+.consentPoints {
+  margin: 0;
+  padding: 14px 16px 14px 32px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.consentPoints li + li {
+  margin-top: 6px;
+}
+
+.consentLink {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.consentLink:hover {
+  text-decoration: underline;
+}
+
+.consentButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
