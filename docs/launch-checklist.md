@@ -235,10 +235,10 @@ select date_trunc('month', usage_day)::date as month,
  order by 1 desc, 2;
 ```
 
-**예정: 사용 정지 계정 자동 정리 크론** — 이번 브랜치(`feature/post-launch-fixes`)에서 "만 14세 미만으로 정정해 7일 정지된 계정"을 매일 정리하는 Vercel 크론을 추가할 예정입니다. 이때 Vercel 환경 변수 **`CRON_SECRET`**(긴 임의 문자열)이 필요하고, **정확한 설정 순서는 그 작업과 함께 `SETUP.md`에 적습니다.** 알아 둘 점([Vercel Cron 관리](https://vercel.com/docs/cron-jobs/manage-cron-jobs), [사용량과 요금](https://vercel.com/docs/cron-jobs/usage-and-pricing)):
+**필수: 사용 정지 계정 자동 정리 크론** — "만 14세 미만"이라고 답해 7일 정지된 기존 계정을 매일 정리하는 Vercel 크론(`/api/cron/purge-suspended`, 매일 KST 03시)이 있습니다. Vercel 환경 변수 **`CRON_SECRET`**(32자 이상 무작위 값, Production)이 **반드시** 있어야 돌아갑니다. 없으면 앱을 다시 열지 않는 정지 계정이 지워지지 않아 처리방침의 "7일 뒤 삭제"를 지키지 못합니다. 설정 순서는 `SETUP.md` 13-10에 있습니다. 알아 둘 점([Vercel Cron 관리](https://vercel.com/docs/cron-jobs/manage-cron-jobs), [사용량과 요금](https://vercel.com/docs/cron-jobs/usage-and-pricing)):
 - Hobby 요금제는 크론을 **하루 1회까지**만 돌릴 수 있고, 정한 시각의 그 시간대 안 아무 때나 실행됩니다.
 - 크론은 **Production 배포에서만** 실행됩니다(Preview에서는 돌지 않음).
-- `CRON_SECRET`이 있으면 Vercel이 `Authorization: Bearer <CRON_SECRET>` 헤더를 붙여 부릅니다. 서버는 이 값이 없거나 다르면 거절하도록 만듭니다.
+- `CRON_SECRET`이 있으면 Vercel이 `Authorization: Bearer <CRON_SECRET>` 헤더를 붙여 부릅니다. 서버는 이 값이 없으면 503, 다르면 401로 거절합니다.
 - Vercel이 Cron Jobs를 새 기능(Schedules, 베타)으로 옮기는 중이라 화면 이름이 바뀔 수 있습니다 [미확인: 이전 일정].
 
 ---

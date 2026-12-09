@@ -316,8 +316,9 @@ describe('child-claim', () => {
     expect(await res.json()).toEqual({ error: '보호자의 허락이 필요해서 가입하지 못했어요. 내 정보는 저장하지 않았어요.', code: 'child_invite_required', accountDeleted: true })
     expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: false, p_source: 'child_claim' }])
     expect(admin.calls('mc_delete_account_data')).toEqual([{ p_user_id: 'child-1', p_owner_deletes_household: OWNER_DELETES_HOUSEHOLD, p_delete_created_rows: DELETE_CREATED_ROWS }])
-    expect(admin.order).toEqual(['mc_child_claim', 'mc_age_suspend', 'mc_delete_account_data', 'deleteUser:child-1'])
-    expect(admin.from).not.toHaveBeenCalled()
+    // The only age-row read is the re-check right before deleting (after mc_age_suspend), never before it.
+    expect(admin.order).toEqual(['mc_child_claim', 'mc_age_suspend', 'age', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.from).toHaveBeenCalledTimes(1)
   })
 
   it('403 + accountDeleted: no code + deleteIfInvalid (mc_age_suspend first, claim is not called)', async () => {
@@ -325,7 +326,7 @@ describe('child-claim', () => {
     const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
     expect(res.status).toBe(403)
     expect(await res.json()).toMatchObject({ code: 'child_invite_required', accountDeleted: true })
-    expect(admin.order).toEqual(['mc_age_suspend', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.order).toEqual(['mc_age_suspend', 'age', 'mc_delete_account_data', 'deleteUser:child-1'])
     expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: true, p_source: 'child_claim' }])
     // A malformed code is treated like no code.
     const admin2 = fakeAdmin()
@@ -471,6 +472,23 @@ describe('child-claim', () => {
       expect(deletionRan(admin)).toBe(false)
     }
     expect(logged()).toContain('42501')
+    expect(logged()).not.toContain('secret')
+  })
+
+  it('not_existing but a 14+ answer landed meanwhile (age re-check) → 409 already_adult, nothing deleted', async () => {
+    const admin = fakeAdmin({ age: { 'child-1': true } })
+    const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: 'already_adult' })
+    expect(deletionRan(admin)).toBe(false)
+  })
+
+  it('not_existing but the age re-check fails → 500 claim_failed, nothing deleted', async () => {
+    const admin = fakeAdmin({ age: { 'child-1': 'error' } })
+    const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
+    expect(res.status).toBe(500)
+    expect(await res.json()).toMatchObject({ code: 'claim_failed' })
+    expect(deletionRan(admin)).toBe(false)
     expect(logged()).not.toContain('secret')
   })
 

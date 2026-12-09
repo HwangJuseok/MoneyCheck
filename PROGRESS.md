@@ -72,12 +72,12 @@
   - [x] M5 마무리 보고. 남은 일: 사용자 배포 후 확인(본인 계정 나이 확인·AI 동의·영수증 1장, 계정 삭제·자녀 가입은 테스트 계정), 문의 이메일 채우기(외부 홍보 전)
 
 - 공개 후 보완 (브랜치 feature/post-launch-fixes, 2026-12-09 시작)
-  - [~] P1 기존 계정 오삭제 방지: 설계 docs/AGE_SUSPENSION_PLAN.md. A(0007, DB 109)·B(서버·크론)·C1(웹)·D(iOS) 완료. 웹 626·빌드·린트. planner 최종 검토 예정
+  - [x] P1 기존 계정 오삭제 방지: 설계 docs/AGE_SUSPENSION_PLAN.md. A(0007, DB 109)·B(서버·크론)·C1(웹)·D(iOS) 완료. planner 최종 검토 MUST 0, SHOULD 3 반영(deleteUser 재시도, 기한 뒤 저장 코드 먼저, 삭제 직전 나이 재확인). 웹 630·DB 109·빌드·린트·tsc 통과
   - [x] P2 문의 이메일: 아직 없음 → '연락처 준비 중' 유지
   - [x] P3 /support 지원 페이지(FAQ 7개, 설정 링크) + 처리방침·약관 7일 정지 문구·정지 기록 항목
-  - [~] P4 스크린샷 목록·문구·데모 캡처 스크립트, SETUP 13-10·계약 문서: E 진행 중
+  - [x] P4 docs/store-screenshots.md(6장 문구·찍는 법·데모 백업), npm run shots:store 시안 12장 생성 확인, SETUP 13-4 현행화·13-10(0007 적용·확인 쿼리·CRON_SECRET 필수), SYNC_CONTRACT §11, CHILD_CONSENT_PLAN §7, README 갱신
   - [x] P5 docs/launch-checklist.md 작성(Google 게시·Resend·Apple·Supabase Pro·정기 점검, 미확인 항목 표시). SETUP 13-4 현행화는 P3·문서 정리 때
-  - [ ] P6 검증·푸시·iOS Actions → (0007이면 사용자 적용 후) 병합·배포·운영 확인
+  - [~] P6 검증 완료 → 푸시·iOS Actions → 사용자에게 0007 적용 안내 후 대기(적용 완료 답을 받기 전에는 main 병합 금지) → 병합·배포·운영 확인
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)

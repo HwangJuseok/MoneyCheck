@@ -571,9 +571,18 @@ export function createChildClaimHandler(deps: ClaimDeps): (request: Request) => 
         if (outcome.status === 'kept') console.warn('[child-claim] mc_suspended_purge kept the account', outcome.reason)
         return failed()
       }
-      case 'not_existing':
+      case 'not_existing': {
+        // mc_age_suspend's lock is released by now: re-read the age row so a 14+ answer given on another
+        // device in the meantime wins (narrows the gap; does not close it completely).
+        try {
+          if ((await ageRow(client, user.id)) === true) return errorBody(409, MESSAGES.alreadyAdult, 'already_adult')
+        } catch {
+          console.warn('[child-claim] age re-check before delete failed')
+          return failed()
+        }
         if (!(await deleteAccount(client, user.id, 'child-claim'))) return failed()
         return errorBody(403, MESSAGES.childInviteRequired, 'child_invite_required', { accountDeleted: true })
+      }
       default:
         console.warn('[child-claim] mc_age_suspend returned an unexpected result')
         return failed()

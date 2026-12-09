@@ -476,8 +476,9 @@ export async function resolveAgeAfterLogin({ rpc, storage, now, claim }: Resolve
     const prefill: AgePrefill | null = stored?.code ? { answer: 'child', code: stored.code, error: null } : null
     clearAgeGate(storage)
     if (!suspension.expired) return { kind: 'suspended', suspension: suspensionOf(suspension), prefill }
-    // The 7 days ran out: the server deletes the account (or answers what it knows now).
-    const result = await claim(null, true, true)
+    // The 7 days ran out: a stored guardian code is tried first (a valid one restores the account as a child
+    // account); otherwise the server deletes the account (or answers what it knows now).
+    const result = await claim(stored?.code ?? null, true, true)
     if (result.ok) return { kind: 'ready', info: await readStatus(rpc, FALLBACK_CHILD) }
     if (result.accountDeleted) return { kind: 'deleted', reason: 'expired' }
     if (result.code === 'already_adult') return { kind: 'ready', info: await readStatus(rpc, FALLBACK_ADULT) }

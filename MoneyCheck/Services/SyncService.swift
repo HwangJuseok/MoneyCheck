@@ -845,14 +845,19 @@ final class SyncService {
 
         if suspension.expired {
             do {
+                // 저장된 보호자 코드가 있으면 먼저 씁니다(유효하면 자녀 계정으로 복구, 아니면 서버가 삭제).
                 let outcome = try await claimChildInvite(
-                    code: nil,
+                    code: childCode,
                     deleteIfInvalid: true,
                     confirmDelete: true,
                     showNoticeInSheet: fromLaunch
                 )
                 // .accountDeleted: 이미 로그아웃·정리하고 만료 안내를 남겼습니다.
-                return outcome == .joined
+                if outcome == .joined {
+                    presentChildIntroIfNeeded()
+                    return true
+                }
+                return false
             } catch let error as ChildClaimError {
                 if error.isAgeSuspended {
                     // claimChildInvite가 정지 상태를 새로 담고 시트를 열었습니다.

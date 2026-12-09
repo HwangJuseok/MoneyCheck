@@ -77,17 +77,18 @@ export async function purgeSuspendedAccount(client: PurgeAdminClient, userId: st
   }
   if (!purged) return { status: 'kept', reason }
 
-  try {
-    const { error } = await client.auth.admin.deleteUser(userId)
-    if (error) {
-      console.warn(`[${tag}] deleteUser failed`, codeOf(error))
-      return { status: 'failed' }
+  // The data is already gone and the age row now says "child", so clients will not call child-claim again:
+  // retry deleteUser once right away instead of leaving it to the next cron run.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const { error } = await client.auth.admin.deleteUser(userId)
+      if (!error) return { status: 'deleted' }
+      console.warn(`[${tag}] deleteUser failed (attempt ${attempt})`, codeOf(error))
+    } catch {
+      console.warn(`[${tag}] deleteUser threw (attempt ${attempt})`)
     }
-  } catch {
-    console.warn(`[${tag}] deleteUser threw`)
-    return { status: 'failed' }
   }
-  return { status: 'deleted' }
+  return { status: 'failed' }
 }
 
 // ---------------------------------------------------------------------------

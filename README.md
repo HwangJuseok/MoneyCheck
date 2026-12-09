@@ -159,7 +159,7 @@
 | 배포 | Vercel | 웹 호스팅 + 서버 함수 `web/api/ocr.ts` |
 | AI 인식 | Claude API (`claude-haiku-5-5`, `@anthropic-ai/sdk`, 구조화 출력) | 영수증·카드 내역 캡처 → 개별 거래 JSON |
 | 대체 인식 | tesseract.js (웹) / Apple Vision (iOS) | AI를 못 쓸 때 기기 안에서 인식 |
-| 테스트·검증 | Vitest(웹 587개) · PGlite(서버 SQL 96개) · Playwright(화면 캡처) · GitHub Actions(iOS 빌드) | |
+| 테스트·검증 | Vitest(웹 630개) · PGlite(서버 SQL 109개) · Playwright(화면 캡처) · GitHub Actions(iOS 빌드) | |
 
 > ℹ️ 서버를 설정하기 전에는 아이폰 앱이 예전처럼 기기 안(SwiftData)에서만 동작합니다. 서버·로그인·AI 키 설정은 [SETUP.md](SETUP.md)를 보세요.
 
@@ -251,7 +251,7 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 
 ### 3-13. 🔐 개인정보 보호와 계정 관리 (약관 · AI 동의 · 계정 삭제)
 
-- **약관 페이지**: 개인정보처리방침([/privacy](https://mnck.vercel.app/privacy))과 이용약관([/terms](https://mnck.vercel.app/terms))은 앱을 띄우지 않고 바로 열리는 공개 페이지입니다(`web/src/legal/`). 본문은 실제 코드가 수집·전송하는 데이터를 근거로 썼고, 로그인 화면·설정·아이폰 앱에서 연결됩니다.
+- **약관 페이지**: 개인정보처리방침([/privacy](https://mnck.vercel.app/privacy))과 이용약관([/terms](https://mnck.vercel.app/terms))은 앱을 띄우지 않고 바로 열리는 공개 페이지입니다(`web/src/legal/`). 본문은 실제 코드가 수집·전송하는 데이터를 근거로 썼고, 로그인 화면·설정·아이폰 앱에서 연결됩니다. 자주 묻는 질문과 문의처는 도움말 페이지([/support](https://mnck.vercel.app/support), `web/src/legal/support.ts`)에 있고, 설정의 '도움말 및 문의'에서 열립니다.
 - **AI 전송 동의**: 영수증 사진을 Anthropic으로 처음 보내기 전에 무엇이 어디로 가는지 보여 주고 동의를 받습니다. 동의 여부와 시각은 서버(`user_consents`, `set_ai_consent`)에 저장해 웹·아이폰이 함께 쓰고, 설정에서 끌 수 있습니다. 동의가 없으면 서버도 AI 인식을 거절(403)하고 기기 안 인식만 씁니다.
 - **계정 삭제**: 설정 → 계정 및 가족 공유 → 계정 삭제에서 '계정 삭제'를 입력하면 서버 함수(`web/api/account-delete.ts`)가 권한을 확인한 뒤 `mc_delete_account_data`로 데이터를 정리하고 로그인 계정을 지웁니다. 가족이 남아 있으면 가계부는 남고 가장 먼저 들어온 가족이 소유자가 되며, 마지막 1명이면 가계부와 모든 내역이 삭제됩니다. AI 사용 기록은 누구의 것인지 알 수 없게 바꿔 비용 통계로만 남깁니다.
 - **Apple 로그인(준비만)**: 아이폰은 Apple 기본 로그인 + Supabase ID 토큰, 웹은 Supabase OAuth로 동작하도록 코드를 넣었고, 탈퇴할 때 Apple 연결 해지(`web/api/_lib/appleAuth.ts`)까지 처리합니다. 유료 Apple Developer 가입 전이라 버튼은 숨겨 두었습니다(웹 `VITE_APPLE_SIGN_IN`, 아이폰 `AppConfig.appleSignInEnabled`). 켜는 방법은 [SETUP.md](SETUP.md) 13장에 있습니다.
@@ -274,7 +274,7 @@ static func budgetPeriod(for targetDate: Date, salaryDayNumber: Int) -> (start: 
 
 - **DB(`supabase/migrations/0005_child_consent.sql`)**: 연령 기록 `user_age_checks`, 동의 진행 상태 `child_links`(`email_pending` → `confirmed` → `active` → `ended`), 가린 주소만 남기는 발송 기록 `notification_log`. 앱이 부르는 함수는 `my_age_status`, `confirm_age_14_plus`, `my_children`, `set_child_ai_consent`, `reissue_child_invite`이고, 동의 요청·확정·가입·철회(`mc_child_consent_request`, `mc_child_consent_confirm`, `mc_child_claim`, `mc_child_end`)는 서버 비밀 키로만 실행됩니다.
 - **확인 링크**: 서버가 32바이트 토큰을 만들어 메일에 넣고 DB에는 sha256 해시만 저장합니다. 같은 링크를 다시 눌러도 `already: true`로 안전하게 끝납니다. 메일 발송 설정 전에는 "확인 메일 발송 대기"로 남고 자녀는 가입할 수 없습니다.
-- **기존 사용자**: 새 버전을 처음 열면 한 번 나이를 묻습니다(웹 `AgeGateScreen.tsx`, 아이폰 `SyncService`의 연령 확인 시트). "만 14세 미만"인데 코드가 없으면 두 번 확인한 뒤에만 계정을 지웁니다(`/api/child-claim`의 `confirmDelete`). 만 14세 이상으로 확인된 계정은 이 과정에서 서버가 절대 지우지 않습니다.
+- **기존 사용자**: 새 버전을 처음 열면 한 번 나이를 묻습니다(웹 `AgeGateScreen.tsx`, 아이폰 `SyncService`의 연령 확인 시트). "만 14세 미만"인데 코드가 없을 때, 방금 만든 새 계정은 바로 지우지만 **이미 쓰던 계정(가계부 구성원이거나 기록이 있음)은 7일 동안 이용을 멈춥니다**(동기화·AI 인식 중지, 데이터는 보관). 정지 화면에서 "잘못 눌렀어요, 만 14세 이상이에요"로 정정하거나 보호자 초대 코드를 넣으면 복구되고, 7일 안에 아무것도 없으면 삭제됩니다. 판정과 정지는 서버(`/api/child-claim` → `mc_age_suspend`)가 하고, 기한이 지난 계정은 매일 KST 03시 Vercel Cron(`/api/cron/purge-suspended`, `CRON_SECRET` 필요)과 앱을 열 때 지웁니다. 정지 중인 사용자는 `is_household_member`에서 빠져 가계부를 읽고 쓸 수 없습니다(`supabase/migrations/0007_age_suspension.sql`, 설계 [docs/AGE_SUSPENSION_PLAN.md](docs/AGE_SUSPENSION_PLAN.md)). 만 14세 이상으로 확인된 계정은 이 과정에서 서버가 절대 지우지 않습니다.
 - **자녀 계정**: 보호자의 가계부 구성원이 되고 처음 한 번 쉬운 말 안내(`ChildIntroNotice.tsx`)가 뜹니다. 초대 코드 만들기·다른 가계부 참여·나가기는 막히고, AI 영수증 인식은 보호자가 켜야 씁니다(서버 `ai_usage_reserve`가 `guardian_ai_consent_required`로 거절). 만 14세가 된 달의 다음 달 1일부터는 본인이 확인해 일반 계정으로 바뀝니다.
 - **철회와 탈퇴**: 보호자가 "동의 철회 및 자녀 계정 삭제"를 하면 자녀 계정이 바로 지워지고 자녀가 적은 내역은 가계부에 남습니다. 동의 중인 자녀가 있는 보호자는 나가기·계정 삭제가 막힙니다(409 `guardian_has_children`). 아이폰의 보호자 메뉴는 웹의 자녀 계정 화면으로 연결합니다.
 - 이메일 확인 링크 방식이 법이 정한 확인 방법에 해당하는지는 공개 전 전문가 검토가 필요합니다([docs/legal-notes.md](docs/legal-notes.md) 5장). 설정 순서는 [SETUP.md](SETUP.md) 13-7, 서버 계약은 [docs/SYNC_CONTRACT.md](docs/SYNC_CONTRACT.md) 9장에 있습니다.
@@ -374,6 +374,7 @@ supabase/migrations/0003_ai_usage.sql # AI 사용량 기록 표·한도 확인/�
 supabase/migrations/0004_account_consent.sql # AI 동의 표·계정 삭제 함수, 마지막 구성원 나가기 시 가계부 삭제
 supabase/migrations/0005_child_consent.sql # 연령 확인·법정대리인 동의·자녀 초대 코드 표와 함수 (0001·0003·0004를 다시 실행하면 이것도 다시)
 supabase/migrations/0006_subscriptions.sql # 가계부 구독·결제 이벤트 표 (결제 플래그를 켜기 전에 적용)
+supabase/migrations/0007_age_suspension.sql # 기존 계정 '만 14세 미만' 답변 시 7일 사용 정지와 기한 후 정리 함수
 web/api/_lib/payments/                # 결제사 공통 인터페이스와 토스·App Store 자리(미구현), 테스트용 mock
 docs/payments-setup.md                # 유료화 행정 절차와 결제 연동·켜는 순서
 web/                                  # 웹 버전 (React + Vite), web/README.md 참고
@@ -386,20 +387,25 @@ web/api/_lib/appleAuth.ts             # Apple 로그인 연결 해지용 서명�
 web/api/child-consent.ts              # 보호자 동의 요청·확인 메일 다시 보내기·동의 철회(자녀 계정 삭제)
 web/api/child-consent-confirm.ts      # 메일의 확인 링크로 동의 확정 → 자녀 초대 코드 발급 (로그인 없음)
 web/api/child-invite-check.ts         # 로그인 전에 자녀 초대 코드 확인 (로그인 없음)
-web/api/child-claim.ts                # 자녀 계정을 보호자의 가계부에 가입 (코드가 없으면 계정 삭제)
+web/api/child-claim.ts                # 자녀 계정을 보호자의 가계부에 가입 (코드가 없으면 새 계정은 삭제, 기존 계정은 7일 정지)
+web/api/cron/purge-suspended.ts       # 7일 정지가 끝난 계정을 매일 정리하는 Vercel Cron (로직: _lib/suspendPurge.ts)
 web/api/_lib/childConsent.ts          # 위 네 서버 함수의 로직과 오류 코드 (테스트: childConsent.test.ts)
 web/api/_lib/notifier.ts              # 보호자 메일 발송(Resend). 키가 없으면 보내지 않고 '발송 대기'
 web/src/data/ageGate.ts               # 로그인 뒤 연령 확인 순서와 저장 키(mc.ageGate, 30분)
 web/src/data/children.ts              # 자녀 계정 목록·AI 동의·초대 코드·동의 요청 호출
 web/src/screens/AgeGateScreen.tsx, AgeQuestion.tsx, ChildIntroNotice.tsx  # 연령 질문, 기존 사용자 연령 확인, 자녀 첫 안내
 web/src/screens/settings/SettingsChildrenPage.tsx, SettingsChildConsentForm.tsx  # 보호자의 자녀 계정 화면과 동의 화면
-web/src/legal/                        # 개인정보처리방침·이용약관 본문과 공개 페이지(/privacy, /terms), AI 동의 문구
+web/src/legal/                        # 개인정보처리방침·이용약관·도움말 본문과 공개 페이지(/privacy, /terms, /support), AI 동의 문구
 web/src/legal/GuardianConfirmPage.tsx # 보호자 확인 링크 공개 페이지(/guardian-confirm), 문구는 guardianConsentText.ts
 web/scripts/apple-client-secret.mjs   # Supabase Apple 로그인용 6개월 서명 키(JWT) 만들기
 web/scripts/model-benchmark.mjs       # 모델별 정확도·비용 실측 도구 (유료 호출, --dry-run 먼저)
+web/scripts/shots-store.mjs           # App Store 스크린샷 시안 캡처 (데모 데이터, npm run shots:store)
 docs/SYNC_CONTRACT.md                 # 아이폰·웹·서버가 공유하는 동기화 규칙
 docs/GROUPS_PLAN.md                   # 그룹 기능 설계서
 docs/CHILD_CONSENT_PLAN.md            # 만 14세 미만 법정대리인 동의 설계서
+docs/AGE_SUSPENSION_PLAN.md           # 기존 계정 7일 사용 정지 설계서
+docs/launch-checklist.md              # 출시 전 외부 설정 체크리스트 (Google·Resend·Apple·Supabase)
+docs/store-screenshots.md             # App Store 스크린샷 화면·문구와 찍는 방법
 docs/model-benchmark.md               # AI 모델 실측 결과와 선택 근거
 docs/monetization-review.md           # 외부 공개·수익화 점검 보고서
 docs/legal-notes.md                   # 약관 작성 근거·출처와 공개 전 확인 목록 (법률 자문 아님)
@@ -550,6 +556,7 @@ open MoneyCheck.xcodeproj
 | 2026-12-08 | 외부 공개 준비: 개인정보처리방침·이용약관 페이지, 영수증 AI 전송 동의(설정에서 철회), 웹·아이폰 계정 삭제, Apple 로그인 코드 준비(유료 가입 후 켬) |
 | 2026-12-08 | 만 14세 미만 가입: 로그인 때 연령 확인, 보호자 동의 + 이메일 확인 링크 → 자녀 초대 코드로 가입, 자녀 AI 인식은 보호자 동의, 동의 철회 시 자녀 계정 삭제(DB 0005, 배포 전) |
 | 2026-12-08 | App Store 제출 준비(개인정보 매니페스트·라벨 답안·심사 체크리스트), 구독 요금제 구조와 결제 연동 뼈대(DB 0006, 기능 꺼짐) |
+| 2026-12-09 | 기존 계정이 실수로 '만 14세 미만'을 골라도 바로 지우지 않고 7일 정지 후 정정·보호자 코드로 복구(DB 0007, 매일 정리 크론), 도움말 페이지 [/support](https://mnck.vercel.app/support), 출시 체크리스트·스크린샷 안내 |
 
 진행 기록과 결정 사항은 [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md)에 있습니다.
 

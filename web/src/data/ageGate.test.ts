@@ -408,6 +408,15 @@ describe('resolveAgeAfterLogin', () => {
     expect(claim).toHaveBeenCalledWith(null, true, true)
   })
 
+  it('suspended + expired + stored guardian code → child-claim tries the code first (valid → ready as child)', async () => {
+    const storage = createMemoryStorage()
+    saveAgeGate(storage, 'child', 'AB12CD34EF', NOW)
+    const rpc = rpcWith({ my_age_status: status('unknown'), my_age_suspension: suspensionRow({ days_left: 0, expired: true }) })
+    const claim = vi.fn(async (): Promise<ClaimResult> => ({ ok: true, householdId: 'h1' }))
+    expect(await resolveAgeAfterLogin({ rpc, storage, now: NOW, claim })).toMatchObject({ kind: 'ready' })
+    expect(claim).toHaveBeenCalledWith('AB12CD34EF', true, true)
+  })
+
   it('suspended + expired but the server could not delete → still suspended', async () => {
     const rpc = rpcWith({ my_age_status: status('unknown'), my_age_suspension: suspensionRow({ days_left: 0, expired: true }) })
     const claim = async (): Promise<ClaimResult> => ({ ok: false, code: 'claim_unavailable', status: 503, accountDeleted: false })

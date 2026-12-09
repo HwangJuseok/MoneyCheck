@@ -94,6 +94,16 @@ describe('purgeSuspendedAccount', () => {
     }
   })
 
+  it('deleteUser fails once then succeeds → deleted (retried right away)', async () => {
+    let n = 0
+    const admin = fakeAdmin({
+      deleteUser: { 'user-1': async () => (++n === 1 ? { error: { code: 'unexpected_failure', message: 'secret' } } : { error: null }) },
+    })
+    expect(await purgeSuspendedAccount(admin.client, 'user-1', 't')).toEqual({ status: 'deleted' })
+    expect(admin.deleteUser).toHaveBeenCalledTimes(2)
+    expect(logged()).not.toContain('secret')
+  })
+
   it('missing function → unavailable; error / throw / odd shape / deleteUser failure → failed', async () => {
     const missing = fakeAdmin({ purge: { 'user-1': async () => ({ data: null, error: { code: 'PGRST202', message: 'secret' } }) } })
     expect(await purgeSuspendedAccount(missing.client, 'user-1', 't')).toEqual({ status: 'unavailable' })
@@ -110,6 +120,7 @@ describe('purgeSuspendedAccount', () => {
     for (const impl of [async () => ({ error: { code: 'unexpected_failure', message: 'secret' } }), async () => Promise.reject(new Error('secret'))]) {
       const admin = fakeAdmin({ deleteUser: { 'user-1': impl } })
       expect(await purgeSuspendedAccount(admin.client, 'user-1', 't')).toEqual({ status: 'failed' })
+      expect(admin.deleteUser).toHaveBeenCalledTimes(2)
     }
     expect(logged()).not.toContain('secret')
     expect(logged()).not.toContain('user-1')
@@ -222,7 +233,8 @@ describe('cron purge-suspended', () => {
     const res = await setup(admin).handler(get())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, due: 5, purged: 2, skipped: 1, failed: 2 })
-    expect(admin.deleteUser.mock.calls.map((c) => c[0])).toEqual(['user-1', 'user-4', 'user-5'])
+    // deleteUser is retried once right away before counting as failed.
+    expect(admin.deleteUser.mock.calls.map((c) => c[0])).toEqual(['user-1', 'user-4', 'user-4', 'user-5'])
     expect(logged()).not.toContain('secret')
     expect(logged()).not.toContain('user-')
   })

@@ -11,7 +11,8 @@
 // 설정 → 수동 백업/복원 → 데이터 복원) and the synthetic receipt images used for the receipt screen.
 //
 // The demo data is adjusted in the page only (demo.ts is not changed): neutral group names, member names
-// and memos, so no child-targeted wording or real names appear in store images.
+// and memos, so no child-targeted wording, real names or brand names appear in the app data. The synthetic
+// receipt images (scripts/lib/ocr-fixtures.mjs) still show store brand names — see docs/store-screenshots.md.
 
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -34,9 +35,9 @@ const DEVICES = [
 ]
 const OCR_IMAGES = ['receipt-cafe', 'card-list-light']
 
-/** Rename data that reads like real people or children (page state only). */
+/** Rename data that reads like real people, children or brands (page state only). */
 const GROUP_NAMES = { 주석: '생활비', 예주: '개인' }
-const MEMOS = { 학원비: '온라인 강의', 용돈: '중고 거래' }
+const MEMOS = { 학원비: '온라인 강의', 용돈: '중고 거래', '이마트 장보기': '장보기', 코스트코: '대형마트 장보기', 넷플릭스: '영상 구독' }
 const MEMBER_NAMES = { 'demo-dad': { displayName: '가족', email: 'family@example.com' } }
 
 /** Width × height of a JPEG (first SOF marker). */

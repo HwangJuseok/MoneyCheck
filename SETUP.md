@@ -417,9 +417,9 @@ select h.id, h.name, h.created_at
 
 ### 13-4. 약관 빈칸 채우기
 
-`web/src/legal/operator.ts`에서 `[채워야 함]`으로 된 두 값을 채우고 배포합니다.
-- `contactEmail`: 문의 이메일
-- `effectiveDate`: 시행일(공개일, 예: `2027-01-15`)
+`web/src/legal/operator.ts`의 두 값은 지금 이렇게 들어가 있습니다(2026-12-09).
+- `contactEmail`: `'연락처 준비 중'` — 문의 이메일이 정해지지 않아 처리방침·약관·`/support`에 이 문구가 보입니다. **이메일을 정하면 이 값을 바꾸고 배포하세요.** 개인정보 보호책임자의 연락처는 법으로 밝혀야 하고, App Store 지원 URL(`https://mnck.vercel.app/support`)도 실제 연락처가 보여야 하므로 외부 홍보·App Store 제출 전에 꼭 채웁니다.
+- `effectiveDate`: `'2026-12-09'` — 시행일(공개일). 처리방침·약관 내용을 바꿔 다시 배포할 때는 그 배포일로 바꿉니다.
 
 그 밖에 공개 전에 확인할 것(사업자 정보, 국외 이전 근거, 법정대리인 확인 방법의 전문가 검토 등)은 `docs/legal-notes.md`의 "3. 공개 전 확인할 것" 목록을 보세요. 처리방침·약관은 초안이며 **법률 자문이 아닙니다.** 공개 전에 전문가 검토를 받으세요.
 
@@ -509,7 +509,7 @@ select h.id, h.name, h.created_at
 
 **기존 사용자에게 보이는 것**: 새 버전을 처음 열면 **모든 기존 사용자**가 "만 14세 이상인가요?"에 한 번 답해야 합니다(웹은 연령 확인 화면, 아이폰은 닫을 수 없는 시트). 답하기 전에는 가계부 화면으로 넘어가지 않습니다. 가족에게 미리 알려 주세요.
 - "네, 만 14세 이상이에요" → 서버에 기록되고 다시 묻지 않습니다.
-- "아니요, 만 14세 미만이에요" → 보호자의 자녀 초대 코드를 넣어야 합니다. **"코드가 없어요"를 두 번 확인하면 그 계정은 지워집니다**(혼자 쓰던 가계부면 가계부와 내역도 함께 삭제). 잘못 누르지 않도록 알려 주세요.
+- "아니요, 만 14세 미만이에요" → 보호자의 자녀 초대 코드를 넣어야 합니다. 0007을 적용한 뒤에는 기존 계정이 **"코드가 없어요"를 확인하면 가계부가 7일 동안 멈추고**, 그 안에 풀지 않으면 계정이 지워집니다(13-10). 방금 가입해서 쓰던 내용이 없는 계정은 바로 지워집니다. 잘못 누르지 않도록 알려 주세요.
 - 서버에 연결하지 못하면 이번 실행은 그냥 넘어가고 다음에 다시 묻습니다.
 
 **확인 쿼리** (SQL Editor, 모두 읽기만)
@@ -799,3 +799,154 @@ select public.mc_subscription_for_user('<가족 중 한 명의 user id>'::uuid);
 - 켠 뒤 웹 **설정 → 요금제**에서 "플러스 이용 중"이 보이면 정상입니다.
 
 플래그를 켜는 전체 순서(유료 약관·환불·사업자 정보 표시, 테스트 결제)는 `docs/payments-setup.md` 9장을 따릅니다.
+
+### 13-10. 나이 확인 7일 정지(0007)
+
+이 버전에 들어간 것(설계 `docs/AGE_SUSPENSION_PLAN.md`, 계약 `docs/SYNC_CONTRACT.md` §11):
+- **기존 계정**(가계부 구성원이거나 직접 쓴 내역이 있는 계정)이 나이 확인에서 "만 14세 미만"을 고르고 보호자 초대 코드 없이 계속하면, 바로 지우지 않고 **가계부를 7일 동안 멈춥니다**. 내역은 그대로 두고, 멈춘 동안에는 가계부를 보거나 고칠 수 없습니다.
+- 7일 안에 "잘못 눌렀어요, 만 14세 이상이에요" 또는 보호자 초대 코드를 넣으면 다시 씁니다. 7일이 지나면 계정을 지웁니다(매일 새벽 Vercel Cron, 또는 그 사용자가 앱을 열 때).
+- 방금 가입해서 쓰던 내용이 없는 계정은 지금처럼 바로 지웁니다.
+
+**적용 순서** (꼭 지키세요)
+
+1. 0006까지 적용돼 있는지 확인합니다(13-9). 0007은 0005·0004의 함수를 씁니다.
+2. Supabase → **SQL Editor** → `supabase/migrations/0007_age_suspension.sql` **전체**를 붙여 넣고 **Run**. 다시 실행해도 안전합니다. 옛 코드와 함께 있어도 아무도 정지되지 않으므로 **배포보다 먼저** 실행합니다.
+3. 아래 확인 쿼리로 표·함수·권한을 확인합니다.
+4. 새 코드를 main에 올려 배포합니다(웹과 서버 `/api`가 함께 나감).
+5. 아래 "CRON_SECRET 설정"대로 Vercel에 값을 넣고 **Redeploy** 합니다.
+6. 아이폰 앱 새 버전을 빌드해 설치합니다.
+
+순서가 틀리면 생기는 일:
+- 2번 전에 4번을 하면: 삭제는 일어나지 않지만(서버가 503 `claim_unavailable`), 그동안 연령 확인 화면의 "코드가 없어요"가 동작하지 않습니다. cron도 503(`purge_unavailable`)입니다.
+- 5번을 빼먹으면: cron이 503(`cron_unconfigured`)으로 아무것도 지우지 않습니다. 기한이 지난 계정은 그 사용자가 앱을 열 때만 지워집니다.
+
+> 0007은 0001의 `is_household_member`를 같은 이름으로 다시 정의합니다. 나중에 `0001_init.sql`을 다시 실행했다면 0004 → 0005 → **0007**을 다시 실행하세요(그러지 않으면 정지된 계정도 가계부를 볼 수 있음). 0002~0006만 다시 실행했다면 0007을 다시 실행할 필요는 없습니다(다시 실행해도 안전).
+
+**확인 쿼리** (SQL Editor, 모두 읽기만)
+
+```sql
+-- 1) 정지 표: true
+select to_regclass('public.user_age_suspensions') is not null as user_age_suspensions;
+
+-- 2) RLS가 켜져 있는지: true
+select relrowsecurity from pg_class
+ where relnamespace = 'public'::regnamespace and relname = 'user_age_suspensions';
+
+-- 3) 정책과 표 권한(anon·authenticated): 둘 다 0줄
+select policyname from pg_policies where tablename = 'user_age_suspensions';
+select grantee, privilege_type
+  from information_schema.role_table_grants
+ where table_schema = 'public' and table_name = 'user_age_suspensions'
+   and grantee in ('anon', 'authenticated');
+
+-- 4) 실시간 발행에 들어가지 않았는지: 0줄
+select tablename from pg_publication_tables
+ where pubname = 'supabase_realtime' and tablename = 'user_age_suspensions';
+
+-- 5) 함수와 실행 권한: 6줄
+select p.proname,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute')  as service_role
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_age_suspension', 'is_household_member', 'mc_is_suspended',
+                     'mc_age_suspend', 'mc_suspended_due', 'mc_suspended_purge')
+ order by 1;
+
+-- 6) is_household_member가 0007 버전인지(정지 확인이 들어 있는지): true
+select pg_get_functiondef('public.is_household_member(uuid)'::regprocedure) like '%mc_is_suspended%' as has_suspension_check;
+```
+
+5)의 기대값:
+
+| 함수 | anon | authenticated | service_role |
+|---|---|---|---|
+| `my_age_suspension` | false | **true** | true |
+| `is_household_member` | false | **true** (그대로 로그인 사용자가 써야 함) | true |
+| `mc_is_suspended`, `mc_age_suspend`, `mc_suspended_due`, `mc_suspended_purge` | false | **false** | true |
+
+`authenticated`가 표와 다르거나(특히 `mc_*`가 true, 또는 `is_household_member`가 false), 3)·4)에 줄이 나오거나, 6)이 false면 0007을 다시 실행하세요. `is_household_member`가 false로 나오면 **모든 사용자가 가계부를 못 보게 되므로** 바로 0007을 다시 실행합니다.
+
+**CRON_SECRET 설정** (기한이 지난 계정을 매일 지우는 Vercel Cron용, **필수**)
+
+> 꼭 넣어야 합니다. 없으면 7일이 지난 계정이 그 사용자가 앱을 다시 열 때만 지워지고, 앱을 다시 열지 않는 계정은 계속 남아서 처리방침 §8의 "7일 뒤 삭제"를 지키지 못합니다.
+
+1. 32자 이상의 무작위 값을 만듭니다. 영문·숫자만 쓰고 줄바꿈·특수문자는 넣지 마세요. 예(내 컴퓨터 터미널, 결과는 화면에만 나옴):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+   ```
+   48자짜리 영문·숫자가 나옵니다. 이 값은 비밀값입니다. 저장소·문서·채팅에 적지 마세요.
+2. Vercel → 프로젝트 → **Settings → Environment Variables** → **Add**: 이름 `CRON_SECRET`, 값은 1번 값(앞뒤 공백·줄바꿈 없이), 환경은 **Production**만 체크 → **Save**.
+3. **Deployments** → 가장 최근 Production 배포 → **⋯ → Redeploy**. 환경 변수는 새 배포부터 적용됩니다.
+4. **Settings → Cron Jobs**(또는 프로젝트의 Cron Jobs 화면)에 `/api/cron/purge-suspended`, `0 18 * * *`가 보이면 등록된 것입니다. Vercel이 호출할 때 `Authorization: Bearer <CRON_SECRET>`을 자동으로 붙입니다.
+
+알아 둘 것:
+- 일정은 UTC 18시 = **한국 시각 새벽 3시**입니다. **Hobby(무료) 요금제의 cron은 하루 한 번만** 돌고, 정해진 시각의 **그 한 시간 안 어느 때**에 실행됩니다(정각이 아님).
+- cron은 **Production 배포에서만** 돕니다. Preview 배포에는 넣지 않아도 됩니다.
+- 16자보다 짧으면 설정되지 않은 것으로 보고 503(`cron_unconfigured`)을 돌려주며 아무것도 지우지 않습니다.
+- 한 번에 20명까지, 45초가 지나면 남은 사람은 다음 날로 넘깁니다. 응답과 로그에는 사용자 id를 남기지 않습니다.
+- cron으로 지운 계정이 Apple 로그인을 썼다면 Apple 토큰은 해지되지 않습니다(남은 과제).
+
+**운영 쿼리** (SQL Editor)
+
+(a) 기한이 지나 지워야 할 계정 수 확인. 이 함수는 연령 확인이 끝나 이미 풀린 정지 행을 정리(삭제)하므로 완전한 읽기 전용은 아니지만, 계정·내역은 건드리지 않습니다.
+
+```sql
+select public.mc_suspended_due();   -- {"user_ids": [...]}  기한이 지난 정지 계정
+```
+
+(b) 정지된 계정 보기(읽기만):
+
+```sql
+select s.user_id, u.email, s.suspended_at, s.delete_after,
+       greatest(0, ceil(extract(epoch from (s.delete_after - now())) / 86400))::int as days_left,
+       a.is_14_plus, a.source,
+       public.mc_is_suspended(s.user_id) as still_suspended   -- false면 이미 풀린 정지(다음 cron 때 정리)
+  from public.user_age_suspensions s
+  join auth.users u on u.id = s.user_id
+  left join public.user_age_checks a on a.user_id = s.user_id
+ order by s.delete_after;
+```
+
+- `still_suspended`가 true이고 `days_left`가 0이면 다음 cron(또는 그 사용자가 앱을 열 때)에 지워집니다.
+- 정지 행을 SQL로 직접 지우거나 `auth.users`를 직접 지우지 마세요. 사용자가 잘못 골랐다고 연락해 오면 본인이 앱의 정지 화면에서 "잘못 눌렀어요, 만 14세 이상이에요"를 누르게 합니다.
+
+(c) cron 수동 실행(바로 정리하고 싶을 때). 비밀값을 명령에 직접 적지 말고, 화면에 보이지 않게 입력받아 씁니다. `<vercel-domain>`은 Production 주소(예: `mnck.vercel.app`)입니다.
+
+Git Bash·macOS 터미널:
+```bash
+read -rs CRON_SECRET   # 값을 붙여 넣고 Enter (화면에 표시되지 않음)
+curl -sS -H "Authorization: Bearer $CRON_SECRET" https://<vercel-domain>/api/cron/purge-suspended
+unset CRON_SECRET
+```
+
+Windows PowerShell:
+```powershell
+$s = Read-Host "CRON_SECRET" -AsSecureString
+$v = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+curl.exe -sS -H "Authorization: Bearer $v" https://<vercel-domain>/api/cron/purge-suspended
+Remove-Variable s, v
+```
+
+응답:
+- `{"ok":true,"due":N,"purged":N,"skipped":N,"failed":N}` → 정상. `failed`가 계속 1 이상이면 Vercel → **Logs**에서 `/api/cron/purge-suspended`를 확인합니다(정지 행은 남아 있어 다음 실행에서 다시 시도).
+- 401 → 값이 Vercel의 `CRON_SECRET`과 다릅니다. 503 `cron_unconfigured` → 값이 없거나 16자 미만이거나 Redeploy 전입니다. 503 `purge_unavailable` → 0007 미적용 또는 `SUPABASE_SECRET_KEY` 없음.
+
+**배포 후 시험** (**테스트용 계정으로만**. 마지막 단계에서 계정이 실제로 삭제됩니다)
+
+준비: 테스트 계정 A(가계부 소유자), 테스트 계정 B. B는 "기존 계정"이어야 정지됩니다(가계부가 없는 새 계정은 바로 삭제).
+1. A로 로그인("네, 만 14세 이상이에요") → 가계부 만들기 → 초대 코드 발급. B로 로그인("네, 만 14세 이상이에요") → A의 초대 코드로 참여 → 내역 몇 개 입력 → 로그아웃.
+2. 나이 질문을 다시 받도록 **B의 연령 행만** 지웁니다(테스트 계정에만).
+   ```sql
+   delete from public.user_age_checks where user_id = '<B user id>';
+   ```
+3. 새 시크릿 창에서 B로 로그인하면 나이 질문이 나옵니다 → "아니요, 만 14세 미만이에요" → "코드가 없어요" → "코드 없이 계속할까요?" → **확인했어요** → "나이 확인이 필요해요" 화면과 "7일 뒤 삭제돼요"가 보이면 정상입니다. (b) 쿼리에 B가 `still_suspended = true`로 나오고, A의 화면에는 B가 적은 내역이 그대로 있습니다.
+4. 복구 확인: "잘못 눌렀어요, 만 14세 이상이에요" → 가계부가 다시 열리고 내역이 그대로인지 확인합니다. (b)에서 `still_suspended`가 false가 됩니다.
+5. 만료 삭제 확인(선택): 2번(연령 행 삭제)과 3번을 다시 한 뒤 기한을 앞당기고 (c)로 cron을 부릅니다.
+   ```sql
+   update public.user_age_suspensions set delete_after = now() - interval '1 minute'
+    where user_id = '<B user id>';   -- 테스트 계정만
+   ```
+   응답의 `purged`가 1이고 **Authentication → Users**에서 B가 사라지면 정상입니다. cron 대신 B로 앱을 열면 "나이 확인 기간 7일이 지나서 계정을 지웠어요."가 나와야 합니다.

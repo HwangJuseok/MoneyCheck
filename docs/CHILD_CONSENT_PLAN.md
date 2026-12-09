@@ -89,3 +89,12 @@ N1 동의 먼저 가입 나중 / N2 통지 기록은 가린 이메일 / N3 철�
 4. **연령 선택 저장 30분**: 웹 `mc.ageGate.at`(ms)에 더해 iOS도 `mc.ageGate.at`(초)을 저장하고 30분이 지나면 버리고 연령 확인 화면으로 다시 물음. 웹은 `mc.ageStatus` 캐시로 빠르게 시작.
 - **`notification_log.user_id`는 on delete cascade**: 보호자 계정을 지우면 그 사람의 발송 기록도 지움. 다시 실행할 때도 외래 키를 지우고 cascade로 다시 만듦.
 - 작은 차이: `/api/child-consent-confirm` maxDuration은 30(§2의 15에서 바꿈). `mc_child_consent_request`의 `invalid_birth_ym`과 생년월 형식·미래 오류는 400 `bad_request`.
+
+## 7. 기존 계정 7일 정지(0007)
+2026-12-09 결정(DECISIONS.md): 기존 계정이 나이 확인에서 '만 14세 미만'을 고르고 유효한 보호자 초대 코드가 없으면 **바로 지우지 않고 7일 정지**합니다. 설계는 `docs/AGE_SUSPENSION_PLAN.md`, 계약은 `docs/SYNC_CONTRACT.md` §11, 적용·운영은 `SETUP.md` 13-10. 6-1(`confirmDelete`)의 "기존 구성원은 두 번 확인 뒤 삭제"를 아래로 바꿉니다.
+1. **누가 정지되나**: 기존 계정 = 가계부 구성원이거나, 가계부를 만들었거나, 데이터 표 8개에 직접 쓴 행이 있는 계정. 신규 가입자(소속·기록 없음)는 지금처럼 바로 삭제합니다. 판정과 정지는 서버(`/api/child-claim` → `mc_age_suspend`)만 합니다.
+2. **확인은 한 번**: "코드가 없어요" → 확인 창 "코드 없이 계속할까요?"(버튼 "확인했어요") 한 번. 옛 클라이언트의 `confirmDelete:true`도 기존 계정이면 자동으로 정지가 됩니다.
+3. **정지 중**: 새 표 `user_age_suspensions`에 행이 있고 연령 행이 없으면 유효한 정지입니다. `is_household_member`가 false가 되어 가계부 데이터를 보거나 고칠 수 없고, 화면은 "나이 확인이 필요해요"(남은 날 `N일 뒤 삭제돼요`)만 보입니다. 내역은 지우지 않습니다. 연령 행을 넣지 않으므로 옛 클라이언트는 나이 질문을 다시 띄웁니다.
+4. **풀기(7일 안)**: "잘못 눌렀어요, 만 14세 이상이에요" → `confirm_age_14_plus`, 또는 "보호자 초대 코드 넣기" → `mc_child_claim`. 연령 행이 생기면 정지는 저절로 무효가 됩니다(0005 함수는 고치지 않음).
+5. **7일 뒤**: 매일 KST 03시 Vercel Cron(`/api/cron/purge-suspended`, `CRON_SECRET` 필요)이 기한 지난 계정을 `mc_suspended_purge` → `deleteUser`로 지웁니다. cron이 없거나 늦어도 사용자가 앱을 열면 그 자리에서 지우고 "나이 확인 기간 7일이 지나서 계정을 지웠어요."를 보여 줍니다. 14세 이상으로 확인된 계정은 어떤 경우에도 지우지 않습니다.
+6. **남은 위험**: 정지 중에도 직접 API 호출로 `my_household`(읽기)·`leave_household`·`create_invite_code`·`set_ai_consent`는 됩니다(화면에서는 닿지 않음). cron 삭제는 Apple 토큰을 해지하지 못합니다. Hobby cron은 하루 1번이고 시각이 정확하지 않습니다.
