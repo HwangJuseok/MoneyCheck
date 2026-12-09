@@ -67,8 +67,8 @@
 - 야간 작업 마무리 (2026-12-09)
   - [x] M1 빈칸: 시행일 2026-12-09(배포일), 문의 이메일은 미정 → '연락처 준비 중' 표시(외부 홍보 전 필수), Supabase 지역 Tokyo → 처리방침 수정
   - [x] M2 임시 결정 29건 확정(iPad 지원 유지 외 추천안). 브랜치별 반영: launch-readiness d84f044, app-store-prep 문서, subscription-plans 기록
-  - [~] M3 마이그레이션 안내 파일 전송·폰 알림 완료(scratchpad/migration-runbook-2026-12-09.md) → 사용자 적용 완료 답변 대기
-  - [ ] M4 main 병합(launch-readiness → app-store-prep → subscription-plans), 플래그 꺼짐 확인, 푸시, iOS Actions·Vercel Production 확인, 공개 페이지·API 401 확인
+  - [x] M3 사용자가 0004 → 0005 → 0006 적용·확인 쿼리 정상(2026-12-09)
+  - [~] M4 main 병합 완료(fast-forward, 웹 587·DB 96·빌드·린트), 푸시 → iOS Actions·Vercel Production·운영 확인 중
   - [ ] M5 마무리 보고
 
 ## 다음 할 일 (사용자 확인 필요)
