@@ -16,7 +16,7 @@ export interface LegalSection {
 
 export interface LegalDoc {
   title: string
-  /** yyyy-MM-dd or a "[채워야 함]" placeholder */
+  /** yyyy-MM-dd */
   effectiveDate: string
   intro?: string
   sections: LegalSection[]
