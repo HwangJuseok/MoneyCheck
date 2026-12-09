@@ -77,7 +77,8 @@
   - [x] P3 /support 지원 페이지(FAQ 7개, 설정 링크) + 처리방침·약관 7일 정지 문구·정지 기록 항목
   - [x] P4 docs/store-screenshots.md(6장 문구·찍는 법·데모 백업), npm run shots:store 시안 12장 생성 확인, SETUP 13-4 현행화·13-10(0007 적용·확인 쿼리·CRON_SECRET 필수), SYNC_CONTRACT §11, CHILD_CONSENT_PLAN §7, README 갱신
   - [x] P5 docs/launch-checklist.md 작성(Google 게시·Resend·Apple·Supabase Pro·정기 점검, 미확인 항목 표시). SETUP 13-4 현행화는 P3·문서 정리 때
-  - [~] P6 검증 완료, 379ccb5 푸시, iOS Actions 48202374443 BUILD SUCCEEDED(Swift 경고 0), 0007 안내 전송 → 사용자 0007 적용·확인 쿼리 정상·CRON_SECRET(Production) 설정 완료(2026-12-09) → main 병합 → 사용자에게 0007 적용 안내 후 대기(적용 완료 답을 받기 전에는 main 병합 금지) → 병합·배포·운영 확인
+  - [x] P6 0007 사용자 적용·확인 정상, CRON_SECRET 설정 → main 56519ae 배포. iOS Actions 48204968368 BUILD SUCCEEDED(Swift 경고 0). 운영 확인: /, /support, /privacy, /terms 200 / billing·billing-webhook POST 404 payments_disabled / child-claim·ocr·account-delete·child-consent 401 / cron 인증 없음·틀린 값 401(CRON_SECRET 설정됨, 없으면 503) / child-invite-check 200 / 배포 번들에 정지 화면·도움말·'연락처 준비 중'·처리방침 7일 정지 문구 확인
+  - [x] P7 마무리 보고. 남은 일: 문의 이메일, Google 게시·도메인, Resend 도메인, Apple Developer, Supabase Pro, 법률 검토, 웹 데모 이름(demo.ts) 정리, 테스트 계정으로 오클릭 흐름 확인
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
