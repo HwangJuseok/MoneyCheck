@@ -1,5 +1,40 @@
 # PROGRESS
 
+## ▶ 이어서 할 때 여기부터 (2026-12-09 기준)
+
+### 지금 상태
+- **진행 중인 작업 없음.** 모든 작업이 main(6a43afe)에 병합·배포됐습니다. 작업 트리는 깨끗하고, feature 브랜치는 모두 main에 들어갔습니다.
+- 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0007 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
+- 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
+- 테스트 기준: 웹 630, DB(PGlite) 109, iOS는 GitHub Actions 빌드(최근 48204968368 성공, Swift 경고 0).
+
+### 새 작업 시작하는 법
+1. `git checkout main && git pull` → `git checkout -b feature/<이름>`
+2. 검증 명령 (PowerShell에서 실행. Git Bash에서는 vitest가 가끔 실행기를 못 찾음):
+   - 웹: `cd web; npx vitest run; npm run lint; npx tsc -b; npm run build`
+   - DB: `cd supabase; npx vitest run`
+   - iOS: 브랜치를 푸시하면 `.github/workflows/ios-build.yml`이 시뮬레이터 빌드(로컬은 Windows라 컴파일 불가)
+3. 끝나면 PROGRESS.md·DECISIONS.md 갱신 → 브랜치 푸시 → iOS Actions 확인 → main fast-forward 병합·푸시 → 운영 확인
+
+### 지켜야 할 규칙 (사용자 지시)
+- DB 변경은 새 마이그레이션 파일(다음 번호 **0008**)로만 만듭니다. 운영 DB 적용은 **사용자가 직접** 합니다. 실행할 파일과 확인 쿼리(하나씩 실행하라는 안내 포함)를 보내고, 사용자가 "적용 완료"라고 답하기 전에는 main에 병합하지 않습니다. DB 변경이 없으면 테스트 통과 후 바로 병합·배포해도 됩니다.
+- 유료 API 호출, 실제 결제 키, 외부 서비스 가입·설정 변경은 하지 않습니다(사용자에게 클릭 단위로 안내만). `web/.env.local` 등 키 파일 내용은 출력·커밋하지 않습니다.
+- 사용자는 Supabase·Vercel 화면 조작에 익숙하지 않습니다. 설정 안내는 메뉴 이름까지 단계별로 씁니다.
+
+### 다음 할 일 (우선순위 순)
+1. **[사용자 확인]** 테스트 계정으로 오클릭 흐름: 가계부 만들기 → 나이 확인 "만 14세 미만" → "코드가 없어요" → "확인했어요" → 정지 화면 → "잘못 눌렀어요, 만 14세 이상이에요" → 가계부 복구. 본인 계정으로 AI 동의·영수증 1장 → Supabase `ai_usage`에 success 행 확인.
+2. **[사용자 결정 → 바로 구현 가능]** 문의 이메일 정하기. 받으면 `web/src/legal/operator.ts`의 `contactEmail`만 바꾸고 `web/src/legal/legal.test.tsx` 기대값 확인 → 테스트 → 배포(DB 변경 없음). App Store 지원 URL(/support)과 처리방침 보호책임자 연락처 요건이 이것으로 채워집니다. SETUP 13-4, docs/app-store-submission.md의 해당 줄도 갱신.
+3. **[바로 가능, 사용자 결정 불필요]** 공개 웹 데모 이름 정리: `web/src/data/demo.ts`의 실명처럼 보이는 그룹 이름(주석·예주), '아빠', 학원비·용돈·실제 상호 메모를 중립 문구로(스크린샷 시안 스크립트 `web/scripts/shots-store.mjs`의 이름 바꾸기와 맞추면 그 치환 코드를 지울 수 있음). 데모 관련 테스트 같이 확인.
+4. **[사용자, 외부 설정]** `docs/launch-checklist.md` 순서대로: Google OAuth 앱 게시·도메인 확인, Resend 도메인(보호자 확인 메일), Apple Developer 가입(유료), Supabase Pro 전환 검토.
+5. **[Apple Developer 가입 뒤]** SETUP.md 13-5로 Apple 로그인 켜기(+ 7일 정지 만료 삭제 크론에서 Apple 토큰 해지가 빠져 있으니 함께 보완), TestFlight, 맥 시뮬레이터에서 최종 스크린샷(`docs/store-screenshots.md`), App Store 제출(`docs/app-store-submission.md`).
+6. **[나중, 사용자 결정 필요]** 결제 켜기: `docs/SUBSCRIPTION_PLAN.md`, `docs/payments-setup.md`. 가격(4,900원/49,000원)·한도(30/200장) 사용자 확정 필요.
+7. **[알려진 작은 빈틈]** 정지 중 사용자가 API를 직접 부르면 `my_household` 읽기·`leave_household`·`create_invite_code`·`set_ai_consent`가 막히지 않음(화면에서는 닿지 않음, DECISIONS 기록). 크론은 한 번에 20명이라 계속 실패하는 계정이 쌓이면 뒤가 밀림. 처리방침·약관·보호자 동의 방식 전문가 검토. 실기기 확인(SwiftData 마이그레이션, 아이폰 Google 로그인, 아이폰↔웹 동기화). Supabase 공개 키 저장소 커밋 여부 결정.
+8. README 숫자(테스트 수 등)를 바꾸면 프로필 저장소 HwangJuseok/HwangJuseok 카드(`scripts/build_assets.py`)도 고쳐야 한다고 사용자에게 알립니다. 2026-12-09에 웹 587→630, DB 96→109로 바뀐 것은 이미 알렸습니다.
+
+참고 문서: 설정 전체 `SETUP.md`, 동기화·서버 계약 `docs/SYNC_CONTRACT.md`, 나이 확인 `docs/CHILD_CONSENT_PLAN.md`·`docs/AGE_SUSPENSION_PLAN.md`, 결정 기록 `DECISIONS.md`. 스크린샷 시안은 임시 폴더라 지워질 수 있으니 필요하면 `SHOTS_DIR=<폴더> npm run shots:store`로 다시 만듭니다.
+
+---
+
 ## 끝난 단계
 - 저장소 클론, 전체 코드 검토 (SwiftUI + SwiftData iOS 앱, Swift 파일 24개)
 - 사용자 결정 수집 (DECISIONS.md Q1~Q7)
@@ -31,7 +66,7 @@
 
 - 공개·수익화 점검 보고서 완료(2026-12-08): docs/monetization-review.md
 
-## 진행 중
+## 단계별 기록 (모두 끝남, 2026-12-08~09)
 - AI 비용 안전장치 + 모델 실측 (보고서 "다음에 할 작업" 1번·4번, 2026-12-08 시작)
   - [x] P0 계획(planner) — 설계는 DECISIONS.md "AI 비용 안전장치" 참고
   - [x] C1 사용량 기록 테이블·RLS 마이그레이션(0003) 작성(서버 테스트 39 통과) — 실제 DB 적용은 사용자 승인 후
@@ -45,8 +80,7 @@
   - [x] D2 feature 브랜치 푸시(1b130b7) · Vercel Preview 성공(Vercel 인증 보호라 외부 호출 불가) · iOS Actions 48034591073 BUILD SUCCEEDED(기존 deprecated 경고만)
   - [x] D3 원격 main의 README 형식 정리 커밋(ffbbab9) 병합, README에 이번 변경 반영, main 푸시(4fd0f06), Vercel Production 성공, 운영 /api/ocr 응답(401/405)과 새 안내 문구 번들 확인
   - [x] D4 main iOS 빌드(48035143070) 성공. 남은 확인(사용자): 로그인 상태 실제 인식 1건 → ai_usage에 success·claude-haiku-5-5·토큰·비용 기록, RLS 정책 SQL 확인
-- 다음 후보(사용자 결정): 약관·처리방침 + AI 전송 동의 → 회원 탈퇴 → Apple 로그인 (docs/monetization-review.md "다음에 할 작업" 2·3·9번)
-  - (이전 메모) 배포 대기: 커밋 ee55ee0(브랜치 feature/ai-usage-limits, 푸시 안 함). 사용자가 ① Supabase SQL Editor에서 0003 실행 ② Vercel에 SUPABASE_SECRET_KEY 등록(기존 CLAUDE_OCR_MODEL/EFFORT 있으면 삭제)을 마치면 → main에 병합·푸시(자동 배포) → ai_usage에 success 행 확인
+- (다음 후보였던 약관·AI 동의·회원 탈퇴·Apple 로그인 준비는 아래 '외부 공개 준비'에서 끝남)
 
 - 외부 공개 준비 (브랜치 feature/launch-readiness, 2026-12-08 시작, 커밋까지만·푸시는 승인 후)
   - [x] L0 계획(planner) + 사용자 결정 Q23~Q29(DECISIONS.md). 구현 T1 SQL·T2 서버·T3 웹·T4 iOS 병렬 진행 중
@@ -55,7 +89,7 @@
   - [x] L3 Apple 로그인 코드 준비(웹 VITE_APPLE_SIGN_IN, iOS AppConfig.appleSignInEnabled로 숨김, 권한 파일 미연결). 켜는 절차 SETUP.md 13-5(유료 가입 후)
   - [x] L4 영수증 AI 동의(웹·iOS·서버 확인·DB). 웹 테스트 391, DB 64
   - [x] L5 최종 검토 반영(MUST 2·SHOULD 5). DB 65·웹 395 테스트, 빌드·린트 통과. iOS 컴파일 미검증 → 푸시 후 Actions
-  - [ ] L6 사용자 승인 후 푸시 → iOS Actions 확인 → 0004 적용(사용자) → main 병합·배포
+  - [x] L6 푸시·iOS Actions 확인, 0004 적용(사용자), main 병합·배포(야간 작업 마무리 M3·M4에서 함께 완료)
 
 - 야간 무인 작업 (2026-12-08 밤 시작, 선택 창 없이 진행, 임시 결정은 DECISIONS.md "[야간 임시 결정 — 아침 확인 필요]")
   - 금지: main 병합·푸시, 운영 DB 적용, 유료 API·결제 키·외부 서비스 설정, 삭제·강제 푸시. 0004는 고치지 않고 0005부터
@@ -80,10 +114,8 @@
   - [x] P6 0007 사용자 적용·확인 정상, CRON_SECRET 설정 → main 56519ae 배포. iOS Actions 48204968368 BUILD SUCCEEDED(Swift 경고 0). 운영 확인: /, /support, /privacy, /terms 200 / billing·billing-webhook POST 404 payments_disabled / child-claim·ocr·account-delete·child-consent 401 / cron 인증 없음·틀린 값 401(CRON_SECRET 설정됨, 없으면 503) / child-invite-check 200 / 배포 번들에 정지 화면·도움말·'연락처 준비 중'·처리방침 7일 정지 문구 확인
   - [x] P7 마무리 보고. 남은 일: 문의 이메일, Google 게시·도메인, Resend 도메인, Apple Developer, Supabase Pro, 법률 검토, 웹 데모 이름(demo.ts) 정리, 테스트 계정으로 오클릭 흐름 확인
 
-## 다음 할 일 (사용자 확인 필요)
-- (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
-- (완료) Supabase 프로젝트·SQL·Google 로그인 설정 확인(권한 차단 정상, google 활성화), web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합
-- (완료) Vercel 배포: https://mnck.vercel.app (로그인 화면·아이콘·보안 헤더·환경 변수 반영 확인)
-1. Supabase Site URL·Redirect URLs에 Vercel 주소 추가 → 로그인 확인. 아이폰은 SupabaseConfig.swift에 값 넣고 Mac에서 빌드(키 넣은 파일은 커밋 금지)
-2. 실기기 확인: SwiftData 마이그레이션(업데이트 전 수동 백업), 아이폰 Google 로그인, 아이폰↔웹 동기화, 반복 내역, 계정 전환, 웹 OCR 첫 다운로드
-3. Supabase 공개 키를 저장소에 커밋할지 결정
+## 초기 설정 메모 (예전 '다음 할 일', 남은 항목은 맨 위 목록 7번으로 옮김)
+- (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6)
+- (완료) Supabase 프로젝트·SQL·Google 로그인 설정, web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합
+- (완료) Vercel 배포: https://mnck.vercel.app
+- (완료) Supabase Site URL·Redirect URLs에 Vercel 주소(운영 로그인 동작). 아이폰은 SupabaseConfig.swift에 값 넣고 Mac에서 빌드(키 넣은 파일은 커밋 금지)
