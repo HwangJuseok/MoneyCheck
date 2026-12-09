@@ -57,12 +57,12 @@
 
 ## 4. 판단이 필요했던 부분 (사용자 확인 권장)
 
-### 4-1. 영수증 사진: "수집, 사용자에게 연결됨" [야간 임시 결정 — 아침 확인 필요]
+### 4-1. 영수증 사진: "수집, 사용자에게 연결됨" [확정 2026-12-09]
 - **수집으로 본 이유:** 운영자 서버는 저장하지 않지만 Anthropic이 안전 점검을 위해 최대 30일 보관합니다([Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms), `docs/legal-notes.md` 1장). "제3자 파트너가 실시간 처리보다 오래 볼 수 있음"에 해당합니다.
 - **연결됨으로 정한 이유(보수적 선택):** 영수증에는 상호·카드 끝자리·회원 이름이 찍힐 수 있고, 사진 한 장마다 남는 AI 사용 기록(`ai_usage`, `image_index`)이 사용자·가계부에 연결돼 있습니다. 공개를 더 하는 쪽은 심사에서 문제 되지 않습니다.
 - **참고(연결 안 됨으로 볼 여지):** 서버가 Anthropic에 보내는 것은 사진, 카테고리 목록, 날짜뿐이고 사용자 ID·이메일·metadata는 보내지 않으며(`ocrCore.ts` 391-404행), `ai_usage`에는 사진 내용이 저장되지 않습니다(`0003_ai_usage.sql` 52행 주석). 나중에 "연결 안 됨"으로 바꾸려면 `PrivacyInfo.xcprivacy`의 `NSPrivacyCollectedDataTypePhotosorVideos` → `NSPrivacyCollectedDataTypeLinked`도 `<false/>`로 함께 바꿉니다.
 
-### 4-2. AI 사용 기록: "제품 상호 작용", 목적 앱 기능 + 분석 [야간 임시 결정 — 아침 확인 필요]
+### 4-2. AI 사용 기록: "제품 상호 작용", 목적 앱 기능 + 분석 [확정 2026-12-09]
 - 기능을 몇 번 썼는지에 가까워 "제품 상호 작용"으로 골랐습니다. "기타 사용 데이터"로 골라도 틀리지 않습니다.
 - 목적: "앱 기능"(한도 적용·남용 방지)과 "분석"(처리방침의 "비용 관리" — 비용 통계로 모델·한도를 정하는 데 씀). 매니페스트에도 `NSPrivacyCollectedDataTypePurposeAppFunctionality`, `NSPrivacyCollectedDataTypePurposeAnalytics` 두 개를 넣었습니다. 분석은 운영자가 직접 하는 집계이고 제3자 분석 도구는 없습니다.
 
@@ -105,7 +105,7 @@
 - 같은 이름의 파일을 `MoneyCheck/` 안 다른 곳에 또 만들면 "Multiple commands produce" 오류가 나므로 하나만 둡니다.
 
 ## 7. 제출 전 확인 목록
-- [ ] 4-1(사진 연결됨), 4-2(분석 목적 포함) 야간 임시 결정 확인 → 바꾸면 매니페스트와 App Store Connect를 같게
+- [x] 4-1(사진 연결됨), 4-2(분석 목적 포함) 2026-12-09 확정 → 바꾸면 매니페스트와 App Store Connect를 같게
 - [ ] 처리방침 빈칸(문의 이메일, 시행일) 채우고 배포 → 처리방침 URL이 열리는지
 - [ ] Archive 후 Privacy Report가 3장 표와 같은지
 - [ ] 새 기능(결제, 분석 도구, 푸시 서버 등)을 넣으면 이 문서·매니페스트·처리방침을 함께 고치기
