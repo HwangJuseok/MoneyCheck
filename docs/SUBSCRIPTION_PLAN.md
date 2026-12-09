@@ -1,7 +1,7 @@
 # 구독 요금제 구조 설계 (feature/subscription-plans, 마이그레이션 0006) — 2026-12-08 밤, planner
 
 > 실결제는 연결하지 않음. 플래그(PAYMENTS_ENABLED / VITE_PAYMENTS_ENABLED / AppConfig.paymentsEnabled) 꺼짐이 기본이며 꺼짐이면 오늘과 같은 동작.
-> "[야간 임시 결정]"은 아침 확인 필요(DECISIONS.md).
+> "[확정 2026-12-09]"은 아침 확인 필요(DECISIONS.md).
 
 ## 0. 원칙
 - 플래그 꺼짐(기본) = 오늘과 같은 코드 경로. 서버는 구독 조회 RPC를 부르지 않으므로 0006 미적용 DB에서도 그대로 동작.
@@ -85,7 +85,7 @@ export class PaymentError extends Error { code: 'not_implemented' | 'invalid_sig
 4. 구독 확인과 예약이 한 트랜잭션 아님(영향 작음).
 5. 유료 약관·환불·사업자 정보 표시는 범위 밖, 켜기 전 필수.
 
-## 4. [야간 임시 결정]
+## 4. [확정 2026-12-09]
 1 무료 한도 가계부 합산 30 + 개인 30 / 2 가족 인원 상한 미강제·미표기 / 3 결제 이벤트 구성원 비공개 / 4 결제 이벤트 익명 보관 / 5 구독·해지는 성인 구성원 누구나, 자녀 불가 / 6 엔드포인트 /api/billing + /api/billing-webhook / 7 조회 실패 503 / 8 grace만 이용, past_due 무료 / 9 mock은 테스트 전용, 시연은 manual SQL / 10 iOS 상태 표시만 / 11 플랜은 plus 하나
 
 ## 5. 구현·검토 반영 후 변경점 (2026-12-08 밤) — 위 1~4장과 다르면 이 장이 우선

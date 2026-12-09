@@ -17,7 +17,7 @@
 ### 3단계 iOS 빌드
 - 결과: **통과**(`48055075873`, 커밋 `fe9970b`). Swift 경고 0. 결제 플래그가 꺼진 상태(`AppConfig.paymentsEnabled = false`) 기준.
 
-## 2. 야간 임시 결정 (다른 선택지)
+## 2. 야간 임시 결정 (다른 선택지) — 2026-12-09 모두 확정(iPad 지원 유지 등, DECISIONS.md 참고)
 
 ### 만 14세 미만 (docs/CHILD_CONSENT_PLAN.md)
 | # | 결정 | 다른 선택지 |

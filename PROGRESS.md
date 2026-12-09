@@ -64,6 +64,13 @@
   - [x] N3 feature/subscription-plans: fe9970b 푸시, iOS Actions 48055075873 BUILD SUCCEEDED(Swift 경고 0). DB 96·웹 587
   - [x] N4 docs/overnight-report.md 작성 + 폰 알림 1회. 아침 할 일은 그 문서 3장
 
+- 야간 작업 마무리 (2026-12-09)
+  - [x] M1 빈칸: 시행일 2026-12-09(배포일), 문의 이메일은 미정 → '연락처 준비 중' 표시(외부 홍보 전 필수), Supabase 지역 Tokyo → 처리방침 수정
+  - [x] M2 임시 결정 29건 확정(iPad 지원 유지 외 추천안). 브랜치별 반영: launch-readiness d84f044, app-store-prep 문서, subscription-plans 기록
+  - [~] M3 마이그레이션 안내(0004 → 0005 → 0006) 폰 알림 → 사용자 적용 완료 답변 대기
+  - [ ] M4 main 병합(launch-readiness → app-store-prep → subscription-plans), 플래그 꺼짐 확인, 푸시, iOS Actions·Vercel Production 확인, 공개 페이지·API 401 확인
+  - [ ] M5 마무리 보고
+
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
 - (완료) Supabase 프로젝트·SQL·Google 로그인 설정 확인(권한 차단 정상, google 활성화), web/.env.local·.env 작성(git 무시 확인), PR #1 main 병합
