@@ -68,8 +68,8 @@
   - [x] M1 빈칸: 시행일 2026-12-09(배포일), 문의 이메일은 미정 → '연락처 준비 중' 표시(외부 홍보 전 필수), Supabase 지역 Tokyo → 처리방침 수정
   - [x] M2 임시 결정 29건 확정(iPad 지원 유지 외 추천안). 브랜치별 반영: launch-readiness d84f044, app-store-prep 문서, subscription-plans 기록
   - [x] M3 사용자가 0004 → 0005 → 0006 적용·확인 쿼리 정상(2026-12-09)
-  - [~] M4 main 병합 완료(fast-forward, 웹 587·DB 96·빌드·린트), 푸시 → iOS Actions·Vercel Production·운영 확인 중
-  - [ ] M5 마무리 보고
+  - [x] M4 main c4c7346 배포: iOS Actions 48197119094 BUILD SUCCEEDED(Swift 경고 0), Vercel Production 성공. 운영 확인: 공개 페이지 4곳 200, /api/billing·billing-webhook 404 payments_disabled(결제 꺼짐), 로그인 필요 API 401, child-invite-check 200(0005 동작), 처리방침 새 문구 반영
+  - [x] M5 마무리 보고. 남은 일: 사용자 배포 후 확인(본인 계정 나이 확인·AI 동의·영수증 1장, 계정 삭제·자녀 가입은 테스트 계정), 문의 이메일 채우기(외부 홍보 전)
 
 ## 다음 할 일 (사용자 확인 필요)
 - (완료) feature/sync-web 브랜치 푸시, GitHub Actions iOS 빌드 성공(Xcode 26.6). 수정: 워크플로 YAML, SwiftData import 누락 1건, 동시성 경고 4건. 남은 경고 1건(iOS 26 deprecated, 무해)
