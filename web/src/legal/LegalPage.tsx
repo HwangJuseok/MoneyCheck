@@ -1,5 +1,5 @@
-// /privacy and /terms: a plain document page rendered without the app shell (no auth, no sync).
-// Lazy-loaded from main.tsx. The text lives in privacy.ts / terms.ts; this file only lays it out.
+// /privacy, /terms and /support: a plain document page rendered without the app shell (no auth, no sync).
+// Lazy-loaded from main.tsx. The text lives in privacy.ts / terms.ts / support.ts; this file only lays it out.
 
 import { useEffect } from 'react'
 import { ChevronLeft } from 'lucide-react'
@@ -7,18 +7,23 @@ import { useLaunchSplash } from '../hooks/useLaunchSplash'
 import { useThemeEffect } from '../hooks/useThemeEffect'
 import { PRIVACY } from './privacy'
 import { LEGAL_PATHS, type LegalRoute } from './route'
+import { SUPPORT } from './support'
 import { TERMS } from './terms'
 import type { LegalDoc, LegalSection } from './types'
 import styles from './LegalPage.module.css'
 
-const LEGAL_DOCS: Record<LegalRoute, LegalDoc> = { privacy: PRIVACY, terms: TERMS }
+const LEGAL_DOCS: Record<LegalRoute, LegalDoc> = { privacy: PRIVACY, terms: TERMS, support: SUPPORT }
 
-const OTHER_LABEL: Record<LegalRoute, { route: LegalRoute; label: string }> = {
-  privacy: { route: 'terms', label: '이용약관' },
-  terms: { route: 'privacy', label: '개인정보처리방침' },
+const LABELS: Record<LegalRoute, string> = { privacy: '개인정보처리방침', terms: '이용약관', support: '도움말' }
+
+/** Other pages linked from each page's footer. */
+const FOOTER_LINKS: Record<LegalRoute, LegalRoute[]> = {
+  privacy: ['terms'],
+  terms: ['privacy'],
+  support: ['privacy', 'terms'],
 }
 
-/** Order: paragraphs → table → bullets (paragraphs introduce the table; bullets are notes after it). */
+/** Order: paragraphs → table → bullets → links (paragraphs introduce the table; bullets are notes after it). */
 function Section({ section }: { section: LegalSection }) {
   return (
     <section className={styles.section}>
@@ -59,13 +64,24 @@ function Section({ section }: { section: LegalSection }) {
           ))}
         </ul>
       )}
+      {section.links && section.links.length > 0 && (
+        <ul className={styles.links}>
+          {section.links.map((link) => (
+            <li key={link.href}>
+              <a className={styles.link} href={link.href}>
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
 
 /** The document itself (pure: no effects), used by LegalPage and the static render test. */
 export function LegalDocView({ doc, route }: { doc: LegalDoc; route?: LegalRoute }) {
-  const other = route ? OTHER_LABEL[route] : null
+  const others = route ? FOOTER_LINKS[route] : []
   return (
     <div className={styles.page}>
       <main className={styles.container}>
@@ -75,18 +91,18 @@ export function LegalDocView({ doc, route }: { doc: LegalDoc; route?: LegalRoute
         </a>
         <header className={styles.header}>
           <h1 className={styles.title}>{doc.title}</h1>
-          <p className={styles.effective}>시행일: {doc.effectiveDate}</p>
+          {doc.effectiveDate && <p className={styles.effective}>시행일: {doc.effectiveDate}</p>}
         </header>
         {doc.intro && <p className={styles.intro}>{doc.intro}</p>}
         {doc.sections.map((section, i) => (
           <Section key={i} section={section} />
         ))}
         <footer className={styles.footer}>
-          {other && (
-            <a className={styles.footerLink} href={LEGAL_PATHS[other.route]}>
-              {other.label} 보기
+          {others.map((other) => (
+            <a key={other} className={styles.footerLink} href={LEGAL_PATHS[other]}>
+              {LABELS[other]} 보기
             </a>
-          )}
+          ))}
           <a className={styles.footerLink} href="/">
             MoneyCheck로 돌아가기
           </a>

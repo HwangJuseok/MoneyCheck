@@ -32,8 +32,6 @@ interface FakeOptions {
   rpc?: Record<string, RpcFn>
   /** user_age_checks lookup per user id: true / false / undefined (no row) / 'error'. */
   age?: Record<string, boolean | 'error' | undefined>
-  /** household_members lookup per user id: true (a row) / false or undefined (none) / 'error'. */
-  members?: Record<string, boolean | 'error' | undefined>
   /** e-mail per user id for auth.admin.getUserById; 'error' → an auth error. */
   emails?: Record<string, string | null | 'error'>
   deleteUser?: () => Promise<{ error: unknown }>
@@ -47,6 +45,8 @@ const defaultRpc: Record<string, RpcFn> = {
   mc_child_consent_confirm: async () => ({ data: { ok: true, link_id: LINK, guardian_id: 'guardian-1', already: false }, error: null }),
   mc_child_end: async () => ({ data: { child_user_id: 'child-9' }, error: null }),
   mc_delete_account_data: async () => ({ data: { household_deleted: false }, error: null }),
+  mc_age_suspend: async () => ({ data: { result: 'not_existing' }, error: null }),
+  mc_suspended_purge: async () => ({ data: { purged: true, reason: null }, error: null }),
   mc_notification_log: async () => ({ data: 'log-id', error: null }),
 }
 
@@ -63,13 +63,6 @@ function fakeAdmin(opts: FakeOptions = {}) {
     select: (columns: string) => ({
       eq: (column: string, value: string) => ({
         maybeSingle: async (): Promise<Rpc> => {
-          if (table === 'household_members') {
-            expect([columns, column]).toEqual(['household_id', 'user_id'])
-            order.push('member')
-            const m = opts.members?.[value]
-            if (m === 'error') return { data: null, error: { code: '42501', message: 'secret db detail' } }
-            return { data: m === true ? { household_id: 'h-old' } : null, error: null }
-          }
           expect([table, columns, column]).toEqual(['user_age_checks', 'is_14_plus', 'user_id'])
           order.push('age')
           ageLookups.push(value)
@@ -284,7 +277,8 @@ describe('child-claim', () => {
   })
   const claim = (body: unknown, token: string | null = 'child', method = 'POST') => post('child-claim', body, { token, method })
   const invalid = (code: string) => ({ mc_child_claim: async () => ({ data: { ok: false, code }, error: null }) })
-  const deletionRan = (a: ReturnType<typeof fakeAdmin>) => a.calls('mc_delete_account_data').length > 0 || a.deleteUser.mock.calls.length > 0
+  const deletionRan = (a: ReturnType<typeof fakeAdmin>) =>
+    a.calls('mc_delete_account_data').length > 0 || a.calls('mc_suspended_purge').length > 0 || a.deleteUser.mock.calls.length > 0
 
   it('200: claims with the code, e-mail and display name', async () => {
     const { handler, rpc } = setup()
@@ -313,62 +307,109 @@ describe('child-claim', () => {
     expect(admin.rpc).not.toHaveBeenCalled()
   })
 
-  it('403 child_invite_required + accountDeleted: invalid code + deleteIfInvalid on a never-checked account', async () => {
+  const suspendAs = (data: unknown) => ({ mc_age_suspend: async () => ({ data, error: null }) })
+
+  it('403 child_invite_required + accountDeleted: invalid code + deleteIfInvalid on a brand-new account (not_existing)', async () => {
     const admin = fakeAdmin({ rpc: invalid('invalid_code') })
     const res = await setup(admin).handler(claim({ code: 'AB12CD34EF', deleteIfInvalid: true }))
     expect(res.status).toBe(403)
     expect(await res.json()).toEqual({ error: '보호자의 허락이 필요해서 가입하지 못했어요. 내 정보는 저장하지 않았어요.', code: 'child_invite_required', accountDeleted: true })
+    expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: false, p_source: 'child_claim' }])
     expect(admin.calls('mc_delete_account_data')).toEqual([{ p_user_id: 'child-1', p_owner_deletes_household: OWNER_DELETES_HOUSEHOLD, p_delete_created_rows: DELETE_CREATED_ROWS }])
-    expect(admin.order).toEqual(['mc_child_claim', 'age', 'member', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.order).toEqual(['mc_child_claim', 'mc_age_suspend', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.from).not.toHaveBeenCalled()
   })
 
-  it('403 + accountDeleted: no code + deleteIfInvalid (age is checked first, claim is not called)', async () => {
+  it('403 + accountDeleted: no code + deleteIfInvalid (mc_age_suspend first, claim is not called)', async () => {
     const admin = fakeAdmin()
-    const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true }))
+    const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
     expect(res.status).toBe(403)
     expect(await res.json()).toMatchObject({ code: 'child_invite_required', accountDeleted: true })
-    expect(admin.order).toEqual(['age', 'member', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.order).toEqual(['mc_age_suspend', 'mc_delete_account_data', 'deleteUser:child-1'])
+    expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: true, p_source: 'child_claim' }])
     // A malformed code is treated like no code.
     const admin2 = fakeAdmin()
     expect((await setup(admin2).handler(claim({ code: 'a_b!', deleteIfInvalid: true }))).status).toBe(403)
     expect(admin2.calls('mc_child_claim')).toEqual([])
   })
 
-  it('409 delete_confirm_required: a 가계부 member without an age row is deleted only with confirmDelete:true', async () => {
-    // Member + no confirmDelete (the automatic post-login path): nothing is deleted.
+  it('409 age_suspended: an existing account with confirmDelete:true is suspended, not deleted', async () => {
+    const data = { result: 'suspended', already: false, suspended_at: '2026-12-09T03:00:00Z', delete_after: '2026-12-16T03:00:00Z', days_left: 7 }
+    for (const body of [{ code: null, deleteIfInvalid: true, confirmDelete: true }, { code: 'AB12CD34EF', deleteIfInvalid: true, confirmDelete: true }]) {
+      const admin = fakeAdmin({ rpc: { ...invalid('invalid_code'), ...suspendAs(data) } })
+      const res = await setup(admin).handler(claim(body))
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({
+        error: '나이 확인이 필요해서 가계부를 7일 동안 멈췄어요. 그 안에 나이를 다시 고르거나 보호자 초대 코드를 넣어 주세요.',
+        code: 'age_suspended',
+        suspended: true,
+        deleteAfter: '2026-12-16T03:00:00Z',
+        daysLeft: 7,
+      })
+      expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: true, p_source: 'child_claim' }])
+      expect(deletionRan(admin)).toBe(false)
+      expect(admin.deleteUser).not.toHaveBeenCalled()
+    }
+    // Already suspended (already:true): the same answer; odd fields come back as null.
+    const again = fakeAdmin({ rpc: suspendAs({ result: 'suspended', already: true, delete_after: 5, days_left: 'x' }) })
+    const r = await setup(again).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
+    expect(r.status).toBe(409)
+    expect(await r.json()).toMatchObject({ code: 'age_suspended', suspended: true, deleteAfter: null, daysLeft: null })
+    expect(deletionRan(again)).toBe(false)
+  })
+
+  it('409 delete_confirm_required: an existing account without confirmDelete is left as it is', async () => {
     for (const body of [
       { code: 'AB12CD34EF', deleteIfInvalid: true },
       { code: null, deleteIfInvalid: true },
       { code: null, deleteIfInvalid: true, confirmDelete: false },
     ]) {
-      const admin = fakeAdmin({ rpc: invalid('invalid_code'), members: { 'child-1': true } })
+      const admin = fakeAdmin({ rpc: { ...invalid('invalid_code'), ...suspendAs({ result: 'confirm_required' }) } })
       const res = await setup(admin).handler(claim(body))
       expect(res.status).toBe(409)
       expect(await res.json()).toEqual({ error: '계정을 지우기 전에 한 번 더 확인해 주세요.', code: 'delete_confirm_required' })
+      expect(admin.calls('mc_age_suspend')).toEqual([{ p_user_id: 'child-1', p_confirm: false, p_source: 'child_claim' }])
       expect(deletionRan(admin)).toBe(false)
-      expect(admin.deleteUser).not.toHaveBeenCalled()
     }
-    // Member + confirmDelete:true (the explicit "코드가 없어요" path): deleted.
-    const confirmed = fakeAdmin({ members: { 'child-1': true } })
-    const r = await setup(confirmed).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
-    expect(r.status).toBe(403)
-    expect(await r.json()).toMatchObject({ code: 'child_invite_required', accountDeleted: true })
-    expect(confirmed.order).toEqual(['age', 'member', 'mc_delete_account_data', 'deleteUser:child-1'])
-    // Not a member (a brand-new account): deleted without confirmDelete.
-    const fresh = fakeAdmin({ members: { 'child-1': false } })
-    const r2 = await setup(fresh).handler(claim({ code: null, deleteIfInvalid: true }))
-    expect(r2.status).toBe(403)
-    expect(await r2.json()).toMatchObject({ code: 'child_invite_required', accountDeleted: true })
-    expect(fresh.deleteUser).toHaveBeenCalledWith('child-1')
   })
 
-  it('500 claim_failed and nothing deleted when the membership lookup fails', async () => {
-    const admin = fakeAdmin({ members: { 'child-1': 'error' } })
+  it('403 accountDeleted reason suspend_expired: an expired suspension is purged, then the auth user is deleted', async () => {
+    const admin = fakeAdmin({ rpc: suspendAs({ result: 'expired', already: true, days_left: 0 }) })
     const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
-    expect(res.status).toBe(500)
-    expect(await res.json()).toMatchObject({ code: 'claim_failed', retryable: true })
-    expect(deletionRan(admin)).toBe(false)
-    expect(logged()).toContain('42501')
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({
+      error: '보호자의 허락이 필요해서 가입하지 못했어요. 내 정보는 저장하지 않았어요.',
+      code: 'child_invite_required',
+      accountDeleted: true,
+      reason: 'suspend_expired',
+    })
+    expect(admin.calls('mc_suspended_purge')).toEqual([{ p_user_id: 'child-1', p_owner_deletes_household: OWNER_DELETES_HOUSEHOLD, p_delete_created_rows: DELETE_CREATED_ROWS }])
+    expect(admin.calls('mc_delete_account_data')).toEqual([])
+    expect(admin.order).toEqual(['mc_age_suspend', 'mc_suspended_purge', 'deleteUser:child-1'])
+  })
+
+  it('expired but mc_suspended_purge keeps the account / fails: no deleteUser', async () => {
+    const cases: Array<[Rpc, number, string]> = [
+      [{ data: { purged: false, reason: 'adult' }, error: null }, 409, 'already_adult'],
+      [{ data: { purged: false, reason: 'child' }, error: null }, 400, 'invalid_code'],
+      [{ data: { purged: false, reason: 'not_due' }, error: null }, 500, 'claim_failed'],
+      [{ data: null, error: null }, 500, 'claim_failed'],
+      [{ data: null, error: { code: 'P0001', message: 'secret' } }, 500, 'claim_failed'],
+      [{ data: null, error: { code: 'PGRST202', message: 'secret' } }, 503, 'claim_unavailable'],
+    ]
+    for (const [answer, status, code] of cases) {
+      const admin = fakeAdmin({ rpc: { ...suspendAs({ result: 'expired' }), mc_suspended_purge: async () => answer } })
+      const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
+      expect(res.status).toBe(status)
+      expect(await res.json()).toMatchObject({ code })
+      expect(admin.deleteUser).not.toHaveBeenCalled()
+      expect(admin.calls('mc_delete_account_data')).toEqual([])
+    }
+    // deleteUser fails after the purge: 500, retryable (the suspension row stays for the next try / cron).
+    const a2 = fakeAdmin({ rpc: suspendAs({ result: 'expired' }), deleteUser: async () => ({ error: { code: 'unexpected_failure', message: 'secret' } }) })
+    const r2 = await setup(a2).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete: true }))
+    expect(r2.status).toBe(500)
+    expect(await r2.json()).toMatchObject({ code: 'claim_failed', retryable: true })
     expect(logged()).not.toContain('secret')
   })
 
@@ -379,10 +420,11 @@ describe('child-claim', () => {
     expect(r1.status).toBe(409)
     expect(await r1.json()).toMatchObject({ code: 'already_adult' })
     expect(deletionRan(a1)).toBe(false)
+    expect(a1.calls('mc_age_suspend')).toEqual([])
 
-    // From the age row, with an invalid code or no code.
-    for (const body of [{ code: 'AB12CD34EF', deleteIfInvalid: true }, { code: null, deleteIfInvalid: true }]) {
-      const admin = fakeAdmin({ rpc: invalid('invalid_code'), age: { 'child-1': true } })
+    // From mc_age_suspend, with an invalid code or no code, with or without confirmDelete.
+    for (const body of [{ code: 'AB12CD34EF', deleteIfInvalid: true }, { code: null, deleteIfInvalid: true, confirmDelete: true }]) {
+      const admin = fakeAdmin({ rpc: { ...invalid('invalid_code'), ...suspendAs({ result: 'already_adult' }) } })
       const res = await setup(admin).handler(claim(body))
       expect(res.status).toBe(409)
       expect(await res.json()).toMatchObject({ code: 'already_adult' })
@@ -390,20 +432,44 @@ describe('child-claim', () => {
     }
   })
 
-  it('an existing child account (age row false) is not deleted either', async () => {
-    const admin = fakeAdmin({ rpc: invalid('invalid_code'), age: { 'child-1': false } })
-    const res = await setup(admin).handler(claim({ code: 'AB12CD34EF', deleteIfInvalid: true }))
-    expect(res.status).toBe(400)
-    expect(await res.json()).toMatchObject({ code: 'invalid_code' })
-    expect(deletionRan(admin)).toBe(false)
+  it('400 invalid_code: an existing child account (result child) is not deleted either', async () => {
+    for (const [claimCode, expired] of [['invalid_code', false], ['expired_code', true]] as const) {
+      const admin = fakeAdmin({ rpc: { ...invalid(claimCode), ...suspendAs({ result: 'child' }) } })
+      const res = await setup(admin).handler(claim({ code: 'AB12CD34EF', deleteIfInvalid: true, confirmDelete: true }))
+      expect(res.status).toBe(400)
+      const body = (await res.json()) as Record<string, unknown>
+      expect(body.code).toBe('invalid_code')
+      expect(body.expired === true).toBe(expired)
+      expect(deletionRan(admin)).toBe(false)
+    }
   })
 
-  it('500 claim_failed (retryable) and nothing deleted when the age lookup fails', async () => {
-    const admin = fakeAdmin({ rpc: invalid('invalid_code'), age: { 'child-1': 'error' } })
-    const res = await setup(admin).handler(claim({ code: 'AB12CD34EF', deleteIfInvalid: true }))
-    expect(res.status).toBe(500)
-    expect(await res.json()).toMatchObject({ code: 'claim_failed', retryable: true })
-    expect(deletionRan(admin)).toBe(false)
+  it('503 claim_unavailable when mc_age_suspend is missing (0007 not applied): nothing deleted', async () => {
+    for (const confirmDelete of [true, false]) {
+      const admin = fakeAdmin({ rpc: { mc_age_suspend: async () => ({ data: null, error: { code: 'PGRST202', message: 'secret' } }) } })
+      const res = await setup(admin).handler(claim({ code: null, deleteIfInvalid: true, confirmDelete }))
+      expect(res.status).toBe(503)
+      expect(await res.json()).toMatchObject({ code: 'claim_unavailable' })
+      expect(deletionRan(admin)).toBe(false)
+    }
+    expect(logged()).toContain('PGRST202')
+    expect(logged()).not.toContain('secret')
+  })
+
+  it('500 claim_failed (retryable) and nothing deleted when mc_age_suspend fails / throws / answers oddly', async () => {
+    for (const impl of [
+      async () => ({ data: null, error: { code: '42501', message: 'secret db detail' } }),
+      async () => Promise.reject(new Error('secret')),
+      async () => ({ data: null, error: null }),
+      async () => ({ data: { result: 'weird' }, error: null }),
+      async () => ({ data: [{ result: 'not_existing' }], error: null }),
+    ]) {
+      const admin = fakeAdmin({ rpc: { ...invalid('invalid_code'), mc_age_suspend: impl } })
+      const res = await setup(admin).handler(claim({ code: 'AB12CD34EF', deleteIfInvalid: true, confirmDelete: true }))
+      expect(res.status).toBe(500)
+      expect(await res.json()).toMatchObject({ code: 'claim_failed', retryable: true })
+      expect(deletionRan(admin)).toBe(false)
+    }
     expect(logged()).toContain('42501')
     expect(logged()).not.toContain('secret')
   })

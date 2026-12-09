@@ -7,8 +7,10 @@
     "api/child-consent.ts": { "maxDuration": 30 },
     "api/child-consent-confirm.ts": { "maxDuration": 30 },
     "api/billing.ts": { "maxDuration": 30 },
-    "api/billing-webhook.ts": { "maxDuration": 30 }
+    "api/billing-webhook.ts": { "maxDuration": 30 },
+    "api/cron/purge-suspended.ts": { "maxDuration": 60 }
   },
+  "crons": [{ "path": "/api/cron/purge-suspended", "schedule": "0 18 * * *" }],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
   "headers": [
     {

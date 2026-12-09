@@ -192,6 +192,9 @@ final class SyncService {
     private(set) var ageSheetPrefillCode: String? = nil
     /// 미리 채운 코드와 함께 보여 줄 안내 (예: 코드가 맞지 않아요). nil이면 안내 없음
     private(set) var ageSheetPrefillMessage: String? = nil
+    /// 나이 확인 7일 정지 (docs/AGE_SUSPENSION_PLAN.md §2-3). nil = 정지 아님(또는 모름).
+    /// 저장하지 않고 앱이 켜질 때·로그인 때 my_age_suspension으로 다시 읽습니다. 정지 중에는 동기화하지 않습니다.
+    private(set) var ageSuspension: AgeSuspensionInfo? = nil
 
     // MARK: 요금제 (docs/SUBSCRIPTION_PLAN.md T4, AppConfig.paymentsEnabled일 때만)
 
@@ -468,6 +471,7 @@ final class SyncService {
         ageGateNotice = nil
         isAgeSheetPresented = false
         ageSheetAccountDeleted = false
+        ageSuspension = nil
         clearAgeSheetPrefill()
         let proceed = await processAgeGate(fromLaunch: false)
         ageGateRunning = false
@@ -504,6 +508,7 @@ final class SyncService {
         household = nil
         aiConsentGranted = nil
         ageStatus = nil
+        ageSuspension = nil
         clearSubscription()
         showsChildIntro = false
         // 계정이 지워져 연령 확인 시트가 안내를 보여 주는 중이면 시트는 그대로 둡니다(시트가 닫음).
@@ -686,6 +691,7 @@ final class SyncService {
     /// - unknown + 저장 child + 가계부 없음 → child-claim {code, deleteIfInvalid: true} (계정이 지워지면 로그아웃·정리)
     /// - unknown + 저장 child + 가계부 있음(또는 확인 실패) → 자동으로 옮기지 않고 코드를 채운 연령 확인 시트
     /// - unknown + 저장 없음(기존 사용자) 또는 저장한 선택이 30분보다 오래됨 → 연령 확인 시트
+    /// - unknown이면 먼저 my_age_suspension(7일 정지, docs/AGE_SUSPENSION_PLAN.md §2-3)을 봅니다. 정지면 handleSuspendedAgeGate.
     /// - my_age_status 실패 → 이번 실행은 통과(저장한 선택은 남겨 다음에 다시)
     /// - Returns: 가계부 확인·동기화를 이어가도 되는지
     private func processAgeGate(fromLaunch: Bool) async -> Bool {
@@ -702,11 +708,13 @@ final class SyncService {
         applyAgeStatus(state)
         if state.isAdult {
             clearStoredAgeGate()
+            ageSuspension = nil
             isAgeSheetPresented = false
             return true
         }
         if state.isChild {
             clearStoredAgeGate()
+            ageSuspension = nil
             isAgeSheetPresented = false
             presentChildIntroIfNeeded()
             return true
@@ -721,6 +729,12 @@ final class SyncService {
             storedCode = nil
         }
 
+        // 7일 정지 확인 (연령 행이 없을 때만 정지일 수 있음). 확인하지 못하거나 함수가 없으면 정지 아님으로 봅니다.
+        if let suspension = await fetchAgeSuspension(), suspension.suspended {
+            return await handleSuspendedAgeGate(suspension, answer: answer, storedCode: storedCode, fromLaunch: fromLaunch)
+        }
+        ageSuspension = nil
+
         if answer == "adult" {
             do {
                 try await confirmAge14Plus()
@@ -734,7 +748,7 @@ final class SyncService {
 
         if answer == "child" {
             guard let code = storedCode, !code.isEmpty else {
-                // 코드 없이 계정을 지우는 일은 시트에서 두 번 확인한 뒤에만 합니다.
+                // 코드 없이 계속하는 일(정지 또는 삭제)은 시트에서 확인한 뒤에만 합니다.
                 clearStoredAgeGate()
                 isAgeSheetPresented = true
                 return false
@@ -766,6 +780,11 @@ final class SyncService {
                 }
                 return false
             } catch let error as ChildClaimError {
+                if error.isAgeSuspended {
+                    // claimChildInvite가 정지 상태를 담고 시트를 열었습니다(정지 단계).
+                    clearStoredAgeGate()
+                    return false
+                }
                 if error.isInvalidCode {
                     // 계정은 지워지지 않음(delete_confirm_required 포함) → 시트에 코드를 채워 두고 다시 받습니다.
                     clearStoredAgeGate()
@@ -791,6 +810,115 @@ final class SyncService {
         // 저장된 선택 없음(기존 사용자) → 연령 확인 시트
         isAgeSheetPresented = true
         return false
+    }
+
+    /// 7일 정지 중인 계정 (docs/AGE_SUSPENSION_PLAN.md §2-3).
+    /// - 저장한 선택이 만 14세 이상 → confirm_age_14_plus로 복구 (실패하면 정지 화면)
+    /// - 기한이 지남 → child-claim {code: null, deleteIfInvalid: true, confirmDelete: true} → 서버가 지우면 로그아웃·정리 + 만료 안내
+    /// - 그 밖 → 연령 확인 시트의 정지 단계 (닫을 수 없음). 저장한 자녀 코드가 있으면 코드 입력에 미리 채웁니다.
+    /// - Returns: 가계부 확인·동기화를 이어가도 되는지 (복구됐을 때만 true)
+    private func handleSuspendedAgeGate(_ suspension: AgeSuspensionDTO, answer: String?, storedCode: String?, fromLaunch: Bool) async -> Bool {
+        let info = AgeSuspensionInfo(
+            deleteAfter: suspension.deleteAfter,
+            daysLeft: suspension.daysLeft ?? Self.daysUntil(suspension.deleteAfter),
+            expired: suspension.expired
+        )
+        // 정지 상태를 먼저 담아 둡니다(그 사이 동기화하지 않고, 계정이 지워지면 만료 안내를 보여 줌).
+        ageSuspension = info
+
+        if answer == "adult" {
+            do {
+                try await confirmAge14Plus()
+                clearStoredAgeGate()
+                return true
+            } catch {
+                // 기록하지 못하면 지우지 않고 정지 화면을 보여 줍니다(화면에서 다시 고를 수 있음).
+                print("confirm_age_14_plus (suspended) failed: \(error)")
+                clearStoredAgeGate()
+                presentSuspendedSheet(prefillCode: nil)
+                return false
+            }
+        }
+
+        let childCode = answer == "child" ? storedCode : nil
+        clearStoredAgeGate()
+
+        if suspension.expired {
+            do {
+                let outcome = try await claimChildInvite(
+                    code: nil,
+                    deleteIfInvalid: true,
+                    confirmDelete: true,
+                    showNoticeInSheet: fromLaunch
+                )
+                // .accountDeleted: 이미 로그아웃·정리하고 만료 안내를 남겼습니다.
+                return outcome == .joined
+            } catch let error as ChildClaimError {
+                if error.isAgeSuspended {
+                    // claimChildInvite가 정지 상태를 새로 담고 시트를 열었습니다.
+                    return false
+                }
+                if error.isAlreadyAdult {
+                    ageSuspension = nil
+                    if let fresh = try? await fetchAgeStatus() {
+                        applyAgeStatus(fresh)
+                    }
+                    return true
+                }
+                print("child-claim (suspend expired) failed: \(error)")
+            } catch {
+                // 오프라인·서버 오류: 지우지 못했으므로 정지 화면을 보여 줍니다(다음 실행 때 다시).
+                print("child-claim (suspend expired) failed: \(error)")
+            }
+            guard auth.isSignedIn else { return false }
+        }
+
+        presentSuspendedSheet(prefillCode: childCode)
+        return false
+    }
+
+    /// 연령 확인 시트를 정지 단계로 엽니다. prefillCode가 있으면 코드 입력에 미리 채웁니다(단계는 정지 그대로).
+    private func presentSuspendedSheet(prefillCode: String?) {
+        if let prefillCode, !prefillCode.isEmpty {
+            ageSheetPrefillCode = prefillCode
+            ageSheetPrefillMessage = nil
+        } else {
+            clearAgeSheetPrefill()
+        }
+        isAgeSheetPresented = true
+    }
+
+    /// my_age_suspension을 읽습니다. 실패하거나 함수가 없거나(0007 미적용) 읽을 수 없으면 nil(정지 아님으로 봄).
+    private func fetchAgeSuspension() async -> AgeSuspensionDTO? {
+        do {
+            let data = try await rest.rpcRaw("my_age_suspension")
+            return Self.decodeAgeSuspension(data)
+        } catch {
+            print("my_age_suspension failed: \(error)")
+            return nil
+        }
+    }
+
+    /// 응답 JSON(객체, 또는 한 행짜리 배열) → 정지 상태. 읽을 수 없으면 nil
+    private static func decodeAgeSuspension(_ data: Data) -> AgeSuspensionDTO? {
+        if SupabaseREST.isNullJSON(data) {
+            return nil
+        }
+        if let state = try? JSONDecoder().decode(AgeSuspensionDTO.self, from: data) {
+            return state
+        }
+        if let rows = try? JSONDecoder().decode([AgeSuspensionDTO].self, from: data) {
+            return rows.first
+        }
+        return nil
+    }
+
+    /// 삭제 예정 시각까지 남은 날 (올림, 0 이상). 시각을 읽지 못하면 nil
+    private static func daysUntil(_ deleteAfter: String?) -> Int? {
+        guard let date = HouseholdInfo.parseTimestamp(deleteAfter) else { return nil }
+        let seconds = date.timeIntervalSinceNow
+        guard seconds > 0 else { return 0 }
+        return Int((seconds / 86_400).rounded(.up))
     }
 
     /// 연령 상태를 반영합니다. 자녀면 AI 인식 동의도 보호자 기준으로 맞춥니다.
@@ -902,6 +1030,8 @@ final class SyncService {
     func confirmAge14Plus() async throws {
         try ensureSignedIn()
         let data = try await rest.rpcRaw("confirm_age_14_plus", params: ConfirmAgeParams(source: "ios"))
+        // 만 14세 이상으로 기록되면 7일 정지도 풀립니다(서버: 연령 행이 생기면 정지가 무효).
+        ageSuspension = nil
         if let state = Self.decodeAgeStatus(data) {
             applyAgeStatus(state)
         } else if let fresh = try? await fetchAgeStatus() {
@@ -935,11 +1065,12 @@ final class SyncService {
     /// 서버가 계정을 지웠으면(403 child_invite_required + accountDeleted) 로그아웃(force)과 같은 방식으로 정리하고
     /// 로그인 화면 안내(ageGateNotice)를 남긴 뒤 `.accountDeleted`를 돌려줍니다.
     /// - Parameters:
-    ///   - code: 자녀 초대 코드. 코드가 없어요 → nil (deleteIfInvalid와 함께 계정 삭제)
-    ///   - confirmDelete: 가계부 구성원인데 코드가 없거나 맞지 않을 때 정말 지울지. 시트에서 "코드가 없어요"를 두 번 확인한 경우에만 true.
-    ///     false면 서버가 지우지 않고 409 delete_confirm_required를 돌려줍니다(isInvalidCode로 취급).
+    ///   - code: 자녀 초대 코드. 코드가 없어요 → nil (deleteIfInvalid와 함께: 기존 계정은 7일 정지, 신규 계정은 삭제)
+    ///   - confirmDelete: 코드가 없거나 맞지 않을 때 정말 계속할지. 시트에서 "코드가 없어요"를 확인했거나 정지 기한이 지난 경우에만 true.
+    ///     false면 서버가 바꾸지 않고 409 delete_confirm_required를 돌려줍니다(isInvalidCode로 취급).
+    ///     기존 계정이면 서버가 7일 정지하고 409 age_suspended {deleteAfter, daysLeft}를 돌려줍니다 → ageSuspension을 담고 시트를 정지 단계로 엶.
     ///   - showNoticeInSheet: 계정이 지워지면 연령 확인 시트에 안내를 보여 줄지
-    /// - Throws: ChildClaimError(invalid_code, delete_confirm_required, already_adult 등), SupabaseError(.offline 등)
+    /// - Throws: ChildClaimError(invalid_code, delete_confirm_required, age_suspended, already_adult 등), SupabaseError(.offline 등)
     @discardableResult
     func claimChildInvite(code: String?, deleteIfInvalid: Bool, confirmDelete: Bool = false, showNoticeInSheet: Bool = false) async throws -> ChildClaimOutcome {
         try ensureSignedIn()
@@ -960,21 +1091,42 @@ final class SyncService {
         guard (200..<300).contains(http.statusCode) else {
             let errorBody = try? JSONDecoder().decode(ChildClaimErrorDTO.self, from: data)
             if errorBody?.accountDeleted == true {
-                await handleAccountDeletedByAgeGate(showInSheet: showNoticeInSheet || isAgeSheetPresented)
+                // 정지 기한이 지나 지워졌으면(reason suspend_expired, 또는 정지 중이던 계정) 만료 안내를 보여 줍니다.
+                let expired = errorBody?.reason == "suspend_expired" || ageSuspension != nil
+                await handleAccountDeletedByAgeGate(
+                    showInSheet: showNoticeInSheet || isAgeSheetPresented,
+                    notice: expired ? AgeGateText.suspendExpiredDeleted : AgeGateText.signupDenied
+                )
                 return .accountDeleted
+            }
+            if errorBody?.code == "age_suspended" {
+                // 기존 계정이라 서버가 7일 정지함 → 시트를 정지 단계로 엽니다(시트가 ageSuspension을 보고 단계를 바꿈).
+                let deleteAfter = errorBody?.deleteAfter
+                ageSuspension = AgeSuspensionInfo(
+                    deleteAfter: deleteAfter,
+                    daysLeft: errorBody?.daysLeft ?? Self.daysUntil(deleteAfter),
+                    expired: false
+                )
+                clearAgeSheetPrefill()
+                isAgeSheetPresented = true
             }
             print("child-claim failed: \(http.statusCode) \(errorBody?.code ?? "-")")
             throw ChildClaimError.server(status: http.statusCode, code: errorBody?.code, message: errorBody?.error)
         }
+        // 자녀로 가입되면 연령 행이 생겨 7일 정지도 풀립니다.
+        ageSuspension = nil
         if let fresh = try? await fetchAgeStatus() {
             applyAgeStatus(fresh)
         }
         return .joined
     }
 
-    /// 보호자 허락이 없어 서버가 계정을 지운 뒤: 저장한 선택을 지우고 로그아웃(force)과 같은 정리를 합니다.
-    private func handleAccountDeletedByAgeGate(showInSheet: Bool) async {
+    /// 보호자 허락이 없어(또는 정지 기한이 지나) 서버가 계정을 지운 뒤: 저장한 선택을 지우고 로그아웃(force)과 같은 정리를 합니다.
+    /// - Parameter notice: 로그인 화면과 시트에 보여 줄 안내 (signupDenied 또는 suspendExpiredDeleted)
+    private func handleAccountDeletedByAgeGate(showInSheet: Bool, notice: String) async {
         clearStoredAgeGate()
+        // 시트가 안내를 바로 보여 주도록 로그아웃 전에 담습니다(signOut은 ageGateNotice를 지우지 않음).
+        ageGateNotice = notice
         if showInSheet {
             // signOut 전에 표시해야 시트가 닫히지 않고 안내를 보여 줍니다.
             ageSheetAccountDeleted = true
@@ -982,7 +1134,7 @@ final class SyncService {
         }
         // 서버 계정은 이미 지워졌으므로 올리지 못한 변경이 있어도 확인 없이 로그아웃합니다.
         _ = await signOut(force: true)
-        ageGateNotice = AgeGateText.signupDenied
+        ageGateNotice = notice
     }
 
     /// 연령 확인 시트를 닫고, 로그인돼 있으면 가계부 확인·동기화를 이어갑니다.
@@ -1076,8 +1228,9 @@ final class SyncService {
             status = .needsLogin
             return .stopped
         }
-        // 연령 확인 중이거나 연령 확인 시트가 떠 있으면 가계부를 받지 않습니다 (docs/CHILD_CONSENT_PLAN.md §3).
-        if ageGateRunning || isAgeSheetPresented {
+        // 연령 확인 중이거나 연령 확인 시트가 떠 있거나 7일 정지 중이면 가계부를 받지 않습니다
+        // (docs/CHILD_CONSENT_PLAN.md §3, docs/AGE_SUSPENSION_PLAN.md §2-3).
+        if ageGateRunning || isAgeSheetPresented || ageSuspension != nil {
             return .stopped
         }
 
@@ -1892,13 +2045,30 @@ nonisolated enum AgeGateText {
     static let childGuideBody = "엄마나 아빠 같은 보호자가 먼저 허락해야 쓸 수 있어요. 보호자에게 받은 자녀 초대 코드 10자리를 적어 주세요."
     static let codeMismatch = "코드가 맞지 않아요. 보호자에게 다시 물어봐 주세요."
     static let signupDenied = "보호자의 허락이 필요해서 가입하지 못했어요. 내 정보는 저장하지 않았어요."
-    static let noCodeWarning = "보호자 허락 없이는 쓸 수 없어서 내 계정을 지워요."
-    /// noCodeWarning 뒤에 붙임: 다른 가족이 남는 가계부
-    static let noCodeOthersRemain = "가족 가계부는 그대로 남아요."
-    /// noCodeWarning 뒤에 붙임: 혼자 쓰는 가계부
-    static let noCodeSoleHousehold = "혼자 쓰는 가계부라 가계부와 내역도 함께 지워져요."
-    /// noCodeWarning 뒤에 붙임: 가계부를 확인하지 못함(또는 없음)
-    static let noCodeUnknownHousehold = "혼자 쓰는 가계부라면 가계부와 내역도 함께 지워져요."
+    /// 연령 질문 아래 선택 안내 (로그인 화면·연령 확인 시트에 항상 보임, docs/AGE_SUSPENSION_PLAN.md §2-3)
+    static let selectionHint = "만 14세 미만을 고르면 보호자에게 받은 초대 코드가 있어야 쓸 수 있어요."
+    /// 기존 사용자 연령 확인 시트 안내
+    static let existingUserIntro = "처음 한 번만 물어봐요. 만 14세 미만인데 보호자 초대 코드가 없으면 가계부를 7일 동안 멈춰요. 그 안에 풀지 않으면 계정을 지워요."
+    /// "코드가 없어요" 확인 창 (1회 확인)
+    static let noCodeConfirmTitle = "코드 없이 계속할까요?"
+    static let noCodeConfirmBody = "보호자 허락이 없으면 쓸 수 없어요. 쓰던 가계부는 7일 동안 멈춰 두고 지우지 않아요. 7일 안에 나이를 다시 고르거나 보호자 초대 코드를 넣으면 다시 쓸 수 있어요. 그대로 7일이 지나면 계정을 지워요. 방금 가입해서 쓰던 내용이 없는 계정은 바로 지워요."
+    static let noCodeConfirmButton = "확인했어요"
+    /// 7일 정지 화면
+    static let suspendedTitle = "나이 확인이 필요해요"
+    static let suspendedBody = "만 14세 미만이라고 답해서 가계부를 잠시 멈췄어요. 내역은 지우지 않고 그대로 두었어요. 멈춘 동안에는 가계부를 보거나 고칠 수 없어요."
+    static let suspendedAdultButton = "잘못 눌렀어요, 만 14세 이상이에요"
+    static let suspendedCodeButton = "보호자 초대 코드 넣기"
+    static let suspendedSignOutButton = "로그아웃"
+    /// 서버 409 age_suspended 문구 (서버가 문구를 주지 않았을 때)
+    static let suspendedServerMessage = "나이 확인이 필요해서 가계부를 7일 동안 멈췄어요. 그 안에 나이를 다시 고르거나 보호자 초대 코드를 넣어 주세요."
+    /// 정지 기한이 지나 계정을 지운 뒤 로그인 화면 안내
+    static let suspendExpiredDeleted = "나이 확인 기간 7일이 지나서 계정을 지웠어요."
+
+    /// 정지 화면의 남은 날: 0이면 "오늘 삭제돼요"
+    static func suspendedDaysLeft(_ days: Int) -> String {
+        days <= 0 ? "오늘 삭제돼요" : "\(days)일 뒤 삭제돼요"
+    }
+
     /// 가계부가 있는 사용자가 자녀 초대 코드로 보호자의 가계부로 옮기기 전 확인
     static let moveToGuardianTitle = "보호자의 가계부로 옮길까요?"
     static let moveToGuardianSole = "지금 가계부에 혼자라 보호자의 가계부로 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요."
@@ -1951,6 +2121,11 @@ nonisolated enum ChildClaimError: LocalizedError, Equatable {
         serverCode == "already_adult"
     }
 
+    /// 기존 계정이라 서버가 7일 정지함(409 age_suspended). 계정은 지워지지 않음
+    var isAgeSuspended: Bool {
+        serverCode == "age_suspended"
+    }
+
     var errorDescription: String? {
         switch self {
         case .unavailable:
@@ -1962,6 +2137,9 @@ nonisolated enum ChildClaimError: LocalizedError, Equatable {
             case "already_adult":
                 let detail = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 return detail.isEmpty ? "만 14세 이상으로 확인된 계정이에요. 자녀 초대 코드는 쓸 수 없어요." : detail
+            case "age_suspended":
+                let detail = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return detail.isEmpty ? AgeGateText.suspendedServerMessage : detail
             case "unauthorized":
                 return "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요."
             case "rate_limited":
@@ -2030,6 +2208,57 @@ nonisolated struct AgeStatusChildDTO: Decodable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         aiConsent = container.flexibleBool(forKey: .aiConsent) ?? false
+    }
+}
+
+/// my_age_suspension 응답 {suspended, suspended_at, delete_after, days_left, expired} (docs/AGE_SUSPENSION_PLAN.md §2-1).
+/// 빠지거나 읽을 수 없는 값은 정지 아님 쪽으로 읽습니다(suspended·expired → false, 나머지 → nil).
+nonisolated struct AgeSuspensionDTO: Decodable, Equatable {
+    let suspended: Bool
+    /// UTC ISO 문자열 그대로
+    let suspendedAt: String?
+    /// 삭제 예정 시각 (UTC ISO 문자열 그대로)
+    let deleteAfter: String?
+    /// 남은 날 (서버가 올림, 0 이상)
+    let daysLeft: Int?
+    /// 기한이 지났는지
+    let expired: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case suspended
+        case suspendedAt = "suspended_at"
+        case deleteAfter = "delete_after"
+        case daysLeft = "days_left"
+        case expired
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        suspended = container.flexibleBool(forKey: .suspended) ?? false
+        suspendedAt = container.optionalString(forKey: .suspendedAt)
+        deleteAfter = container.optionalString(forKey: .deleteAfter)
+        if let days = container.flexibleInt(forKey: .daysLeft) {
+            daysLeft = max(0, days)
+        } else {
+            daysLeft = nil
+        }
+        expired = container.flexibleBool(forKey: .expired) ?? false
+    }
+}
+
+/// 화면에 보여 줄 7일 정지 상태 (my_age_suspension 또는 child-claim 409 age_suspended에서 만듦)
+nonisolated struct AgeSuspensionInfo: Equatable, Sendable {
+    /// 삭제 예정 시각 (UTC ISO 문자열 그대로) | nil
+    let deleteAfter: String?
+    /// 남은 날 (0 이상) | nil = 모름
+    let daysLeft: Int?
+    /// 기한이 지났는지
+    let expired: Bool
+
+    /// "N일 뒤 삭제돼요" / "오늘 삭제돼요". 남은 날을 모르면 nil
+    var daysLeftText: String? {
+        guard let daysLeft else { return nil }
+        return AgeGateText.suspendedDaysLeft(daysLeft)
     }
 }
 
@@ -2211,18 +2440,27 @@ nonisolated struct ChildClaimRequestDTO: Encodable {
     }
 }
 
-/// child-invite-check / child-claim 오류 본문 {error, code, accountDeleted?, retryable?}
+/// child-invite-check / child-claim 오류 본문 {error, code, accountDeleted?, retryable?, reason?, suspended?, deleteAfter?, daysLeft?}
+/// (reason: 'suspend_expired' = 정지 기한이 지나 지움, suspended·deleteAfter·daysLeft: 409 age_suspended)
 nonisolated struct ChildClaimErrorDTO: Decodable {
     let error: String?
     let code: String?
     let accountDeleted: Bool?
     let retryable: Bool?
+    let reason: String?
+    let suspended: Bool?
+    let deleteAfter: String?
+    let daysLeft: Int?
 
     enum CodingKeys: String, CodingKey {
         case error
         case code
         case accountDeleted
         case retryable
+        case reason
+        case suspended
+        case deleteAfter
+        case daysLeft
     }
 
     init(from decoder: Decoder) throws {
@@ -2231,5 +2469,13 @@ nonisolated struct ChildClaimErrorDTO: Decodable {
         code = (try? container.decodeIfPresent(String.self, forKey: .code)) ?? nil
         accountDeleted = container.flexibleBool(forKey: .accountDeleted)
         retryable = container.flexibleBool(forKey: .retryable)
+        reason = container.optionalString(forKey: .reason)
+        suspended = container.flexibleBool(forKey: .suspended)
+        deleteAfter = container.optionalString(forKey: .deleteAfter)
+        if let days = container.flexibleInt(forKey: .daysLeft) {
+            daysLeft = max(0, days)
+        } else {
+            daysLeft = nil
+        }
     }
 }

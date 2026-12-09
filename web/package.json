@@ -10,6 +10,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "shots": "node scripts/shots.mjs",
+    "shots:store": "node scripts/shots-store.mjs",
     "bench:models": "node scripts/model-benchmark.mjs"
   },
   "dependencies": {

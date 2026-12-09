@@ -10,6 +10,7 @@ import { useOpenChildrenParam } from './hooks/useOpenChildrenParam'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { preloadOcr } from './ocr/preload'
 import { AgeGateScreen } from './screens/AgeGateScreen'
+import { AgeSuspendedScreen } from './screens/AgeSuspendedScreen'
 import { ChildIntroNotice } from './screens/ChildIntroNotice'
 import { LoginScreen } from './screens/LoginScreen'
 import { MainScreen } from './screens/MainScreen'
@@ -17,11 +18,22 @@ import { Onboarding } from './screens/Onboarding'
 import { Splash } from './screens/Splash'
 import { SheetHost } from './sheets/SheetHost'
 
-type Phase = 'splash' | 'login' | 'ageGate' | 'onboarding' | 'main'
+type Phase = 'splash' | 'login' | 'ageGate' | 'ageSuspended' | 'onboarding' | 'main'
 
-/** Age check (data/ageGate.ts) of the signed-in user: ask the question, hold the launch screen, or go on. */
-function useAgeGateStep(): 'ask' | 'wait' | 'go' {
-  return useAgeGate((s) => (s.phase === 'ask' ? 'ask' : s.phase === 'idle' || (s.phase === 'checking' && s.blocking) ? 'wait' : 'go'))
+/**
+ * Age check (data/ageGate.ts) of the signed-in user: ask the question, show the 7-day suspension, hold the
+ * launch screen, or go on.
+ */
+function useAgeGateStep(): 'ask' | 'suspended' | 'wait' | 'go' {
+  return useAgeGate((s) =>
+    s.phase === 'ask'
+      ? 'ask'
+      : s.phase === 'suspended'
+        ? 'suspended'
+        : s.phase === 'idle' || (s.phase === 'checking' && s.blocking)
+          ? 'wait'
+          : 'go',
+  )
 }
 
 function usePhase(): Phase {
@@ -32,6 +44,7 @@ function usePhase(): Phase {
     if (s.auth === 'unknown') return 'splash'
     if (s.auth === 'signedOut') return 'login'
     if (gate === 'ask') return 'ageGate'
+    if (gate === 'suspended') return 'ageSuspended'
     if (gate === 'wait') return 'splash'
     if (s.household) return 'main'
     return s.householdChecked ? 'onboarding' : 'splash'
@@ -61,6 +74,7 @@ function App() {
       {phase === 'splash' && <Splash />}
       {phase === 'login' && <LoginScreen />}
       {phase === 'ageGate' && <AgeGateScreen />}
+      {phase === 'ageSuspended' && <AgeSuspendedScreen />}
       {phase === 'onboarding' && <Onboarding />}
       {phase === 'main' && (
         <>

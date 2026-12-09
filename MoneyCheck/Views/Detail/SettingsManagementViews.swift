@@ -243,7 +243,7 @@ struct SettingsHubView: View {
         }
     }
 
-    /// 이용약관 / 개인정보처리방침 (웹 페이지로 열림)
+    /// 이용약관 / 개인정보처리방침 / 도움말 및 문의 (웹 페이지로 열림)
     @ViewBuilder
     private var legalSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -254,6 +254,9 @@ struct SettingsHubView: View {
                 }
                 if let privacy = AppConfig.privacyURL {
                     Link(destination: privacy) { SettingsRow(title: "개인정보처리방침", icon: "hand.raised.fill") }
+                }
+                if let support = AppConfig.supportURL {
+                    Link(destination: support) { SettingsRow(title: "도움말 및 문의", icon: "questionmark.circle.fill") }
                 }
             }
             .settingsGroupCard()

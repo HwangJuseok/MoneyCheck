@@ -1,23 +1,29 @@
 // App phase 'ageGate': an existing user (no age record yet) answers "만 14세 이상인가요?" once.
 // 14+ → confirm_age_14_plus; under 14 → the guardian invite code (POST /api/child-claim; in a 가계부 the
-// move to the guardian's 가계부 is confirmed first); "코드가 없어요" → two confirmations → the server deletes
-// the account (confirmDelete:true) → login screen with the notice.
+// move to the guardian's 가계부 is confirmed first); "코드가 없어요" → one confirmation → the server
+// suspends an existing account for 7 days (→ App phase 'ageSuspended') or deletes a brand-new one
+// (→ login screen with the notice). See docs/AGE_SUSPENSION_PLAN.md §2-3.
 
 import { useEffect, useState } from 'react'
 import { signOutDeletedAccount } from '../data/accountCleanup'
 import {
+  accountDeletedNotice,
+  AGE_EXISTING_USER_INTRO,
   ageGate,
-  CHILD_SIGNUP_BLOCKED_MESSAGE,
   CLAIM_MOVE_LABEL,
   CLAIM_MOVE_TITLE,
   claimMoveMessage,
   isChildCodeComplete,
-  NO_CODE_DELETE_LABEL,
+  loadMembership,
+  NO_CODE_CONFIRM_LABEL,
+  NO_CODE_CONFIRM_MESSAGE,
+  NO_CODE_CONFIRM_TITLE,
   NO_CODE_LABEL,
-  noCodeConfirmMessage,
+  soleMemberOf,
   useAgeGate,
   type AgeAnswer,
   type AgeGateAction,
+  type Membership,
 } from '../data/ageGate'
 import { actions, useApp } from '../data/appStore'
 import { signOut } from '../data/auth'
@@ -26,23 +32,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AgeQuestion } from './AgeQuestion'
 import styles from './AuthScreens.module.css'
 
-type Step = 'question' | 'move' | 'confirm1' | 'confirm2'
-
-/** The user's 가계부: loading / none / the only member / others remain / lookup failed. */
-type Membership = 'loading' | 'none' | 'sole' | 'shared' | 'unknown'
-
-async function loadMembership(): Promise<Membership> {
-  try {
-    const household = await myHousehold()
-    if (household == null) return 'none'
-    return household.members.length <= 1 ? 'sole' : 'shared'
-  } catch {
-    return 'unknown'
-  }
-}
-
-/** true = sole member, false = others remain, null = not known. */
-const soleMemberOf = (m: Membership): boolean | null => (m === 'sole' ? true : m === 'shared' ? false : null)
+type Step = 'question' | 'move' | 'noCode'
 
 export function AgeGateScreen() {
   const email = useApp((s) => s.session?.user.email ?? null)
@@ -52,13 +42,13 @@ export function AgeGateScreen() {
   const [error, setError] = useState<string | null>(prefill?.error ?? null)
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState<Step>('question')
-  // The 가계부 I am in decides the confirm texts (sole member: deleting / moving deletes it too).
+  // The 가계부 I am in decides the move confirm text (sole member: moving deletes it).
   const [membership, setMembership] = useState<Membership>('loading')
   const soleMember = soleMemberOf(membership)
 
   useEffect(() => {
     let alive = true
-    void loadMembership().then((next) => {
+    void loadMembership(myHousehold).then((next) => {
       if (alive) setMembership(next)
     })
     return () => {
@@ -67,9 +57,9 @@ export function AgeGateScreen() {
   }, [])
 
   const finish = async (result: AgeGateAction) => {
-    if (result.ok) return // ageGate phase → ready; bootstrap loads the 가계부
+    if (result.ok) return // ageGate phase → ready (bootstrap loads the 가계부) or suspended
     if ('deleted' in result) {
-      await signOutDeletedAccount([CHILD_SIGNUP_BLOCKED_MESSAGE])
+      await signOutDeletedAccount(accountDeletedNotice(result.deleted))
       return
     }
     setError(result.message)
@@ -96,7 +86,7 @@ export function AgeGateScreen() {
     let current = membership
     if (current === 'loading' || current === 'unknown') {
       setBusy(true)
-      current = await loadMembership()
+      current = await loadMembership(myHousehold)
       setMembership(current)
       setBusy(false)
     }
@@ -107,7 +97,7 @@ export function AgeGateScreen() {
     setStep('move')
   }
 
-  const deleteAccount = async () => {
+  const continueWithoutCode = async () => {
     setStep('question')
     setBusy(true)
     setError(null)
@@ -129,7 +119,8 @@ export function AgeGateScreen() {
       <div className={styles.card}>
         <h1 className={styles.heading}>나이 확인</h1>
         <p className={styles.lead}>
-          {email ? `${email} 계정으로 로그인했어요. ` : ''}처음 한 번만 물어봐요. 만 14세 미만은 보호자의 허락이 있어야 쓸 수 있어요.
+          {email ? `${email} 계정으로 로그인했어요. ` : ''}
+          {AGE_EXISTING_USER_INTRO}
         </p>
 
         <AgeQuestion
@@ -152,7 +143,7 @@ export function AgeGateScreen() {
           {busy ? '확인 중…' : '계속하기'}
         </button>
         {answer === 'child' && (
-          <button type="button" className={styles.textButton} onClick={() => setStep('confirm1')} disabled={busy}>
+          <button type="button" className={styles.textButton} onClick={() => setStep('noCode')} disabled={busy}>
             {NO_CODE_LABEL}
           </button>
         )}
@@ -171,21 +162,12 @@ export function AgeGateScreen() {
           onCancel={() => setStep('question')}
         />
       )}
-      {step === 'confirm1' && (
+      {step === 'noCode' && (
         <ConfirmDialog
-          title="내 계정을 지울까요?"
-          message={noCodeConfirmMessage(soleMember, membership !== 'none')}
-          confirmLabel={NO_CODE_DELETE_LABEL}
-          onConfirm={() => setStep('confirm2')}
-          onCancel={() => setStep('question')}
-        />
-      )}
-      {step === 'confirm2' && (
-        <ConfirmDialog
-          title="한 번 더 확인할게요"
-          message="지운 계정은 되돌릴 수 없어요. 보호자에게 초대 코드를 받으면 다시 가입할 수 있어요."
-          confirmLabel={NO_CODE_DELETE_LABEL}
-          onConfirm={() => void deleteAccount()}
+          title={NO_CODE_CONFIRM_TITLE}
+          message={NO_CODE_CONFIRM_MESSAGE}
+          confirmLabel={NO_CODE_CONFIRM_LABEL}
+          onConfirm={() => void continueWithoutCode()}
           onCancel={() => setStep('question')}
         />
       )}

@@ -1,9 +1,11 @@
-// "만 14세 이상인가요?" with two choices; under 14 shows the guardian guidance and the 10-character
-// invite code input. Shared by the login screen and the age-check screen (App phase 'ageGate').
+// "만 14세 이상인가요?" with two choices and the always-visible note that under 14 needs the guardian's
+// invite code; under 14 shows the guardian guidance and the 10-character invite code input. Shared by the
+// login screen and the age-check screen (App phase 'ageGate').
 
 import {
   AGE_ADULT_LABEL,
   AGE_CHILD_LABEL,
+  AGE_CHOICE_NOTE,
   AGE_QUESTION,
   CHILD_CODE_LENGTH,
   CHILD_GUIDE_TEXT,
@@ -52,6 +54,7 @@ export function AgeQuestion({ answer, onAnswer, code, onCode, error, disabled, o
           {AGE_CHILD_LABEL}
         </button>
       </div>
+      <p className={styles.hint}>{AGE_CHOICE_NOTE}</p>
       {answer === 'child' && (
         <div className={`${styles.notice} ${styles.guide}`}>
           <strong>{CHILD_GUIDE_TITLE}</strong>

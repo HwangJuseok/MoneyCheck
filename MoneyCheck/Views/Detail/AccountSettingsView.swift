@@ -233,6 +233,8 @@ struct AccountSettingsView: View {
             ageChoiceRow(.child, title: AgeGateText.childChoice)
         } header: {
             Text(AgeGateText.question)
+        } footer: {
+            Text(AgeGateText.selectionHint)
         }
     }
 
@@ -1377,14 +1379,16 @@ extension View {
     }
 }
 
-/// 기존 사용자 연령 확인: 만 14세 이상 → 기록 / 미만 → 자녀 초대 코드 → 가입 / 코드가 없어요 → 두 번 확인 뒤 계정 삭제
+/// 기존 사용자 연령 확인: 만 14세 이상 → 기록 / 미만 → 자녀 초대 코드 → 가입 / 코드가 없어요 → 한 번 확인 뒤
+/// child-claim(기존 계정은 서버가 7일 정지 → 정지 단계, 신규 계정은 삭제) (docs/AGE_SUSPENSION_PLAN.md §2-3)
 struct AgeConfirmationSheet: View {
     @Environment(SyncService.self) private var sync
 
     private enum Step: Equatable {
         case question
         case childCode
-        case noCode
+        /// 7일 정지 중 (sync.ageSuspension). 닫을 수 없고 로그아웃만 따로 할 수 있음
+        case suspended
         case childIntro
     }
 
@@ -1392,20 +1396,9 @@ struct AgeConfirmationSheet: View {
     @State private var codeInput = ""
     @State private var isWorking = false
     @State private var errorMessage: String? = nil
-    @State private var isLoadingHousehold = false
 
-    /// 지금 가계부의 구성 ("코드가 없어요" 안내 문구용)
-    private enum HouseholdKind: Equatable {
-        /// 가계부가 없거나 확인하지 못함
-        case unknown
-        /// 혼자 쓰는 가계부 (계정을 지우면 가계부와 내역도 지워짐)
-        case sole
-        /// 다른 가족이 남는 가계부
-        case shared
-    }
-
-    @State private var householdKind: HouseholdKind = .unknown
-    @State private var showingFinalConfirm = false
+    /// "코드가 없어요" 확인 창 (1회 확인)
+    @State private var showingNoCodeConfirm = false
     /// 가계부가 있는 사용자가 보호자의 가계부로 옮기기 전 확인 창
     @State private var showingMoveConfirm = false
     @State private var moveConfirmMessage = ""
@@ -1415,6 +1408,9 @@ struct AgeConfirmationSheet: View {
     @State private var pendingMoveCode: String? = nil
     /// 로그인 때 확인한 코드를 한 번만 미리 채움
     @State private var didApplyPrefill = false
+    /// 정지 단계에서 로그아웃: 올리지 못한 변경이 남았을 때의 두 번째 확인
+    @State private var showingSignOutForceConfirm = false
+    @State private var signOutForceMessage = ""
 
     var body: some View {
         NavigationStack {
@@ -1427,8 +1423,8 @@ struct AgeConfirmationSheet: View {
                         questionSection
                     case .childCode:
                         childCodeSection
-                    case .noCode:
-                        noCodeSection
+                    case .suspended:
+                        suspendedSection
                     case .childIntro:
                         childIntroSection
                     }
@@ -1443,11 +1439,11 @@ struct AgeConfirmationSheet: View {
                 }
             }
             .screenSettingsStyle(title: "만 14세 확인")
-            .alert("내 계정을 지울까요?", isPresented: $showingFinalConfirm) {
-                Button(AgeGateText.deleteMyAccount, role: .destructive) { deleteWithoutCode() }
+            .alert(AgeGateText.noCodeConfirmTitle, isPresented: $showingNoCodeConfirm) {
+                Button(AgeGateText.noCodeConfirmButton, role: .destructive) { continueWithoutCode() }
                 Button("취소", role: .cancel) {}
             } message: {
-                Text("지운 계정은 되돌릴 수 없어요.")
+                Text(AgeGateText.noCodeConfirmBody)
             }
             .alert(AgeGateText.moveToGuardianTitle, isPresented: $showingMoveConfirm) {
                 Button(AgeGateText.moveToGuardianButton, role: moveConfirmDestructive ? ButtonRole.destructive : nil) {
@@ -1460,21 +1456,42 @@ struct AgeConfirmationSheet: View {
             } message: {
                 Text(moveConfirmMessage)
             }
+            .alert("올리지 못한 변경이 있어요", isPresented: $showingSignOutForceConfirm) {
+                Button("그래도 로그아웃", role: .destructive) { signOut(force: true) }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text(signOutForceMessage)
+            }
         }
         .interactiveDismissDisabled(true)
-        .onAppear { applyPrefillIfNeeded() }
+        .onAppear {
+            if sync.ageSuspension != nil {
+                step = .suspended
+            }
+            applyPrefillIfNeeded()
+        }
         .onChange(of: sync.ageSheetPrefillCode) { _, _ in
             applyPrefillIfNeeded()
+        }
+        .onChange(of: sync.ageSuspension) { oldValue, newValue in
+            // 서버가 정지했으면(409 age_suspended) 정지 단계로 바꿉니다. 풀리면 시트는 finishAgeSheet로 닫힙니다.
+            if newValue != nil && oldValue == nil {
+                errorMessage = nil
+                step = .suspended
+            }
         }
     }
 
     /// 로그인 때 확인한 코드가 있으면(가계부가 있어 자동으로 옮기지 않았거나, 코드가 맞지 않음) 코드 단계로 열고 채웁니다.
+    /// 정지 중이면 단계는 정지 그대로 두고 코드만 채웁니다("보호자 초대 코드 넣기"를 누르면 보임).
     private func applyPrefillIfNeeded() {
         guard !didApplyPrefill, let code = sync.ageSheetPrefillCode, !code.isEmpty else { return }
         didApplyPrefill = true
         codeInput = AccountSettingsView.normalizedChildCode(code)
-        errorMessage = sync.ageSheetPrefillMessage
-        step = .childCode
+        if sync.ageSuspension == nil {
+            errorMessage = sync.ageSheetPrefillMessage
+            step = .childCode
+        }
     }
 
     // MARK: - 단계별 화면
@@ -1507,7 +1524,10 @@ struct AgeConfirmationSheet: View {
         } header: {
             Text(AgeGateText.question)
         } footer: {
-            Text("MoneyCheck를 계속 쓰려면 한 번만 확인해 주세요.")
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AgeGateText.selectionHint)
+                Text(AgeGateText.existingUserIntro)
+            }
         }
     }
 
@@ -1550,17 +1570,20 @@ struct AgeConfirmationSheet: View {
             }
             .disabled(isWorking || AccountSettingsView.normalizedChildCode(codeInput).count != 10)
             .listRowBackground(Theme.cardBackgroundColor)
-            Button {
-                startNoCode()
-            } label: {
-                Text("코드가 없어요")
-                    .foregroundColor(.primary)
+            // 이미 정지 중이면 "코드가 없어요"는 보이지 않습니다(정지 화면으로 돌아가면 됨).
+            if sync.ageSuspension == nil {
+                Button {
+                    startNoCode()
+                } label: {
+                    Text("코드가 없어요")
+                        .foregroundColor(.primary)
+                }
+                .disabled(isWorking)
+                .listRowBackground(Theme.cardBackgroundColor)
             }
-            .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
             Button {
                 errorMessage = nil
-                step = .question
+                step = sync.ageSuspension != nil ? .suspended : .question
             } label: {
                 Text("돌아가기")
                     .foregroundColor(Theme.secondaryTextColor)
@@ -1570,48 +1593,56 @@ struct AgeConfirmationSheet: View {
         }
     }
 
-    private var noCodeSection: some View {
+    /// 7일 정지 화면: 제목·본문·남은 날 + 잘못 눌렀어요(만 14세 이상 기록) / 보호자 초대 코드 넣기 / 로그아웃
+    private var suspendedSection: some View {
         Section {
-            Text(noCodeMessage)
-                .font(.subheadline)
-                .foregroundColor(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 4)
-                .listRowBackground(Theme.cardBackgroundColor)
-            Button(role: .destructive) {
-                showingFinalConfirm = true
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AgeGateText.suspendedTitle)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Text(AgeGateText.suspendedBody)
+                    .font(.subheadline)
+                    .foregroundColor(Theme.secondaryTextColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let daysLeftText = sync.ageSuspension?.daysLeftText {
+                    Text(daysLeftText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.red)
+                }
+            }
+            .padding(.vertical, 4)
+            .listRowBackground(Theme.cardBackgroundColor)
+            Button {
+                confirmAdult()
             } label: {
                 HStack {
-                    Text(AgeGateText.deleteMyAccount)
-                        .foregroundColor(.red)
+                    Text(AgeGateText.suspendedAdultButton)
+                        .foregroundColor(.primary)
                     Spacer()
-                    if isWorking || isLoadingHousehold {
+                    if isWorking {
                         ProgressView()
                     }
                 }
             }
-            .disabled(isWorking || isLoadingHousehold)
+            .disabled(isWorking)
             .listRowBackground(Theme.cardBackgroundColor)
             Button {
                 errorMessage = nil
                 step = .childCode
             } label: {
-                Text("돌아가기")
-                    .foregroundColor(Theme.secondaryTextColor)
+                Text(AgeGateText.suspendedCodeButton)
+                    .foregroundColor(.primary)
             }
             .disabled(isWorking)
             .listRowBackground(Theme.cardBackgroundColor)
-        }
-    }
-
-    private var noCodeMessage: String {
-        switch householdKind {
-        case .shared:
-            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeOthersRemain
-        case .sole:
-            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeSoleHousehold
-        case .unknown:
-            return AgeGateText.noCodeWarning + " " + AgeGateText.noCodeUnknownHousehold
+            Button(role: .destructive) {
+                signOut(force: false)
+            } label: {
+                Text(AgeGateText.suspendedSignOutButton)
+                    .foregroundColor(.red)
+            }
+            .disabled(isWorking)
+            .listRowBackground(Theme.cardBackgroundColor)
         }
     }
 
@@ -1636,7 +1667,8 @@ struct AgeConfirmationSheet: View {
 
     private var deletedSection: some View {
         Section {
-            Text(AgeGateText.signupDenied)
+            // 정지 기한이 지나 지웠으면 만료 안내, 아니면 가입하지 못했다는 안내 (SyncService가 ageGateNotice에 담음)
+            Text(sync.ageGateNotice ?? AgeGateText.signupDenied)
                 .font(.subheadline)
                 .foregroundColor(.primary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1654,6 +1686,7 @@ struct AgeConfirmationSheet: View {
 
     // MARK: - 동작
 
+    /// 만 14세 이상 기록 (질문 단계, 정지 단계의 "잘못 눌렀어요" 모두). 성공하면 정지가 풀리고 가계부 확인·동기화를 이어갑니다.
     private func confirmAdult() {
         guard !isWorking else { return }
         isWorking = true
@@ -1715,7 +1748,7 @@ struct AgeConfirmationSheet: View {
         }
     }
 
-    /// 코드를 직접 적은 경우: 잘못 적어도 계정을 지우지 않도록 deleteIfInvalid: false로 보냅니다.
+    /// 코드를 직접 적은 경우: 잘못 적어도 계정을 지우거나 정지하지 않도록 deleteIfInvalid: false로 보냅니다.
     private func performClaim(code: String) {
         guard code.count == 10, !isWorking else { return }
         isWorking = true
@@ -1739,25 +1772,17 @@ struct AgeConfirmationSheet: View {
         }
     }
 
+    /// "코드가 없어요": 한 번 확인합니다.
     private func startNoCode() {
+        guard !isWorking else { return }
         errorMessage = nil
-        step = .noCode
-        isLoadingHousehold = true
-        Task {
-            // 확인하지 못하면(오류) 또는 가계부가 없으면 unknown: "혼자 쓰는 가계부라면 …" 문구를 보여 줍니다.
-            let loaded: HouseholdInfo? = (try? await sync.reloadHousehold()) ?? nil
-            if let household = loaded {
-                householdKind = household.members.count <= 1 ? .sole : .shared
-            } else {
-                householdKind = .unknown
-            }
-            isLoadingHousehold = false
-        }
+        showingNoCodeConfirm = true
     }
 
-    /// 두 번 확인한 뒤: child-claim {code: null, deleteIfInvalid: true, confirmDelete: true} → 서버가 계정을 지우면 로그아웃·정리
-    /// confirmDelete: true는 이 경로에서만 보냅니다.
-    private func deleteWithoutCode() {
+    /// 확인한 뒤: child-claim {code: null, deleteIfInvalid: true, confirmDelete: true}.
+    /// 기존 계정 → 서버가 7일 정지(409 age_suspended) → 정지 단계, 신규 계정 → 서버가 지움(403 accountDeleted) → 로그아웃·정리 안내.
+    /// confirmDelete: true는 이 경로(와 정지 기한이 지난 경우)에서만 보냅니다.
+    private func continueWithoutCode() {
         guard !isWorking else { return }
         isWorking = true
         errorMessage = nil
@@ -1773,9 +1798,32 @@ struct AgeConfirmationSheet: View {
                 if outcome == .joined {
                     await sync.finishAgeSheet()
                 }
+            } catch let error as ChildClaimError where error.isAgeSuspended {
+                // sync.ageSuspension이 담겨 onChange가 정지 단계로 바꿉니다. 이미 담겨 있었어도 정지 단계로 맞춥니다.
+                isWorking = false
+                errorMessage = nil
+                step = .suspended
             } catch {
                 isWorking = false
                 errorMessage = Self.message(for: error)
+            }
+        }
+    }
+
+    /// 정지 단계의 로그아웃. 올리지 못한 변경이 남으면(force == false) 두 번째 확인 창을 띄웁니다.
+    /// 로그아웃하면 SyncService가 시트를 닫습니다.
+    private func signOut(force: Bool) {
+        guard !isWorking else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            let outcome = await sync.signOut(force: force)
+            isWorking = false
+            if case let .pendingRemains(count, offline) = outcome {
+                signOutForceMessage = offline
+                    ? "인터넷이 연결되지 않아 변경 \(count)건을 올리지 못했어요. 그래도 로그아웃하면 이 변경은 사라져요."
+                    : "변경 \(count)건을 서버에 올리지 못했어요. 그래도 로그아웃하면 이 변경은 사라져요."
+                showingSignOutForceConfirm = true
             }
         }
     }

@@ -3,7 +3,8 @@
 //   POST /api/child-claim            {code|null, deleteIfInvalid, confirmDelete?} Bearer (the child's new account)
 //   POST /api/child-consent          {action: request|resend|end} Bearer (the guardian)
 //   POST /api/child-consent-confirm  {token}                      no auth (link in the guardian's e-mail), per-IP limit
-// The SQL side is supabase/migrations/0005_child_consent.sql (service_role RPCs mc_child_*).
+// The SQL side is supabase/migrations/0005_child_consent.sql (service_role RPCs mc_child_*), and for the
+// child-claim no-code path 0007_age_suspension.sql (mc_age_suspend / mc_suspended_purge, 7-day suspension).
 // Logs carry only short codes: never tokens, e-mail addresses, keys or database messages.
 // The confirm token goes to the guardian by e-mail only; the database sees its sha256 hex.
 
@@ -11,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { DELETE_CREATED_ROWS, OWNER_DELETES_HOUSEHOLD } from './accountConfig.js'
 import { maskEmail, type Notifier, type NotifyResult } from './notifier.js'
 import { bearerToken, json, type RateLimiter } from './ocrCore.js'
+import { purgeSuspendedAccount } from './suspendPurge.js'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -216,13 +218,6 @@ async function ageRow(client: ChildAdminClient, userId: string): Promise<boolean
   return data.is_14_plus
 }
 
-/** The user has a household_members row (belongs to a 가계부). Throws on a lookup error. */
-async function isHouseholdMember(client: ChildAdminClient, userId: string): Promise<boolean> {
-  const { data, error } = await client.from('household_members').select('household_id').eq('user_id', userId).maybeSingle()
-  if (error) throw new Error(`membership lookup failed (${errorCode(error)})`)
-  return isRecord(data)
-}
-
 /**
  * The same cleanup as account deletion (accountDelete.ts): mc_delete_account_data with the account
  * policy constants, then auth.admin.deleteUser. Returns false on any failure (only codes are logged).
@@ -388,6 +383,7 @@ const MESSAGES = {
   claimUnavailable: '지금은 가입을 마칠 수 없어요. 잠시 후 다시 시도해 주세요.',
   claimFailed: '가입을 마치지 못했어요. 다시 시도해 주세요.',
   deleteConfirmRequired: '계정을 지우기 전에 한 번 더 확인해 주세요.',
+  ageSuspended: '나이 확인이 필요해서 가계부를 7일 동안 멈췄어요. 그 안에 나이를 다시 고르거나 보호자 초대 코드를 넣어 주세요.',
   birthYm: '자녀가 태어난 해와 달을 확인해 주세요.',
   notUnder14: '만 14세 미만 자녀만 보호자 동의로 가입할 수 있어요.',
   guardianCheck: '자녀의 법정대리인인지 확인해 주세요.',
@@ -524,31 +520,64 @@ export function createChildClaimHandler(deps: ClaimDeps): (request: Request) => 
       return errorBody(400, expired ? MESSAGES.expiredCode : MESSAGES.invalidCode, 'invalid_code', expired ? { expired: true } : {})
     }
 
-    // Deletion path: only an account that has never been age-checked (no user_age_checks row) is removed.
-    // An account confirmed as 14+ is never deleted here; an existing child account is not either.
-    let age: boolean | null
+    // Deletion / suspension path (docs/AGE_SUSPENSION_PLAN.md §2-2). mc_age_suspend (0007) decides under a
+    // per-user lock: a 14+ account and an existing child account are never touched; an existing account
+    // (가계부 member or creator, or has records) is suspended for 7 days after the explicit "코드가 없어요"
+    // confirmation (confirmDelete:true); only a brand-new account (not_existing) is deleted right away.
+    // Any RPC error (including a missing 0007) deletes nothing.
+    let suspend: Record<string, unknown>
     try {
-      age = await ageRow(client, user.id)
-    } catch (error) {
-      console.warn('[child-claim] age lookup failed', error instanceof Error ? error.message : 'unknown')
+      const { data, error } = await client.rpc('mc_age_suspend', {
+        p_user_id: user.id,
+        p_confirm: confirmDelete === true,
+        p_source: 'child_claim',
+      })
+      if (error) {
+        console.warn('[child-claim] mc_age_suspend failed', errorCode(error))
+        return isMissingFunction(error) ? errorBody(503, MESSAGES.claimUnavailable, 'claim_unavailable') : failed()
+      }
+      if (!isRecord(data)) {
+        console.warn('[child-claim] mc_age_suspend returned an unexpected shape')
+        return failed()
+      }
+      suspend = data
+    } catch {
+      console.warn('[child-claim] mc_age_suspend threw')
       return failed()
     }
-    if (age === true) return errorBody(409, MESSAGES.alreadyAdult, 'already_adult')
-    if (age === false) return errorBody(400, expired ? MESSAGES.expiredCode : MESSAGES.invalidCode, 'invalid_code', expired ? { expired: true } : {})
 
-    // An existing 가계부 member (an account from before the age check) is deleted only after the explicit
-    // "코드가 없어요" confirmation (confirmDelete:true); only a brand-new account goes without it.
-    let member: boolean
-    try {
-      member = await isHouseholdMember(client, user.id)
-    } catch (error) {
-      console.warn('[child-claim] membership lookup failed', error instanceof Error ? error.message : 'unknown')
-      return failed()
+    const invalidCode = () => errorBody(400, expired ? MESSAGES.expiredCode : MESSAGES.invalidCode, 'invalid_code', expired ? { expired: true } : {})
+    switch (suspend.result) {
+      case 'already_adult':
+        return errorBody(409, MESSAGES.alreadyAdult, 'already_adult')
+      case 'child':
+        return invalidCode()
+      case 'confirm_required':
+        return errorBody(409, MESSAGES.deleteConfirmRequired, 'delete_confirm_required')
+      case 'suspended':
+        return errorBody(409, MESSAGES.ageSuspended, 'age_suspended', {
+          suspended: true,
+          deleteAfter: typeof suspend.delete_after === 'string' ? suspend.delete_after : null,
+          daysLeft: typeof suspend.days_left === 'number' && Number.isFinite(suspend.days_left) ? suspend.days_left : null,
+        })
+      case 'expired': {
+        const outcome = await purgeSuspendedAccount(client, user.id, 'child-claim')
+        if (outcome.status === 'deleted') {
+          return errorBody(403, MESSAGES.childInviteRequired, 'child_invite_required', { accountDeleted: true, reason: 'suspend_expired' })
+        }
+        if (outcome.status === 'unavailable') return errorBody(503, MESSAGES.claimUnavailable, 'claim_unavailable')
+        if (outcome.status === 'kept' && outcome.reason === 'adult') return errorBody(409, MESSAGES.alreadyAdult, 'already_adult')
+        if (outcome.status === 'kept' && outcome.reason === 'child') return invalidCode()
+        if (outcome.status === 'kept') console.warn('[child-claim] mc_suspended_purge kept the account', outcome.reason)
+        return failed()
+      }
+      case 'not_existing':
+        if (!(await deleteAccount(client, user.id, 'child-claim'))) return failed()
+        return errorBody(403, MESSAGES.childInviteRequired, 'child_invite_required', { accountDeleted: true })
+      default:
+        console.warn('[child-claim] mc_age_suspend returned an unexpected result')
+        return failed()
     }
-    if (member && confirmDelete !== true) return errorBody(409, MESSAGES.deleteConfirmRequired, 'delete_confirm_required')
-
-    if (!(await deleteAccount(client, user.id, 'child-claim'))) return failed()
-    return errorBody(403, MESSAGES.childInviteRequired, 'child_invite_required', { accountDeleted: true })
   }
 }
 

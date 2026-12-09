@@ -12,6 +12,7 @@ const aiUsageSql = readFileSync(join(here, '..', 'migrations', '0003_ai_usage.sq
 const consentSql = readFileSync(join(here, '..', 'migrations', '0004_account_consent.sql'), 'utf8');
 const childSql = readFileSync(join(here, '..', 'migrations', '0005_child_consent.sql'), 'utf8');
 const subsSql = readFileSync(join(here, '..', 'migrations', '0006_subscriptions.sql'), 'utf8');
+const suspSql = readFileSync(join(here, '..', 'migrations', '0007_age_suspension.sql'), 'utf8');
 
 // Supabase 환경 흉내: auth 스키마, auth.uid()/auth.jwt(), anon/authenticated 역할,
 // Supabase 가 public 스키마에 걸어두는 기본 권한, supabase_realtime 발행.
@@ -129,13 +130,15 @@ beforeAll(async () => {
   await db.exec(consentSql);
   await db.exec(childSql);
   await db.exec(subsSql);
-  // 0001 → 0002 → 0003 → 0004 → 0005 → 0006 을 다시 실행해도 오류가 없어야 한다(재실행 가능).
+  await db.exec(suspSql);
+  // 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 을 다시 실행해도 오류가 없어야 한다(재실행 가능).
   await db.exec(migrationSql);
   await db.exec(groupsSql);
   await db.exec(aiUsageSql);
   await db.exec(consentSql);
   await db.exec(childSql);
   await db.exec(subsSql);
+  await db.exec(suspSql);
   await db.exec(testAgeSupportSql);
 
   const h = await rpc(A, 'create_household', `'우리집'`);
@@ -162,7 +165,7 @@ describe('migration', () => {
       `select relname, relrowsecurity from pg_class
         where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
-    expect(rls.rows.length).toBe(18); // 0003 의 ai_usage, 0004 의 user_consents, 0005 의 3개, 0006 의 3개 포함 (실시간 발행에는 없음)
+    expect(rls.rows.length).toBe(19); // 0003 의 ai_usage, 0004 의 user_consents, 0005 의 3개, 0006 의 3개, 0007 의 1개 포함 (실시간 발행에는 없음)
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
   });
 
@@ -2679,5 +2682,439 @@ describe('(18) subscriptions (0006)', () => {
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime'
           and tablename in ('household_subscriptions', 'subscription_provider_refs', 'payment_events')`);
     expect(pubs.rows).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 0007_age_suspension: 만 14세 미만 응답 시 7일 정지
+// ---------------------------------------------------------------------------
+
+describe('(19) age suspension (0007)', () => {
+  const O1 = '00000000-0000-0000-0000-000000000401'; // 가계부 H1 owner, 연령 행 없음 → 정지
+  const M1 = '00000000-0000-0000-0000-000000000402'; // 가계부 H1 성인 멤버(영향 없어야 함)
+  const R1 = '00000000-0000-0000-0000-000000000403'; // 기록만 남긴 사용자(가계부 떠남), 연령 행 없음
+  const HC = '00000000-0000-0000-0000-000000000404'; // households.created_by 만 있는 사용자, 연령 행 없음
+  const N1 = '00000000-0000-0000-0000-000000000405'; // 신규 가입자(가계부·기록 없음, 연령 행 없음)
+  const AD = '00000000-0000-0000-0000-000000000406'; // 성인(가계부 없음)
+  const GD = '00000000-0000-0000-0000-000000000407'; // 보호자(성인 owner, 가계부 HG)
+  const KC = '00000000-0000-0000-0000-000000000408'; // 실제 자녀(false 행 + link)
+  const CL = '00000000-0000-0000-0000-000000000409'; // 정지된 뒤 초대 코드로 자녀가 되는 계정
+  const P1 = '00000000-0000-0000-0000-000000000411'; // 삭제 대상(멤버, 다른 사람이 남는 가계부 HP)
+  const P2 = '00000000-0000-0000-0000-000000000412'; // HP owner(성인)
+  const P3 = '00000000-0000-0000-0000-000000000413'; // 혼자 쓰는 가계부 HS → 삭제 대상
+  const P4 = '00000000-0000-0000-0000-000000000414'; // 정지 뒤 14세 이상 확인 → 삭제되지 않음
+  const P5 = '00000000-0000-0000-0000-000000000415'; // due 목록 / p_limit
+  const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const NONE = { suspended: false, suspended_at: null, delete_after: null, days_left: null, expired: false };
+  const SERVICE_ONLY = [
+    'public.mc_is_suspended(uuid)',
+    'public.mc_age_suspend(uuid, boolean, text, timestamptz)',
+    'public.mc_suspended_due(timestamptz, int)',
+    'public.mc_suspended_purge(uuid, boolean, boolean, timestamptz)',
+  ];
+
+  let h1: string;
+  let hG: string;
+  let hP: string;
+  let hS: string;
+  let hP4: string;
+  let under14: string;
+
+  const sha = (t: string) => createHash('sha256').update(t).digest('hex');
+  const svc = async (sql: string, params: unknown[] = []): Promise<any> =>
+    (await asService<{ r: any }>(sql, params))[0].r;
+  /** p_now 는 SQL 식(예: "now() + interval '8 days'"). */
+  const suspend = (uid: string, confirm: boolean | null, now = 'now()', source: string | null = 'web') =>
+    svc(`select public.mc_age_suspend($1::uuid, $2::boolean, $3, ${now}) as r`, [uid, confirm, source]);
+  const due = (now = 'now()', limit: number | null = 20) =>
+    svc(`select public.mc_suspended_due(${now}, $1::int) as r`, [limit]);
+  const purge = (uid: string, now = 'now()', ownerDeletes = false, deleteRows = false) =>
+    svc(`select public.mc_suspended_purge($1::uuid, $2::boolean, $3::boolean, ${now}) as r`, [uid, ownerDeletes, deleteRows]);
+  const isSuspended = (uid: string) => svc(`select public.mc_is_suspended($1::uuid) as r`, [uid]);
+  const suspRow = async (uid: string) =>
+    (await db.query<any>(`select * from user_age_suspensions where user_id = $1`, [uid])).rows[0];
+  const ageRow = async (uid: string) => (await db.query<any>(`select * from user_age_checks where user_id = $1`, [uid])).rows[0];
+  const dropAge = (...ids: string[]) => db.query(`delete from user_age_checks where user_id = any($1::uuid[])`, [ids]);
+  const suspCount = async () => (await db.query<any>(`select count(*)::int n from user_age_suspensions`)).rows[0].n;
+  const addTx = (uid: string, hid: string, memo = 'x') =>
+    as(uid, `insert into transactions (household_id, id, occurred_on, type, amount, category, memo, client_updated_ms)
+             values ($1, gen_random_uuid(), '2026-12-01', '지출', 100, '식비', $2, 1) returning id`, [hid, memo]);
+  /** 보호자 GD 의 확인된 자녀 초대 코드 하나를 만든다. */
+  const newChildCode = async (token: string): Promise<{ link: string; code: string }> => {
+    const link = (await svc(`select public.mc_child_consent_request($1::uuid, $2, false, 1, $3, 'web') as r`,
+      [GD, under14, sha(token)])).link_id;
+    await svc(`select public.mc_child_consent_confirm($1) as r`, [sha(token)]);
+    const code = (await db.query<any>(`select invite_code from child_links where id = $1`, [link])).rows[0].invite_code;
+    return { link, code };
+  };
+
+  beforeAll(async () => {
+    await addUsers(O1, M1, R1, HC, N1, AD, GD, KC, CL, P1, P2, P3, P4, P5);
+    h1 = await makeHousehold(O1, [M1, R1], 'H1집');
+    await addTx(O1, h1, 'o1');
+    await addTx(M1, h1, 'm1');
+    await addTx(R1, h1, 'r1');
+    await rpc(R1, 'leave_household'); // R1 은 기록만 남는다
+    hG = await makeHousehold(GD, [], 'HG집');
+    hP = await makeHousehold(P2, [P1], 'HP집');
+    await seedAll(P1, hP, 1);
+    await seedAll(P2, hP, 2);
+    hS = await makeHousehold(P3, [], 'HS집');
+    await seedAll(P3, hS, 1);
+    hP4 = await makeHousehold(P4, [], 'HP4집');
+    await addTx(P4, hP4);
+    await makeHousehold(P5, [], 'HP5집');
+    await makeHousehold(CL, [], 'CL집');
+    // households.created_by 만 남은 사용자(멤버십 없음)
+    await db.query(`insert into households (name, created_by) values ('HC집', $1)`, [HC]);
+    // 0005 이전부터 쓰던 계정: 연령 행 없음
+    await dropAge(O1, R1, HC, N1, CL, P1, P3, P4, P5);
+    // 실제 자녀: false 행 + active link
+    await dropAge(KC);
+    under14 = (await db.query<any>(`select to_char(public.mc_kst_day(now()) - interval '10 years', 'YYYY-MM') a`)).rows[0].a;
+    const { link, code } = await newChildCode('kc');
+    expect(await svc(`select public.mc_child_claim($1::uuid, $2, null, '아이') as r`, [KC, code]))
+      .toEqual({ ok: true, household_id: hG, link_id: link });
+  });
+
+  it('table has RLS, is not in realtime, and has no direct access for authenticated / anon', async () => {
+    const rls = await db.query<any>(`select relrowsecurity from pg_class where oid = 'public.user_age_suspensions'::regclass`);
+    expect(rls.rows[0].relrowsecurity).toBe(true);
+    const pub = await db.query<any>(
+      `select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'user_age_suspensions'`);
+    expect(pub.rows).toEqual([]);
+    for (const priv of ['select', 'insert', 'update', 'delete']) {
+      const r = await db.query<any>(
+        `select has_table_privilege('authenticated', 'public.user_age_suspensions', $1) as auth,
+                has_table_privilege('anon', 'public.user_age_suspensions', $1) as anon,
+                has_table_privilege('service_role', 'public.user_age_suspensions', $1) as svc`, [priv]);
+      expect({ priv, ...r.rows[0] }).toEqual({ priv, auth: false, anon: false, svc: true });
+    }
+    await expect(as(O1, `select * from public.user_age_suspensions`)).rejects.toThrow(/permission denied/);
+    await expect(as(O1, `insert into public.user_age_suspensions (user_id, suspended_at, delete_after) values ($1, now(), now())`, [O1]))
+      .rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select * from public.user_age_suspensions`)).rejects.toThrow(/permission denied/);
+    // pull_changes 에 정지 관련 키가 없다
+    expect(Object.keys(await rpc(M1, 'pull_changes')).filter((k) => /suspen/.test(k))).toEqual([]);
+  });
+
+  it('function privileges: service-only mc_* (definer), my_age_suspension / is_household_member authenticated only', async () => {
+    for (const sig of SERVICE_ONLY) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon,
+                has_function_privilege('service_role', '${sig}', 'execute') as svc,
+                (select prosecdef from pg_proc where oid = '${sig}'::regprocedure) as definer`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: false, anon: false, svc: true, definer: true });
+    }
+    for (const sig of ['public.my_age_suspension()', 'public.is_household_member(uuid)']) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('anon', '${sig}', 'execute') as anon,
+                (select prosecdef from pg_proc where oid = '${sig}'::regprocedure) as definer`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: true, anon: false, definer: true });
+    }
+    // is_household_member 의 소유자가 mc_is_suspended 를 실행할 수 있다(RLS 안에서 소유자 권한으로 부름)
+    const own = await db.query<any>(
+      `select has_function_privilege((select proowner from pg_proc where oid = 'public.is_household_member(uuid)'::regprocedure),
+                                     'public.mc_is_suspended(uuid)', 'execute') as ok`);
+    expect(own.rows[0].ok).toBe(true);
+
+    await expect(as(O1, `select public.mc_age_suspend($1::uuid, true)`, [O1])).rejects.toThrow(/permission denied/);
+    await expect(as(O1, `select public.mc_is_suspended($1::uuid)`, [O1])).rejects.toThrow(/permission denied/);
+    await expect(as(O1, `select public.mc_suspended_due()`)).rejects.toThrow(/permission denied/);
+    await expect(as(O1, `select public.mc_suspended_purge($1::uuid, false, false)`, [O1])).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.my_age_suspension()`)).rejects.toThrow(/permission denied/);
+    await expect(asAnon(`select public.mc_age_suspend(null, true)`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('only existing accounts can be suspended; confirm_required changes nothing; adult / child are never suspended', async () => {
+    const before = await suspCount();
+    const NULLS = { already: false, suspended_at: null, delete_after: null, days_left: null };
+    // 멤버 / 기록만 / households.created_by 만 → 확인 전에는 confirm_required, 아무것도 바뀌지 않는다
+    for (const uid of [O1, R1, HC]) {
+      expect({ uid, r: await suspend(uid, false) }).toEqual({ uid, r: { result: 'confirm_required', ...NULLS } });
+      expect({ uid, r: await suspend(uid, null) }).toEqual({ uid, r: { result: 'confirm_required', ...NULLS } });
+    }
+    // 신규 가입자는 확인해도 not_existing(정지 행 없음)
+    expect(await suspend(N1, false)).toEqual({ result: 'not_existing', ...NULLS });
+    expect(await suspend(N1, true)).toEqual({ result: 'not_existing', ...NULLS });
+    // 14세 이상 확인 / 실제 자녀는 정지하지 않는다
+    expect(await suspend(M1, true)).toEqual({ result: 'already_adult', ...NULLS });
+    expect(await suspend(AD, true)).toEqual({ result: 'already_adult', ...NULLS });
+    expect(await suspend(KC, true)).toEqual({ result: 'child', ...NULLS });
+    expect(await suspCount()).toBe(before);
+    for (const uid of [O1, R1, HC, N1, M1, KC]) expect(await ageRow(uid)).toEqual(uid === M1 || uid === KC ? expect.anything() : undefined);
+
+    // 인자 확인
+    await expect(svc(`select public.mc_age_suspend(null, true) as r`)).rejects.toThrow(/invalid_user/);
+    await expect(suspend(O1, true, 'now()', 'x'.repeat(21))).rejects.toThrow(/invalid_source/);
+    expect(await suspCount()).toBe(before);
+  });
+
+  it('suspended member is blocked from select / insert / update / pull_changes; other members are unaffected', async () => {
+    expect((await as(O1, `select id from transactions`)).length).toBe(3);
+    const r = await suspend(O1, true);
+    expect(r).toMatchObject({ result: 'suspended', already: false, days_left: 7 });
+    expect(r.suspended_at).toMatch(ISO);
+    expect(r.delete_after).toMatch(ISO);
+    expect(Date.parse(r.delete_after) - Date.parse(r.suspended_at)).toBe(7 * 86400 * 1000);
+    expect(await suspRow(O1)).toMatchObject({ source: 'web' });
+    expect(await ageRow(O1)).toBeUndefined(); // 연령 행은 넣지 않는다
+    expect(await isSuspended(O1)).toBe(true);
+    expect(await isSuspended(M1)).toBe(false);
+    expect(await svc(`select public.mc_is_suspended(null) as r`)).toBe(false);
+
+    // 정지된 O1: 읽기·쓰기·pull 모두 막힘
+    for (const t of DATA_TABLES) expect({ t, rows: await as(O1, `select * from ${t}`) }).toEqual({ t, rows: [] });
+    expect(await as(O1, `select * from households`)).toEqual([]);
+    expect(await as(O1, `select * from household_members`)).toEqual([]);
+    expect(await rpc(O1, 'pull_changes')).toBeNull();
+    await expect(addTx(O1, h1)).rejects.toThrow(/row-level security/);
+    expect(await as(O1, `update transactions set memo = 'hacked', client_updated_ms = 999 where household_id = $1 returning id`, [h1]))
+      .toEqual([]);
+    expect((await db.query<any>(`select count(*)::int n from transactions where household_id = $1 and memo = 'hacked'`, [h1])).rows[0].n)
+      .toBe(0);
+
+    // 같은 가계부의 M1 은 그대로
+    expect((await as(M1, `select id from transactions`)).length).toBe(3);
+    expect((await as<any>(M1, `select user_id from household_members order by user_id`)).map((x) => x.user_id)).toEqual([O1, M1]);
+    expect((await rpc(M1, 'pull_changes')).household_id).toBe(h1);
+    expect((await addTx(M1, h1, 'm2')).length).toBe(1);
+    expect((await as(M1, `update transactions set memo = 'ok', client_updated_ms = 5 where household_id = $1 and memo = 'm2' returning id`, [h1])).length)
+      .toBe(1);
+
+    // my_age_suspension
+    const mine = await rpc(O1, 'my_age_suspension');
+    expect(Object.keys(mine).sort()).toEqual(['days_left', 'delete_after', 'expired', 'suspended', 'suspended_at']);
+    expect(mine).toEqual({ suspended: true, suspended_at: r.suspended_at, delete_after: r.delete_after, days_left: 7, expired: false });
+    expect(await rpc(M1, 'my_age_suspension')).toEqual(NONE);
+    expect(await rpc(N1, 'my_age_suspension')).toEqual(NONE);
+    // 로그인 없이
+    await db.exec('set role authenticated');
+    try {
+      expect((await db.query<any>(`select public.my_age_suspension() as r`)).rows[0].r).toEqual(NONE);
+    } finally {
+      await db.exec('reset role');
+    }
+    // 화면에서 닿지 않는 definer RPC(my_household)는 그대로 읽힌다(설계 §4 남은 위험)
+    expect((await rpc(O1, 'my_household')).id).toBe(h1);
+  });
+
+  it('re-suspending does not extend delete_after; days_left / expired follow p_now', async () => {
+    const first = await suspRow(O1);
+    const again = await suspend(O1, true, `now() + interval '3 days'`);
+    expect(again).toMatchObject({ result: 'suspended', already: true, days_left: 4 });
+    expect(Date.parse(again.delete_after)).toBe(first.delete_after.getTime());
+    expect(await suspend(O1, false, `now() + interval '6 days 23 hours'`)).toMatchObject({ result: 'suspended', already: true, days_left: 1 });
+    const exp = await suspend(O1, true, `now() + interval '8 days'`);
+    expect(exp).toMatchObject({ result: 'expired', already: true, days_left: 0 });
+    expect(Date.parse(exp.delete_after)).toBe(first.delete_after.getTime());
+    expect(await suspRow(O1)).toEqual(first);
+
+    // my_age_suspension 은 실제 now() 기준: 기한을 지난 것으로 바꿔 보면 expired / days_left 0
+    await db.query(`update user_age_suspensions set delete_after = now() - interval '1 hour' where user_id = $1`, [O1]);
+    expect(await rpc(O1, 'my_age_suspension')).toMatchObject({ suspended: true, days_left: 0, expired: true });
+    await db.query(`update user_age_suspensions set delete_after = now() + interval '1 day 1 second' where user_id = $1`, [O1]);
+    expect(await rpc(O1, 'my_age_suspension')).toMatchObject({ suspended: true, days_left: 2, expired: false });
+    await db.query(`update user_age_suspensions set delete_after = $2 where user_id = $1`, [O1, first.delete_after]);
+  });
+
+  it('confirm_age_14_plus restores the account (suspension no longer effective, stale row cleaned by due)', async () => {
+    const a = await rpc(O1, 'confirm_age_14_plus', `'web'`);
+    expect(a).toMatchObject({ status: 'adult' });
+    expect(await isSuspended(O1)).toBe(false);
+    expect(await rpc(O1, 'my_age_suspension')).toEqual(NONE);
+    expect((await as(O1, `select id from transactions`)).length).toBe(4);
+    expect((await rpc(O1, 'pull_changes')).household_id).toBe(h1);
+    expect((await addTx(O1, h1, 'o2')).length).toBe(1);
+    expect(await suspend(O1, true)).toMatchObject({ result: 'already_adult' });
+    // 무효 정지 행은 남아 있다가 mc_suspended_due 가 지운다
+    expect(await suspRow(O1)).toBeDefined();
+    expect((await due(`now() + interval '30 days'`)).user_ids).not.toContain(O1);
+    expect(await suspRow(O1)).toBeUndefined();
+  });
+
+  it('a real child (false row + link) is never suspended and still cannot self-confirm', async () => {
+    expect(await ageRow(KC)).toMatchObject({ is_14_plus: false, source: 'child_claim' });
+    expect(await suspend(KC, true)).toMatchObject({ result: 'child' });
+    expect(await suspRow(KC)).toBeUndefined();
+    expect(await isSuspended(KC)).toBe(false);
+    await expect(rpc(KC, 'confirm_age_14_plus', `'web'`)).rejects.toThrow(/child_not_allowed/);
+    // 정지 행이 있어도(무효) 자녀 접근은 그대로
+    await db.query(`insert into user_age_suspensions (user_id, suspended_at, delete_after) values ($1, now(), now())`, [KC]);
+    expect(await isSuspended(KC)).toBe(false);
+    expect((await rpc(KC, 'pull_changes')).household_id).toBe(hG);
+    expect(await purge(KC)).toEqual({ purged: false, reason: 'child' });
+    expect(await suspRow(KC)).toBeUndefined();
+    expect((await rpc(KC, 'my_household')).id).toBe(hG);
+  });
+
+  it('claiming a valid invite code turns a suspended account into a child', async () => {
+    expect(await suspend(CL, true)).toMatchObject({ result: 'suspended', already: false });
+    expect(await rpc(CL, 'pull_changes')).toBeNull();
+    const { link, code } = await newChildCode('cl');
+    expect(await svc(`select public.mc_child_claim($1::uuid, $2, null, '정지아이') as r`, [CL, code]))
+      .toEqual({ ok: true, household_id: hG, link_id: link });
+    expect(await isSuspended(CL)).toBe(false);
+    expect(await rpc(CL, 'my_age_suspension')).toEqual(NONE);
+    expect(await rpc(CL, 'my_age_status')).toMatchObject({ status: 'child' });
+    expect((await rpc(CL, 'pull_changes')).household_id).toBe(hG);
+    expect(await suspend(CL, true)).toMatchObject({ result: 'child' });
+    expect(await purge(CL, `now() + interval '30 days'`)).toEqual({ purged: false, reason: 'child' });
+    expect(await suspRow(CL)).toBeUndefined();
+    expect((await rpc(CL, 'my_household')).id).toBe(hG);
+  });
+
+  it('due list: only effective suspensions past delete_after, ordered, limited', async () => {
+    expect(await suspend(P1, true)).toMatchObject({ result: 'suspended' });
+    await sleep(5);
+    expect(await suspend(P3, true)).toMatchObject({ result: 'suspended' });
+    await sleep(5);
+    expect(await suspend(P5, true)).toMatchObject({ result: 'suspended' });
+    expect(await suspend(P4, true)).toMatchObject({ result: 'suspended' });
+    const mine = (ids: string[]) => ids.filter((x) => [P1, P3, P4, P5].includes(x));
+
+    expect(mine((await due()).user_ids)).toEqual([]);
+    expect(mine((await due(`now() + interval '6 days 23 hours'`)).user_ids)).toEqual([]);
+    const later = `now() + interval '7 days 1 second'`;
+    const d = (await due(later)).user_ids;
+    expect(mine(d).slice(0, 2)).toEqual([P1, P3]);
+    expect(mine(d).sort()).toEqual([P1, P3, P4, P5].sort());
+    expect((await due(later, 1)).user_ids.length).toBe(1);
+    expect((await due(later, null)).user_ids).toEqual(d);
+    // 정지된 P5 의 다른 데이터는 그대로(삭제는 purge 에서만)
+    expect(await isSuspended(P5)).toBe(true);
+  });
+
+  it('purge: not_suspended / not_due change nothing; 14+ confirmed accounts are never purged', async () => {
+    expect(await purge(AD)).toEqual({ purged: false, reason: 'not_suspended' });
+    expect(await ageRow(AD)).toMatchObject({ is_14_plus: true });
+    expect(await purge(P4)).toEqual({ purged: false, reason: 'not_due' });
+    expect(await ageRow(P4)).toBeUndefined(); // 기한 전에는 연령 행을 넣지 않는다
+    expect(await suspRow(P4)).toBeDefined();
+
+    // 기한이 지났어도 그 사이 14세 이상 확인을 했으면 지우지 않는다
+    await rpc(P4, 'confirm_age_14_plus', `'ios'`);
+    const before = await countAll(hP4);
+    expect(await purge(P4, `now() + interval '8 days'`, true, true)).toEqual({ purged: false, reason: 'adult' });
+    expect(await countAll(hP4)).toEqual(before);
+    expect(before.households).toBe(1);
+    expect(await ageRow(P4)).toMatchObject({ is_14_plus: true, source: 'ios' });
+    expect(await suspRow(P4)).toBeUndefined();
+    expect((await rpc(P4, 'my_household')).id).toBe(hP4);
+    expect((await due(`now() + interval '30 days'`)).user_ids).not.toContain(P4);
+
+    // 연령 행 true 인 계정에 (무효) 정지 행이 남아 있어도 지우지 않는다
+    await db.query(`insert into user_age_suspensions (user_id, suspended_at, delete_after) values ($1, now() - interval '9 days', now() - interval '2 days')`, [AD]);
+    expect(await purge(AD)).toEqual({ purged: false, reason: 'adult' });
+    expect(await ageRow(AD)).toMatchObject({ is_14_plus: true });
+    expect(await suspRow(AD)).toBeUndefined();
+    await expect(svc(`select public.mc_suspended_purge(null, false, false) as r`)).rejects.toThrow(/invalid_user/);
+  });
+
+  it('purge a due member: household kept for others, suspension row kept for retry, then the auth delete cascades it', async () => {
+    const later = `now() + interval '8 days'`;
+    const before = await countAll(hP);
+    const r = await purge(P1, later);
+    expect(r).toEqual({ purged: true, reason: 'suspend_expired' });
+    const after = await countAll(hP);
+    expect(after.households).toBe(1);
+    expect(after.household_members).toBe(before.household_members - 1);
+    expect(after.transactions).toBe(before.transactions); // p_delete_created_rows = false
+    expect((await db.query<any>(`select role from household_members where household_id = $1`, [hP])).rows).toEqual([{ role: 'owner' }]);
+    expect((await rpc(P2, 'pull_changes')).household_id).toBe(hP);
+    expect(await rpc(P1, 'my_household')).toBeNull();
+
+    // 연령 행 false/suspend_expired → 정지는 계속 유효, 스스로 풀 수 없다
+    expect(await ageRow(P1)).toMatchObject({ is_14_plus: false, source: 'suspend_expired' });
+    expect(await suspRow(P1)).toBeDefined();
+    expect(await isSuspended(P1)).toBe(true);
+    expect(await rpc(P1, 'my_age_suspension')).toMatchObject({ suspended: true });
+    await expect(rpc(P1, 'confirm_age_14_plus', `'web'`)).rejects.toThrow(/child_not_allowed/);
+    expect(await suspend(P1, true, later)).toMatchObject({ result: 'expired', already: true });
+
+    // deleteUser 가 실패했다면: 다음 due 에 다시 나오고, purge 는 멱등
+    expect((await due(later)).user_ids).toContain(P1);
+    expect(await purge(P1, later)).toEqual({ purged: true, reason: 'suspend_expired' });
+    expect(await countAll(hP)).toEqual(after);
+
+    // auth 사용자 삭제 → 정지 행·연령 행이 cascade 로 사라진다
+    await db.query(`delete from auth.users where id = $1`, [P1]);
+    expect(await suspRow(P1)).toBeUndefined();
+    expect(await ageRow(P1)).toBeUndefined();
+    expect((await due(later)).user_ids).not.toContain(P1);
+  });
+
+  it('purge the last member deletes the household; p_delete_created_rows soft-deletes when others remain', async () => {
+    const later = `now() + interval '8 days'`;
+    expect((await countAll(hS)).transactions).toBe(1);
+    expect(await purge(P3, later)).toEqual({ purged: true, reason: 'suspend_expired' });
+    expect(await countAll(hS)).toEqual({
+      transactions: 0, categories: 0, payment_sources: 0, monthly_configs: 0, savings_accounts: 0,
+      payment_groups: 0, group_budgets: 0, household_settings: 0, household_members: 0, households: 0,
+    });
+
+    // P5 를 HP 에 넣고 기록을 남긴 뒤 p_delete_created_rows = true 로 정리
+    await db.query(`delete from household_members where user_id = $1`, [P5]);
+    await db.query(`insert into household_members (household_id, user_id, role) values ($1, $2, 'member')`, [hP, P5]);
+    await db.query(`insert into transactions (household_id, id, occurred_on, type, amount, category, memo, created_by)
+                    values ($1, gen_random_uuid(), '2026-12-01', '지출', 1, '식비', 'p5', $2)`, [hP, P5]);
+    expect(await purge(P5, later, false, true)).toEqual({ purged: true, reason: 'suspend_expired' });
+    const rows = (await db.query<any>(`select deleted, memo from transactions where household_id = $1 and created_by = $2`, [hP, P5])).rows;
+    expect(rows).toEqual([{ deleted: true, memo: '' }]);
+    expect((await countAll(hP)).households).toBe(1);
+    await db.query(`delete from auth.users where id = any($1::uuid[])`, [[P3, P5]]);
+  });
+
+  it('0007 redefines only is_household_member; re-running 0007 and the 0001 → 0007 chain keep data and behaviour', async () => {
+    const defined = (sql: string) =>
+      [...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)/gi)].map((m) => m[1].toLowerCase());
+    const earlier = new Set([migrationSql, groupsSql, aiUsageSql, consentSql, childSql, subsSql].flatMap(defined));
+    const mine = defined(suspSql);
+    expect([...mine].sort()).toEqual([
+      'is_household_member', 'mc_age_suspend', 'mc_is_suspended', 'mc_suspended_due', 'mc_suspended_purge', 'my_age_suspension',
+    ]);
+    expect(mine.filter((f) => earlier.has(f))).toEqual(['is_household_member']);
+
+    // 정지 상태 하나 만들기: R1(기록만 남은 사용자)을 H1 에 다시 넣고 정지
+    await db.query(`insert into household_members (household_id, user_id, role) values ($1, $2, 'member')`, [h1, R1]);
+    expect(await suspend(R1, true)).toMatchObject({ result: 'suspended' });
+    expect(await rpc(R1, 'pull_changes')).toBeNull();
+    const snap = async () => (await db.query<any>(
+      `select (select count(*)::int from user_age_suspensions) s, (select count(*)::int from user_age_checks) a,
+              (select count(*)::int from transactions) t`)).rows[0];
+    const before = await snap();
+
+    await db.exec(suspSql);
+    expect(await snap()).toEqual(before);
+    expect(await rpc(R1, 'pull_changes')).toBeNull();
+    expect((await rpc(M1, 'pull_changes')).household_id).toBe(h1);
+
+    // 0001 을 다시 실행하면 정지가 무시된다 → 0007 을 다시 실행해야 한다
+    await db.exec(migrationSql);
+    expect((await rpc(R1, 'pull_changes')).household_id).toBe(h1);
+    for (const sql of [groupsSql, aiUsageSql, consentSql, childSql, subsSql, suspSql]) await db.exec(sql);
+    expect(await snap()).toEqual(before);
+    expect(await rpc(R1, 'pull_changes')).toBeNull();
+    expect(await as(R1, `select * from transactions`)).toEqual([]);
+    expect((await rpc(M1, 'pull_changes')).household_id).toBe(h1);
+    // 체인 뒤에도 권한은 같다
+    for (const sig of SERVICE_ONLY) {
+      const r = await db.query<any>(
+        `select has_function_privilege('authenticated', '${sig}', 'execute') as auth,
+                has_function_privilege('service_role', '${sig}', 'execute') as svc`);
+      expect({ sig, ...r.rows[0] }).toEqual({ sig, auth: false, svc: true });
+    }
+    const hm = await db.query<any>(
+      `select has_function_privilege('authenticated', 'public.is_household_member(uuid)', 'execute') as auth,
+              has_function_privilege('anon', 'public.is_household_member(uuid)', 'execute') as anon`);
+    expect(hm.rows[0]).toEqual({ auth: true, anon: false });
+    // 0005 확인도 그대로(체인이 0005 를 다시 적용)
+    await expect(rpc(R1, 'create_household', `'x'`)).rejects.toThrow(/age_check_required/);
+
+    // 정리: 14세 이상 확인으로 풀기
+    await rpc(R1, 'confirm_age_14_plus', `'web'`);
+    expect((await rpc(R1, 'pull_changes')).household_id).toBe(h1);
   });
 });

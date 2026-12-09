@@ -38,6 +38,11 @@ enum AppConfig {
         webURL("/privacy")
     }
 
+    /// 도움말 및 문의 페이지(/support)
+    static var supportURL: URL? {
+        webURL("/support")
+    }
+
     /// 계정 삭제 API
     static var accountDeleteURL: URL? {
         webURL("/api/account-delete")

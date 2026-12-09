@@ -26,6 +26,7 @@
 }
 
 .back:hover,
+.link:hover,
 .footerLink:hover {
   text-decoration: underline;
 }
@@ -86,6 +87,22 @@
 
 .bullets li + li {
   margin-top: 2px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
 }
 
 .tableWrap {

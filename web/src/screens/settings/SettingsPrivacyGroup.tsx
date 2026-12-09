@@ -1,8 +1,8 @@
 // 개인정보 및 약관: AI receipt-reading consent toggle (server record via data/consent.ts) and links to the
-// public /terms and /privacy pages. Turning the toggle on shows the same consent points as the OCR sheet.
+// public /terms, /privacy and /support pages. Turning the toggle on shows the same consent points as the OCR sheet.
 
 import { useState } from 'react'
-import { FileText, ScanText, ShieldCheck } from 'lucide-react'
+import { CircleHelp, FileText, ScanText, ShieldCheck } from 'lucide-react'
 import { CHILD_AI_BY_GUARDIAN, useAgeGate } from '../../data/ageGate'
 import { actions, appMode, useApp } from '../../data/appStore'
 import { aiConsent, isConsentCurrent, useAiConsent } from '../../data/consent'
@@ -68,6 +68,7 @@ export function SettingsPrivacyGroup() {
         )}
         <SettingsRow icon={FileText} title="이용약관" href={LEGAL_PATHS.terms} />
         <SettingsRow icon={ShieldCheck} title="개인정보처리방침" href={LEGAL_PATHS.privacy} />
+        <SettingsRow icon={CircleHelp} title="도움말 및 문의" href={LEGAL_PATHS.support} />
       </SettingsGroup>
 
       {asking && (

@@ -1,7 +1,7 @@
 // Wires the store to auth, realtime and focus refresh. Called once from <App/>.
 
 import { signOutDeletedAccount } from './accountCleanup'
-import { ageGate, CHILD_SIGNUP_BLOCKED_MESSAGE } from './ageGate'
+import { accountDeletedNotice, ageGate } from './ageGate'
 import { appMode, appStore } from './appStore'
 import { onSessionChange } from './auth'
 import { aiConsent } from './consent'
@@ -42,8 +42,8 @@ export function startApp(): () => void {
         // Age check (만 14세) before the 가계부 loads; see data/ageGate.ts.
         void ageGate.start(session.user.id).then((next) => {
           if (appStore.getState().session?.user.id !== session.user.id) return
-          if (next === 'deleted') {
-            void signOutDeletedAccount([CHILD_SIGNUP_BLOCKED_MESSAGE])
+          if (next === 'deleted' || next === 'deletedExpired') {
+            void signOutDeletedAccount(accountDeletedNotice(next === 'deletedExpired' ? 'expired' : 'blocked'))
             return
           }
           if (next !== 'continue') return
@@ -52,12 +52,14 @@ export function startApp(): () => void {
       }),
     )
 
-    // The age-check screen finished (14+ confirmed, or the child invite claimed): load the 가계부 now.
+    // The age-check screen finished (14+ confirmed, or the child invite claimed), or a 7-day suspension was
+    // lifted (14+ answer again, or the guardian invite code): load the 가계부 now.
     cleanups.push(
       ageGate.store.subscribe((next, prev) => {
         if (next.phase !== 'ready' || prev.phase === 'ready') return
+        if (prev.phase !== 'ask' && prev.phase !== 'suspended') return
         const state = appStore.getState()
-        if (state.session && next.userId === state.session.user.id.toLowerCase() && prev.phase === 'ask') loadHousehold()
+        if (state.session && next.userId === state.session.user.id.toLowerCase()) loadHousehold()
       }),
     )
 
