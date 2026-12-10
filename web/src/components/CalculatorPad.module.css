@@ -1,15 +1,18 @@
+/* Amount calculator (bottom overlay). §2-6: display = surface card with a hairline, radius 12; keys radius 8 on a
+   hairline. Operators use the accent, "=" the text color (like the calendar's selected day), C the danger color. */
+
 .pad {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) calc(20px + env(safe-area-inset-bottom));
 }
 
 .handle {
   display: block;
-  width: 40px;
+  width: 36px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   margin: 0 auto;
   background: var(--faded);
 }
@@ -18,15 +21,19 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
-  padding: 14px 20px;
-  border-radius: 16px;
+  gap: var(--space-1);
+  padding: 14px var(--space-5);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
   min-width: 0;
 }
 
 .expression {
-  font-size: 14px;
+  font-family: var(--font-num);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -43,8 +50,10 @@
 }
 
 .number {
+  font-family: var(--font-num);
   font-size: 32px;
-  font-weight: 700;
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -53,20 +62,25 @@
 
 .unit {
   font-size: 18px;
+  line-height: var(--lh-heading);
   color: var(--text-secondary);
 }
 
 .keys {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .key {
   height: 54px;
-  border-radius: 12px;
+  border: var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-num);
   font-size: 22px;
-  font-weight: 600;
+  line-height: 1;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
   background: var(--surface);
   color: var(--text);
   transition:
@@ -80,27 +94,40 @@
 }
 
 .key[data-kind='clear'] {
-  color: #ff3b30;
-  background: rgba(255, 59, 48, 0.15);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
 .key[data-kind='operator'] {
-  color: #ff9500;
-  background: rgba(255, 149, 0, 0.15);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .key[data-kind='back'] {
-  background: rgba(142, 142, 147, 0.15);
+  color: var(--text-secondary);
+  background: var(--bg-sunken);
 }
 
 .key[data-kind='equals'] {
-  color: #fff;
-  background: #ff9500;
+  border-color: transparent;
+  color: var(--bg);
+  background: var(--text);
 }
 
+/* Background may be overridden inline (doneColor prop). */
 .key[data-kind='done'] {
+  border-color: transparent;
   color: var(--on-accent);
   background: var(--accent);
-  font-size: 15px;
-  font-weight: 700;
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key:active {
+    transform: none;
+  }
 }

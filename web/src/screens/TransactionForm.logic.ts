@@ -13,9 +13,17 @@ export interface FormValues {
   isRecurring: boolean
 }
 
-/** Theme-aware type color (the CSS variables are written from domain transactionTypeColor). */
+/**
+ * Theme-aware type color for FILLS (segment selection, save button, calculator icon). The CSS variables are written
+ * from domain transactionTypeColor.
+ */
 export function typeColor(type: TransactionType): string {
   return type === '수입' ? 'var(--income)' : type === '고정 지출' ? 'var(--fixed)' : 'var(--expense)'
+}
+
+/** Type color for TEXT (the amount): the text-safe -ink variant (styles/tokens.css). */
+export function typeInkColor(type: TransactionType): string {
+  return type === '수입' ? 'var(--income-ink)' : type === '고정 지출' ? 'var(--fixed-ink)' : 'var(--expense-ink)'
 }
 
 export const AMOUNT_ERROR = '금액은 0원보다 커야 합니다.'

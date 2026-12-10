@@ -14,7 +14,7 @@ import { useOcrStatus } from '../ocr/status'
 import type { SheetProps } from '../sheets/types'
 import { AiConsentDialog } from './AiConsentDialog'
 import { OcrEditDialog } from './OcrImportEdit'
-import { draftsFromItems, itemFromResult, MAX_IMAGES, typeColorVar, type OcrItem } from './OcrImport.logic'
+import { draftsFromItems, itemFromResult, MAX_IMAGES, typeInkVar, type OcrItem } from './OcrImport.logic'
 import styles from './OcrImport.module.css'
 
 type Stage =
@@ -301,7 +301,7 @@ export function OcrImportSheet({ close }: SheetProps<'ocr'>) {
                   <span className={styles.itemMemo}>{item.memo || '인식된 거래'}</span>
                   <span className={styles.itemDate}>{koreanDateAndWeekday(parseDayKey(item.date))}</span>
                 </div>
-                <span className={styles.itemAmount} style={{ color: typeColorVar(item.type) }}>
+                <span className={styles.itemAmount} style={{ color: typeInkVar(item.type) }}>
                   {item.type === '수입' ? '+' : '-'}
                   {formatNumber(item.amount)}원
                 </span>

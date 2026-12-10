@@ -1,3 +1,7 @@
+/* Receipt import sheet, its edit dialog and the AI consent dialog (AiConsentDialog). EDITORIAL_REDESIGN_PLAN §2-6:
+   cards = surface + hairline, radius 12; inputs = --border-strong, radius 8, 16px; buttons h48 radius 12 (primary =
+   accent fill + --on-accent, secondary = hairline); dialog titles in the display face at 20px like ConfirmDialog. */
+
 .root {
   display: flex;
   flex-direction: column;
@@ -16,7 +20,7 @@
 
 .strip {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   overflow-x: auto;
   padding: 4px 0 10px;
   scrollbar-width: none;
@@ -31,15 +35,21 @@
   flex-shrink: 0;
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .addTile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: var(--hairline);
   background: var(--surface);
   color: var(--text);
+  transition: background 0.15s ease;
+}
+
+.addTile:not(:disabled):hover {
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
 }
 
 .addTile:disabled {
@@ -50,11 +60,13 @@
 .thumb {
   object-fit: cover;
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--divider);
 }
 
 .notice {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
   color: var(--text-secondary);
 }
 
@@ -65,25 +77,27 @@
   align-items: center;
   gap: 10px;
   margin: 0 0 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  padding: 10px var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
 }
 
 .upgradeText {
   flex: 1;
   margin: 0;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: var(--lh-caption);
 }
 
 .upgradeButton {
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 10px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
   font-size: 13px;
-  font-weight: 600;
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -108,36 +122,47 @@
 
 .emptyTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-semibold);
   max-width: 300px;
+  text-wrap: balance;
 }
 
 .error {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-medium);
   color: var(--danger);
-  line-height: 1.4;
   max-width: 320px;
 }
 
+/* The one action of the empty state: primary button. */
 .pickButton {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: var(--space-2);
   height: 48px;
-  padding: 0 20px;
-  border-radius: 24px;
-  background: var(--surface);
-  font-size: 15px;
-  font-weight: 600;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
+  transition: background 0.15s ease;
+}
+
+.pickButton:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .privacy {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
   color: var(--text-secondary);
   text-align: center;
 }
@@ -166,15 +191,16 @@
 
 .progressLabel {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .bar {
   width: min(260px, 80%);
-  height: 6px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: var(--radius-pill);
   background: var(--track);
   overflow: hidden;
 }
@@ -182,7 +208,7 @@
 .barFill {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   transition: width 0.3s ease;
 }
@@ -224,17 +250,19 @@
 }
 
 .sectionTitle {
-  margin: 6px 4px 0;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 6px var(--space-1) 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-semibold);
   color: var(--text-secondary);
 }
 
 .list {
   list-style: none;
   margin: 0;
-  padding: 0 14px;
-  border-radius: 14px;
+  padding: 0 var(--space-4);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -243,23 +271,31 @@
   align-items: center;
   gap: 10px;
   min-height: 60px;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 
 .item + .item {
-  border-top: 1px solid var(--divider);
+  border-top: var(--hairline);
 }
 
+/* Checkbox: --border-strong outline (≥ 3:1), accent fill when checked. The ::after keeps a 44px touch target. */
 .check {
+  position: relative;
   flex-shrink: 0;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  border: 2px solid var(--faded);
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--on-accent);
+}
+
+.check::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
 }
 
 .check[data-checked] {
@@ -276,41 +312,56 @@
 }
 
 .itemMemo {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .itemDate {
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Color inline: the -ink text variant of the type color. */
 .itemAmount {
   flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-num);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+/* Small secondary button on a hairline; the ::after keeps a 44px touch target. */
 .editButton {
+  position: relative;
   flex-shrink: 0;
   height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 0 var(--space-3);
+  border: var(--hairline);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-semibold);
   color: var(--accent);
 }
 
+.editButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
 .editButton:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: var(--accent-soft);
 }
 
 /* Footer */
@@ -321,21 +372,30 @@
   margin: auto -20px -20px;
   padding: 12px 20px 16px;
   background: var(--bg);
-  border-top: 1px solid var(--divider);
+  border-top: var(--hairline);
 }
 
+/* Primary button; muted (track fill) while nothing is checked. */
 .saveButton {
   width: 100%;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--surface);
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--text);
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-accent);
+  transition: background 0.15s ease;
+}
+
+.saveButton:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .saveButton:disabled {
   color: var(--text-secondary);
+  background: var(--track);
   cursor: not-allowed;
 }
 
@@ -349,14 +409,15 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  padding: var(--space-6) var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom));
 }
 
 .editTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-l);
+  line-height: var(--lh-title-l);
+  font-weight: var(--fw-bold);
 }
 
 .field {
@@ -373,53 +434,84 @@
 }
 
 .caption {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-semibold);
   color: var(--text-secondary);
 }
 
 .input {
   width: 100%;
   height: 44px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 15px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 16px;
   outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.input[type='date'] {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
 }
 
 .fieldRow .input {
   width: auto;
 }
 
+.input:focus,
 .input:focus-visible {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .editButtons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 4px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
+/* Same buttons as ConfirmDialog: secondary on a hairline, primary = accent fill. */
 .secondaryButton,
 .primaryButton {
+  min-width: 0;
   height: 48px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 700;
+  padding: 0 var(--space-3);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
+  transition: background 0.15s ease;
 }
 
 .secondaryButton {
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
 }
 
+.secondaryButton:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
 .primaryButton {
+  border-color: transparent;
   background: var(--accent);
-  color: var(--on-accent, #fff);
+  color: var(--on-accent);
+}
+
+.primaryButton:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .primaryButton:disabled {
@@ -432,37 +524,49 @@
 .consent {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom));
 }
 
 .consentPoints {
   margin: 0;
-  padding: 14px 16px 14px 32px;
-  border-radius: 14px;
+  padding: 14px var(--space-4) 14px 32px;
+  border: var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--fs-label);
+  line-height: var(--lh-body);
 }
 
 .consentPoints li + li {
   margin-top: 6px;
 }
 
+.consentPoints li::marker {
+  color: var(--text-secondary);
+}
+
 .consentLink {
-  align-self: center;
-  font-size: 13px;
-  font-weight: 600;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: calc(var(--space-2) * -1) 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
 }
 
 .consentLink:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .consentButtons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }

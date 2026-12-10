@@ -19,8 +19,14 @@ export interface OcrItem {
 
 export const MAX_IMAGES = 5
 
+/** Type color for FILLS (the 구분 segment selection). */
 export function typeColorVar(type: TransactionType): string {
   return type === '수입' ? 'var(--income)' : type === '고정 지출' ? 'var(--fixed)' : 'var(--expense)'
+}
+
+/** Type color for TEXT (recognized amounts): the text-safe -ink variant (styles/tokens.css). */
+export function typeInkVar(type: TransactionType): string {
+  return type === '수입' ? 'var(--income-ink)' : type === '고정 지출' ? 'var(--fixed-ink)' : 'var(--expense-ink)'
 }
 
 /** iOS OCRItem(result:paymentSourceID:) */

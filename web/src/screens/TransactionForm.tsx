@@ -29,6 +29,7 @@ import {
   editPatch,
   toggleDateKey,
   typeColor,
+  typeInkColor,
   validateForm,
   type FormValues,
 } from './TransactionForm.logic'
@@ -218,7 +219,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
             <span id={ids.amount} className={styles.caption}>
               금액
             </span>
-            <span className={styles.amount} style={{ color }}>
+            <span className={styles.amount} style={{ color: typeInkColor(values.type) }}>
               {formatNumber(values.amount)}원
             </span>
           </span>
