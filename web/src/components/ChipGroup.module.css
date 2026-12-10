@@ -1,6 +1,6 @@
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-x: auto;
   padding: 2px 0;
   scrollbar-width: none;
@@ -15,6 +15,7 @@
   overflow: visible;
 }
 
+/* Pill on a hairline; the selected chip is filled with its color (set inline with white text). */
 .chip {
   flex-shrink: 0;
   min-height: 34px;
@@ -22,16 +23,23 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 17px;
+  border: var(--hairline);
+  border-radius: var(--radius-pill);
   font-size: 13px;
-  font-weight: 600;
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   color: var(--text-secondary);
   /* Containers that already use the surface color set --chip-bg (e.g. var(--bg)). */
   background: var(--chip-bg, var(--surface));
   transition:
     background 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: transparent;
 }
 
 .dot {

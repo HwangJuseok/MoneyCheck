@@ -1,16 +1,34 @@
+/* Top-bar round button: icon on a hairline ring (no filled disc); the active (pressed) state fills with the accent. */
 .button {
+  position: relative;
   width: 38px;
   height: 38px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  border: var(--hairline);
+  background: transparent;
   color: var(--text);
   flex-shrink: 0;
   transition:
     transform 0.12s ease,
-    background 0.2s ease;
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+/* 44px touch area around the 38px circle (the bar keeps its height; neighbours are at least 6px apart). */
+.button::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    background: var(--accent-soft);
+  }
 }
 
 .button:active {
@@ -18,6 +36,7 @@
 }
 
 .button[data-active] {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }

@@ -2,10 +2,10 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   text-align: left;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   transition: background 0.15s ease;
 }
 
@@ -18,7 +18,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .titleLine {
@@ -29,8 +29,8 @@
 }
 
 .name {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -45,10 +45,10 @@
   align-items: center;
   gap: 3px;
   font-size: 9px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, currentColor 12%, transparent);
   white-space: nowrap;
   max-width: 96px;
@@ -64,7 +64,7 @@
 }
 
 .memo {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -75,13 +75,15 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 
+/* 15/700 tabular; the color (an -ink variant of the type color) is set inline. */
 .amount {
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-num);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

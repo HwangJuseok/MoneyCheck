@@ -1,11 +1,11 @@
-/* Group tab row: a segmented-looking strip (surface background, the selected tab filled with its color)
-   that scrolls sideways when there are many groups, plus a small "그룹 관리" button at the end. */
+/* Group tab row: a pill strip on a hairline (the selected tab filled with its color, set inline) that scrolls
+   sideways when there are many groups, plus a small "그룹 관리" button at the end. Same 36px height as before. */
 
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
   flex-shrink: 0;
 }
 
@@ -14,9 +14,10 @@
   min-width: 0;
   display: flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface);
+  padding: 2px;
+  border: var(--hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -34,14 +35,21 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 9px;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-label);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
   color: var(--text-secondary);
   transition:
     background 0.2s ease,
     color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab[aria-selected='false']:hover {
+    color: var(--text);
+  }
 }
 
 .dot {
@@ -54,12 +62,12 @@
 .manage {
   flex-shrink: 0;
   height: 30px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: var(--space-1);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   color: var(--text-secondary);
 }

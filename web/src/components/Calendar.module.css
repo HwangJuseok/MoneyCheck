@@ -2,26 +2,29 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 2px 12px;
+  padding: 2px var(--space-3);
   flex-shrink: 0;
 }
 
 .header {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  padding: 4px 8px 8px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-medium);
   text-align: center;
   color: var(--text-secondary);
 }
 
+/* Full-strength weekday colors: the themes pick --sunday / --saturday to read on their background
+   (a transparent mix lowered the contrast below 4.5:1). */
 .header [data-weekday='sun'] {
-  color: color-mix(in srgb, var(--sunday) 80%, transparent);
+  color: var(--sunday);
 }
 
 .header [data-weekday='sat'] {
-  color: color-mix(in srgb, var(--saturday) 80%, transparent);
+  color: var(--saturday);
 }
 
 .grid {
@@ -47,7 +50,7 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   min-width: 0;
 }
 
@@ -58,11 +61,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-num);
   font-size: 16px;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell:not([data-selected]):hover .day {
+    background: var(--accent-soft);
+  }
 }
 
 .cell[data-weekday='sun'] .day {
@@ -77,14 +90,18 @@
   color: var(--faded);
 }
 
+/* Today: a 1px ring in the text color. */
 .cell[data-today] .day {
-  font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--text-secondary);
+  font-weight: var(--fw-semibold);
+  box-shadow: inset 0 0 0 1px var(--text);
 }
 
+/* Selected day: filled with the text color, numeral in the background color. Comes after the weekday / outside
+   rules (same specificity), so it wins over the Sunday / Saturday / outside colors. */
 .cell[data-selected] .day {
-  font-weight: 600;
-  background: var(--surface);
+  font-weight: var(--fw-semibold);
+  color: var(--bg);
+  background: var(--text);
   box-shadow: none;
 }
 
@@ -108,12 +125,13 @@
   white-space: nowrap;
 }
 
+/* Text-safe ink variants of the runtime income / expense colors (tokens.css). */
 .income {
-  color: var(--income);
+  color: var(--income-ink);
 }
 
 .expense {
-  color: var(--expense);
+  color: var(--expense-ink);
 }
 
 /* Short phone viewports (browser bars visible): slightly tighter rows leave room for the day list. */
@@ -140,7 +158,7 @@
 
   .amounts {
     height: 26px;
-    font-size: 11px;
+    font-size: var(--fs-micro);
     gap: 2px;
   }
 

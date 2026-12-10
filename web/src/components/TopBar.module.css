@@ -2,8 +2,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px 8px;
-  gap: 8px;
+  padding: 10px var(--space-4) var(--space-2);
+  gap: var(--space-2);
 }
 
 .group {
@@ -14,26 +14,61 @@
 .month {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .chevron {
+  position: relative;
   width: 28px;
   height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
+/* 44px-tall touch area without making the bar taller. */
+.chevron::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* Month title: the display serif (§2-6 "월 제목 display 20~22px"). Stays inside the 38px circle-button row. */
 .title {
-  font-size: 18px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-l);
+  line-height: var(--lh-title-l);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
   min-width: 42px;
-  padding: 4px 2px;
-  border-radius: 8px;
+  padding: var(--space-1) 2px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
   color: var(--text);
+}
+
+/* Narrow phones: a title with a year ("2027년 1월") is wider than the space between the button pairs.
+   A slightly smaller title, tighter button gaps and chevrons keep it from running into the chevron. */
+@media (max-width: 379.98px) {
+  .group {
+    gap: 6px;
+  }
+
+  .chevron {
+    width: 24px;
+  }
+
+  .title {
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (min-width: 1024px) {
+  .title {
+    font-size: 22px;
+  }
 }

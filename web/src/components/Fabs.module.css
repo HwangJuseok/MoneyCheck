@@ -1,10 +1,10 @@
 .fabs {
   position: absolute;
-  right: 16px;
+  right: var(--space-4);
   bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: var(--space-3);
   z-index: 10;
 }
 
@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-2);
   transition: transform 0.12s ease;
 }
 
@@ -41,16 +41,17 @@
   width: 56px;
   height: 56px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
+/* Secondary button: surface fill with a hairline edge so it reads on the cream page. */
 .add {
   width: 58px;
   height: 58px;
+  border: var(--hairline);
   background: var(--surface);
   color: var(--text);
 }
-
 
 /* OCR data downloading in the background */
 .badge {
@@ -60,7 +61,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
   box-shadow: 0 0 0 2px var(--accent);
   animation: pulse 1.6s ease-in-out infinite;
 }

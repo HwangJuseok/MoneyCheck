@@ -11,8 +11,9 @@ interface TransactionRowProps {
   onClick?: () => void
 }
 
+/** Text color of an amount / badge: the text-safe -ink variant of the type color (tokens.css). */
 function typeColorVar(type: Transaction['type']): string {
-  return type === '수입' ? 'var(--income)' : type === '고정 지출' ? 'var(--fixed)' : 'var(--expense)'
+  return type === '수입' ? 'var(--income-ink)' : type === '고정 지출' ? 'var(--fixed-ink)' : 'var(--expense-ink)'
 }
 
 /** One transaction (iOS TransactionListRow) + payment source badge. */

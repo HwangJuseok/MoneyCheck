@@ -1,8 +1,8 @@
 .bar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-x: auto;
-  padding: 2px 16px 4px;
+  padding: 2px var(--space-4) var(--space-1);
   scrollbar-width: none;
   flex-shrink: 0;
 }
@@ -11,26 +11,31 @@
   display: none;
 }
 
+/* Pill on a hairline; a shown (active) chip is filled with its color (set inline). */
 .chip {
   flex-shrink: 0;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 600;
+  border: var(--hairline);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   color: var(--text-secondary);
-  background: var(--surface);
+  background: transparent;
   transition:
     background 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease;
 }
 
 .chip[data-active] {
-  color: #fff;
+  border-color: transparent;
+  color: var(--on-accent);
 }
 
 .dot {
@@ -43,18 +48,18 @@
 /* Group tab without sources: one line, tap → group management. */
 .emptyHint {
   align-self: flex-start;
-  margin: 0 16px;
+  margin: 0 var(--space-4);
   min-height: 28px;
   display: block;
   line-height: 28px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
   color: var(--text-secondary);
   text-align: left;
   flex-shrink: 0;
 }
 
 .link {
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   color: var(--accent);
 }
