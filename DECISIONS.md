@@ -168,3 +168,4 @@
 - 랜딩 본문 문구는 계획 3-3 초안대로(h1만 사용자 선택으로 교체), 아이폰 앱 표현("아이폰 앱과도 자동으로 맞춰져요")은 유지(스스로 정함, iOS 앱은 아직 미출시라 바꿀 수 있음).
 - [야간 임시] 촬영 스크립트를 npm run shots:redesign으로 등록(스스로 정함). 픽셀 비교에서 main/pink-desktop-main-group은 렌더 잡음(6픽셀) 예외.
 - [야간 임시] --saturday는 계획값 #2f62c4 대신 #2e60c2(System 카드 바탕 대비 4.49→4.62, T0-b). 테마 목록의 System·Light 미리보기 점 색 변경으로 다른 테마의 테마 설정 화면 2장은 픽셀 차이(의도).
+- [야간 임시] 제목 글꼴: @fontsource/noto-serif-kr 5.3.2(OFL-1.1) 700 한 굵기, 이름 'MoneyCheck Display'(사용자 serif 설정의 로컬 Noto Serif KR과 충돌 방지), 생성 스크립트 web/scripts/gen-display-font.mjs. 메인 CSS가 gzip +25KB(@font-face 122개) → 일단 유지하고 T3에서 지연 로드/서브셋 검토.

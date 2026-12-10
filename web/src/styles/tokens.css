@@ -5,9 +5,10 @@
 
 :root {
   /* ── Font roles (§2-1) ── */
-  /* Titles only (landing / auth / legal headings, main month title, sheet titles). System stack for now;
-     T0-c may swap this one line for the self-hosted Korean serif. */
-  --font-display: var(--font-base);
+  /* Titles only (landing / auth / legal headings, main month title, sheet titles): self-hosted Noto Serif KR 700
+     (fonts.css), then size-adjusted local fallbacks (fonts.css), then the system sans. */
+  --font-display: 'MoneyCheck Display', 'MoneyCheck Display Fallback Serif', 'MoneyCheck Display Fallback Malgun',
+    'MoneyCheck Display Fallback Noto', var(--font-base);
   /* Numbers and amounts: the user's font, never the display serif; pair with font-variant-numeric: tabular-nums. */
   --font-num: var(--font);
 
