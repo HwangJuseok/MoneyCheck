@@ -290,7 +290,7 @@ struct PaymentSourceEditorView: View {
                         Circle()
                             .fill(Color(hex: colorHex))
                             .frame(width: 16, height: 16)
-                        TextField("분류 이름 (예: 예주 데이트)", text: $name)
+                        TextField("분류 이름 (예: 공용 카드)", text: $name)
                     }
                 }
                 groupSection

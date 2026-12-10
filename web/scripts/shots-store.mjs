@@ -10,9 +10,10 @@
 // Also writes ios-inputs/: a backup JSON made from the same demo data (import it in the iOS app:
 // 설정 → 수동 백업/복원 → 데이터 복원) and the synthetic receipt images used for the receipt screen.
 //
-// The demo data is adjusted in the page only (demo.ts is not changed): neutral group names, member names
-// and memos, so no child-targeted wording, real names or brand names appear in the app data. The synthetic
-// receipt images (scripts/lib/ocr-fixtures.mjs) still show store brand names — see docs/store-screenshots.md.
+// The demo data itself (src/data/demo.ts) uses neutral group names, member names and memos, so no
+// child-targeted wording, real names or brand names appear in the app data; the page only hides the demo
+// badge and the account-screen note. The synthetic receipt images (scripts/lib/ocr-fixtures.mjs) still show
+// store brand names — see docs/store-screenshots.md.
 
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -34,11 +35,6 @@ const DEVICES = [
   { name: 'ipad-13', width: 1032, height: 1376, scale: 2, expect: [2064, 2752] },
 ]
 const OCR_IMAGES = ['receipt-cafe', 'card-list-light']
-
-/** Rename data that reads like real people, children or brands (page state only). */
-const GROUP_NAMES = { 주석: '생활비', 예주: '개인' }
-const MEMOS = { 학원비: '온라인 강의', 용돈: '중고 거래', '이마트 장보기': '장보기', 코스트코: '대형마트 장보기', 넷플릭스: '영상 구독' }
-const MEMBER_NAMES = { 'demo-dad': { displayName: '가족', email: 'family@example.com' } }
 
 /** Width × height of a JPEG (first SOF marker). */
 function jpegSize(buf) {
@@ -92,38 +88,12 @@ async function launch(device) {
   return { context, page }
 }
 
-/** Fresh demo (reload resets the in-memory data), neutral names, demo badge hidden. */
+/** Fresh demo (reload resets the in-memory data), demo badge hidden. */
 async function openDemo(page) {
   await page.goto(`${base}/?demo=1`)
   await page.waitForSelector('section[aria-label="달력"]')
-  await page.evaluate(
-    async ({ groupNames, memos, members }) => {
-      const mod = await import('/src/data/appStore.ts')
-      // The demo snapshot arrives a moment after the calendar first renders.
-      for (let i = 0; i < 100 && mod.appStore.getState().paymentGroups.length === 0; i++) await new Promise((r) => setTimeout(r, 50))
-      if (mod.appStore.getState().paymentGroups.length === 0) throw new Error('demo data did not load')
-      const act = mod.actions()
-      // Re-check a few times: a late demo load could bring the original names back.
-      for (let round = 0; round < 6; round++) {
-        const state = mod.appStore.getState()
-        const groups = state.paymentGroups.filter((g) => groupNames[g.name])
-        const txs = state.transactions.filter((t) => !t.deleted && memos[t.memo])
-        const people = (state.household?.members ?? []).filter((m) => members[m.userId] && m.displayName !== members[m.userId].displayName)
-        if (round > 1 && groups.length === 0 && txs.length === 0 && people.length === 0) return
-        for (const g of groups) await act.updatePaymentGroup(g.id, { name: groupNames[g.name] })
-        for (const t of txs) await act.updateTransaction(t.id, { memo: memos[t.memo] })
-        const household = mod.appStore.getState().household
-        if (household && people.length) {
-          mod.appStore.setState({
-            household: { ...household, members: household.members.map((m) => (members[m.userId] ? { ...m, ...members[m.userId] } : m)) },
-          })
-        }
-        await new Promise((r) => setTimeout(r, 250))
-      }
-      throw new Error('demo names could not be replaced')
-    },
-    { groupNames: GROUP_NAMES, memos: MEMOS, members: MEMBER_NAMES },
-  )
+  // The demo snapshot arrives a moment after the calendar first renders.
+  await page.getByRole('tablist', { name: '그룹' }).getByRole('tab', { name: '생활비' }).waitFor()
   await page.addStyleTag({ content: '[title^="Supabase 없이"]{display:none!important}' })
   await page.waitForTimeout(700) // recurring generation + fade-in
 }
@@ -198,7 +168,7 @@ async function captureDevice(device) {
 
     // 05 그룹 예산 (group tab selected → the group's budget bar)
     await openDemo(page)
-    await page.getByRole('tablist', { name: '그룹' }).getByRole('tab', { name: GROUP_NAMES.주석 }).click()
+    await page.getByRole('tablist', { name: '그룹' }).getByRole('tab', { name: '생활비' }).click()
     await selectDayWithData(page)
     await page.waitForTimeout(400)
     await shot(page, device, 5, 'group-budget')

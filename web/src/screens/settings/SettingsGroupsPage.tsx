@@ -71,7 +71,7 @@ export function SettingsGroupsPage({ onBack }: { onBack: () => void }) {
               <>
                 여러 분류를 하나로 묶어 따로 볼 수 있어요.
                 <br />
-                예: 주석 / 예주
+                예: 생활비 / 개인
                 <br />
                 그룹마다 월 예산도 정할 수 있어요.
               </>
@@ -214,7 +214,7 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
           className={styles.input}
           value={name}
           maxLength={20}
-          placeholder="그룹 이름 (예: 주석)"
+          placeholder="그룹 이름 (예: 생활비)"
           aria-label="그룹 이름"
           data-autofocus
           onChange={(e) => setName(e.target.value)}
@@ -292,7 +292,7 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
               className={styles.input}
               value={newName}
               maxLength={20}
-              placeholder="새 분류 이름 (예: 예주 데이트)"
+              placeholder="새 분류 이름 (예: 공용 카드)"
               aria-label="새 분류 이름"
               autoFocus
               onChange={(e) => setNewName(e.target.value)}

@@ -1,5 +1,6 @@
-// Sample data for demo mode (no Supabase): two groups ("주석" with a default budget, "예주"), two payment
+// Sample data for demo mode (no Supabase): two groups ("생활비" with a default budget, "개인"), two payment
 // sources (one per group), unassigned rows, a custom category, recurring items, current and previous month.
+// The demo is public: names and memos stay neutral (no real-looking people, children or brand names).
 
 import {
   customKey,
@@ -28,37 +29,37 @@ export const DEMO_HOUSEHOLD: Household = {
   inviteExpiresAt: null,
   members: [
     { userId: 'demo-user', displayName: '나', email: 'me@example.com', role: 'owner' },
-    { userId: 'demo-dad', displayName: '아빠', email: 'dad@example.com', role: 'member' },
+    { userId: 'demo-family', displayName: '가족', email: 'family@example.com', role: 'member' },
   ],
 }
 
 const id = (name: string) => uuidV5(name, NS)
 
 export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
-  const juseok: PaymentGroup = {
-    id: id('group-juseok'),
-    name: '주석',
+  const living: PaymentGroup = {
+    id: id('group-living'),
+    name: '생활비',
     colorHex: '#10B981',
     sortOrder: 0,
     defaultBudget: 600_000,
     deleted: false,
     clientUpdatedMs: 1,
   }
-  const yeju: PaymentGroup = {
-    id: id('group-yeju'),
-    name: '예주',
+  const personal: PaymentGroup = {
+    id: id('group-personal'),
+    name: '개인',
     colorHex: '#E84393',
     sortOrder: 1,
     defaultBudget: 0,
     deleted: false,
     clientUpdatedMs: 1,
   }
-  const dad: PaymentSource = {
-    id: id('src-dad'),
+  const card: PaymentSource = {
+    id: id('src-card'),
     name: '신용카드',
     colorHex: '#FF6B6B',
     sortOrder: 0,
-    groupId: juseok.id,
+    groupId: living.id,
     deleted: false,
     clientUpdatedMs: 1,
   }
@@ -67,7 +68,7 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
     name: '체크카드',
     colorHex: '#2E86DE',
     sortOrder: 1,
-    groupId: yeju.id,
+    groupId: personal.id,
     deleted: false,
     clientUpdatedMs: 1,
   }
@@ -133,13 +134,13 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
   // Recurring templates in the previous month; planRecurring generates the following months.
   add(dateOf(py, pm, 25), '수입', 3_200_000, '월급', '회사 월급', null, { isRecurring: true })
   add(dateOf(py, pm, 1), '고정 지출', 650_000, '기타', '월세', null, { isRecurring: true })
-  add(dateOf(py, pm, 15), '고정 지출', 17_000, '구독비', '넷플릭스', mine, { isRecurring: true })
+  add(dateOf(py, pm, 15), '고정 지출', 17_000, '구독비', '영상 구독', mine, { isRecurring: true })
 
   // Previous month.
-  add(dateOf(py, pm, 3), '지출', 54_300, '마트/생필품', '이마트 장보기', dad)
+  add(dateOf(py, pm, 3), '지출', 54_300, '마트/생필품', '장보기', card)
   add(dateOf(py, pm, 6), '지출', 12_500, '식비', '점심 김밥', mine)
   add(dateOf(py, pm, 9), '지출', 6_800, customKey(cafe.id), '아메리카노 2잔', mine)
-  add(dateOf(py, pm, 12), '지출', 45_000, '교통/차량', '주유', dad)
+  add(dateOf(py, pm, 12), '지출', 45_000, '교통/차량', '주유', card)
   add(dateOf(py, pm, 18), '지출', 32_000, '문화생활', '영화 관람', mine)
   add(dateOf(py, pm, 21), '지출', 28_000, '의료비', '치과', null)
   add(dateOf(py, pm, 27), '수입', 150_000, '보너스', '중고 판매', null)
@@ -147,15 +148,15 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
   // Current month.
   const d = today.getDate()
   const cur = (day: number) => dateOf(y, m, Math.min(day, Math.max(d, 1)))
-  add(cur(1), '지출', 23_400, '식비', '배달 치킨', dad)
+  add(cur(1), '지출', 23_400, '식비', '배달 치킨', card)
   add(cur(2), '지출', 5_600, customKey(cafe.id), '라떼', mine)
-  add(cur(2), '지출', 87_900, '마트/생필품', '코스트코', dad)
+  add(cur(2), '지출', 87_900, '마트/생필품', '대형마트 장보기', card)
   add(cur(3), '지출', 1_450, '교통/차량', '버스', mine)
   add(cur(4), '지출', 39_000, customKey(pet.id), '사료', null)
-  add(cur(5), '지출', 120_000, '교육', '학원비', dad)
+  add(cur(5), '지출', 120_000, '교육', '온라인 강의', card)
   add(cur(6), '지출', 8_900, '식비', '편의점', null)
   add(cur(7), '지출', 15_000, '문화생활', '전시회', mine)
-  add(cur(7), '수입', 50_000, '기타', '용돈', null)
+  add(cur(7), '수입', 50_000, '기타', '중고 거래', null)
 
   const savings: SavingsAccount[] = [
     { id: id('sav-1'), name: '청년 적금', kind: '적금', amount: 2_400_000, deleted: false, clientUpdatedMs: 1 },
@@ -165,10 +166,10 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
   return {
     transactions: txs,
     categories: [cafe, pet],
-    paymentSources: [dad, mine],
+    paymentSources: [card, mine],
     monthlyConfigs: [],
     savingsAccounts: savings,
-    paymentGroups: [juseok, yeju],
+    paymentGroups: [living, personal],
     groupBudgets: [],
     householdSettings: [],
   }

@@ -208,7 +208,7 @@ function PaymentSourceEditor({ source, groups, defaultColor, onClose }: PaymentS
           className={styles.input}
           value={name}
           maxLength={20}
-          placeholder="분류 이름 (예: 예주 데이트)"
+          placeholder="분류 이름 (예: 공용 카드)"
           aria-label="분류 이름"
           data-autofocus
           onChange={(e) => setName(e.target.value)}
@@ -233,7 +233,7 @@ function PaymentSourceEditor({ source, groups, defaultColor, onClose }: PaymentS
             className={styles.input}
             value={newGroupName}
             maxLength={20}
-            placeholder="새 그룹 이름 (예: 주석)"
+            placeholder="새 그룹 이름 (예: 생활비)"
             aria-label="새 그룹 이름"
             autoFocus
             onChange={(e) => setNewGroupName(e.target.value)}
