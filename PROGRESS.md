@@ -16,6 +16,11 @@
    - iOS: 브랜치를 푸시하면 `.github/workflows/ios-build.yml`이 시뮬레이터 빌드(로컬은 Windows라 컴파일 불가)
 3. 끝나면 PROGRESS.md·DECISIONS.md 갱신 → 브랜치 푸시 → iOS Actions 확인 → main fast-forward 병합·푸시 → 운영 확인
 
+### 새 컴퓨터(Mac)에서 처음 이어서 할 때
+- 저장소에 없는 것(사용자가 직접 옮김, 채팅·커밋 금지): `web/.env.local`, `MoneyCheck/Services/SupabaseConfig.swift`의 값(SETUP.md 9장, 넣은 뒤 `git update-index --skip-worktree`로 커밋 방지), Claude 설정 `~/.claude/CLAUDE.md`·`~/.claude/agents/planner.md`·`implementer.md`, 메모 폴더 `~/.claude/projects/<경로>/memory/`.
+- Mac이면 iOS를 직접 확인할 수 있음: `xcodebuild`로 시뮬레이터 빌드 → `xcrun simctl install/launch` → `xcrun simctl io booted screenshot <파일>`로 캡처해 확인. 화면 이동은 XCUITest나 사용자 조작. Google 로그인은 사용자가 시뮬레이터에서 한 번 직접.
+- 웹: `cd web && npm install`, DB 테스트: `cd supabase && npm install`.
+
 ### 지켜야 할 규칙 (사용자 지시)
 - DB 변경은 새 마이그레이션 파일(다음 번호 **0009**)로만 만듭니다. 운영 DB 적용은 **사용자가 직접** 합니다. 실행할 파일과 확인 쿼리(하나씩 실행하라는 안내 포함)를 보내고, 사용자가 "적용 완료"라고 답하기 전에는 main에 병합하지 않습니다. DB 변경이 없으면 테스트 통과 후 바로 병합·배포해도 됩니다.
 - 유료 API 호출, 실제 결제 키, 외부 서비스 가입·설정 변경은 하지 않습니다(사용자에게 클릭 단위로 안내만). `web/.env.local` 등 키 파일 내용은 출력·커밋하지 않습니다.
