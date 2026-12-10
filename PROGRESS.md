@@ -6,7 +6,7 @@
 - **진행 중인 작업 없음.** 모든 작업이 main(6a43afe)에 병합·배포됐습니다. 작업 트리는 깨끗하고, feature 브랜치는 모두 main에 들어갔습니다.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 642, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 48204968368 성공, Swift 경고 0).
+- 테스트 기준: 웹 642, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
 
 ### 새 작업 시작하는 법
 1. `git checkout main && git pull` → `git checkout -b feature/<이름>`
@@ -28,7 +28,7 @@
 
 ### 진행 중 (2026-12-11)
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
-- [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023는 대기열(결과 확인 필요)
+- [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023 성공(첫 실행은 실행기 대기 중 취소, 재실행 BUILD SUCCEEDED·경고 0)
 - [~] Q3 웹 전체 디자인 개편(따뜻한 에디토리얼, 로그인 화면 → 랜딩, 기능 그대로, 웹만): 브랜치 feature/editorial-redesign. planner 계획 중 → 단계별 구현(디자인 기준 → 랜딩 → 주요 화면 → 설정·시트) → 스크린샷 확인 → 배포(DB 변경 없음)
 - [ ] Q4 (Q3 끝난 뒤에, 사용자 요청) Mac 이전 '딸깍' 준비: Mac의 Claude가 읽고 혼자 진행할 안내 문서(docs/MAC_HANDOFF.md) + 이 PC에 이전 꾸러미 폴더(web/.env.local, ~/.claude/CLAUDE.md, agents/planner.md·implementer.md, memory 파일, 안내 문서, 설치 스크립트) 만들기. 사용자는 Xcode에서 Claude Code 실행까지만 함. 확인한 사실: 저장소가 PUBLIC이라 CLAUDE.md·메모는 저장소에 넣지 않고 꾸러미로만, web/.env.local에 ANTHROPIC_API_KEY가 있어 꾸러미로만(출력·커밋 금지), iOS SupabaseConfig.swift 값(url·anonKey, 자리표시자 YOUR-)은 .env.local의 VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY로 출력 없이 채우고 skip-worktree, settings.json 훅은 AskUserQuestion→hooks/notify.mjs. Homebrew 설치·gh auth login은 사용자 입력이 필요한 단계로 안내.
 
