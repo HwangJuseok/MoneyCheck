@@ -3,6 +3,7 @@ import { useIsChild } from '../data/ageGate'
 import { signOut } from '../data/auth'
 import { actions, useApp } from '../data/appStore'
 import styles from './AuthScreens.module.css'
+import { Brand } from './landing/Brand'
 
 const CODE_LENGTH = 8
 
@@ -41,6 +42,7 @@ export function Onboarding() {
     return (
       <div className={styles.center}>
         <div className={styles.card}>
+          <Brand />
           <h1 className={styles.heading}>가계부 연결</h1>
           <p className={styles.lead}>
             {email ? `${email} 계정으로 로그인했어요. ` : ''}보호자의 가계부에 연결되어 있지 않아요. 보호자에게 물어봐 주세요.
@@ -56,6 +58,7 @@ export function Onboarding() {
   return (
     <div className={styles.center}>
       <div className={styles.card}>
+        <Brand />
         <h1 className={styles.heading}>가계부 연결</h1>
         <p className={styles.lead}>
           {email ? `${email} 계정으로 로그인했어요. ` : ''}새 가계부를 만들거나, 가족이 보내 준 초대 코드로 참여해 주세요.

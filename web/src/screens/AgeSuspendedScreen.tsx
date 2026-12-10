@@ -33,6 +33,7 @@ import { signOut } from '../data/auth'
 import { myHousehold } from '../data/household'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import styles from './AuthScreens.module.css'
+import { Brand } from './landing/Brand'
 
 type Step = 'main' | 'code' | 'move'
 
@@ -109,6 +110,7 @@ export function AgeSuspendedScreen() {
   return (
     <div className={styles.center}>
       <div className={styles.card}>
+        <Brand />
         <h1 className={styles.heading}>{SUSPENDED_TITLE}</h1>
         <p className={styles.lead}>{SUSPENDED_MESSAGE}</p>
 

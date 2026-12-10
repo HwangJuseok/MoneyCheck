@@ -30,6 +30,7 @@ import { signOut } from '../data/auth'
 import { myHousehold } from '../data/household'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AgeQuestion } from './AgeQuestion'
+import { Brand } from './landing/Brand'
 import styles from './AuthScreens.module.css'
 
 type Step = 'question' | 'move' | 'noCode'
@@ -117,6 +118,7 @@ export function AgeGateScreen() {
   return (
     <div className={styles.center}>
       <div className={styles.card}>
+        <Brand />
         <h1 className={styles.heading}>나이 확인</h1>
         <p className={styles.lead}>
           {email ? `${email} 계정으로 로그인했어요. ` : ''}

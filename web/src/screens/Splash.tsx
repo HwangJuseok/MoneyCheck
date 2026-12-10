@@ -38,9 +38,9 @@ export function Splash() {
     const offline = status === 'offline' || !online
     return (
       <div className={styles.center}>
-        <div className={styles.card} role="alert">
+        <div className={`${styles.card} ${styles.cardCentered}`} role="alert">
           <img className={styles.logo} src="/logo.svg" alt="" aria-hidden="true" width={72} height={72} />
-          <h1 className={styles.heading} style={{ textAlign: 'center' }}>
+          <h1 className={styles.heading}>
             {offline ? '인터넷에 연결되어 있지 않아요' : '가계부를 불러오지 못했어요'}
           </h1>
           <p className={styles.lead}>
