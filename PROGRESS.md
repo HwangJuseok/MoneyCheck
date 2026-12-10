@@ -23,7 +23,7 @@
 
 ### 진행 중 (2026-12-11)
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
-- [~] Q2 정지 중 API 빈틈 막기(0008, 브랜치 feature/suspension-guards): 설계 docs/SUSPENSION_GUARDS_PLAN.md, T1 SQL(DB 119)·T2/T3 웹·서버(웹 642)·T4 iOS·T5 문서(SETUP 13-11, SYNC_CONTRACT §12, README) 완료. lint·tsc·빌드 통과 → 푸시·iOS Actions → 사용자 0008 적용 → 병합
+- [~] Q2 정지 중 API 빈틈 막기(0008, 브랜치 feature/suspension-guards): 설계 docs/SUSPENSION_GUARDS_PLAN.md, T1 SQL(DB 119)·T2/T3 웹·서버(웹 642)·T4 iOS·T5 문서(SETUP 13-11, SYNC_CONTRACT §12, README) 완료. lint·tsc·빌드 통과, 27d59c6 푸시, iOS Actions 48658471311 성공(Swift 경고 0), 0008 안내 전송 → 사용자 "0008 적용 완료" 답 대기(그 전 main 병합 금지) → 병합·배포·운영 확인
 
 ### 다음 할 일 (우선순위 순)
 1. **[사용자 확인]** 테스트 계정으로 오클릭 흐름: 가계부 만들기 → 나이 확인 "만 14세 미만" → "코드가 없어요" → "확인했어요" → 정지 화면 → "잘못 눌렀어요, 만 14세 이상이에요" → 가계부 복구. 본인 계정으로 AI 동의·영수증 1장 → Supabase `ai_usage`에 success 행 확인.
