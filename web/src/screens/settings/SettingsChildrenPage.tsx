@@ -163,14 +163,14 @@ function ChildCard({
         value={childStatusLabel(link)}
       />
       {link.status === 'confirmed' && (
-        <div className={styles.cardPadded} style={{ display: 'flex', flexDirection: 'column' }}>
+        <div className={styles.cardPadded}>
           {showCode ? (
             <>
               <div className={styles.code} aria-label={`자녀 초대 코드 ${link.inviteCode!.split('').join(' ')}`}>
                 {link.inviteCode}
               </div>
               {expiry && (
-                <span className={styles.periodText} style={{ textAlign: 'center' }}>
+                <span className={`${styles.periodText} ${styles.centerText}`}>
                   {expiry}
                 </span>
               )}
@@ -180,16 +180,16 @@ function ChildCard({
           )}
           <div className={styles.buttonRow}>
             {showCode && (
-              <button type="button" className={styles.smallButton} style={{ minHeight: 44 }} onClick={onCopy} disabled={busy}>
-                <Copy size={15} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+              <button type="button" className={`${styles.smallButton} ${styles.smallButtonLarge}`} onClick={onCopy} disabled={busy}>
+                <Copy size={15} aria-hidden="true" />
                 복사
               </button>
             )}
-            <button type="button" className={styles.smallButton} style={{ minHeight: 44 }} onClick={onReissue} disabled={busy}>
-              <RefreshCw size={15} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />새 코드 발급
+            <button type="button" className={`${styles.smallButton} ${styles.smallButtonLarge}`} onClick={onReissue} disabled={busy}>
+              <RefreshCw size={15} aria-hidden="true" />새 코드 발급
             </button>
           </div>
-          <p className={styles.footer} style={{ margin: 0 }}>
+          <p className={`${styles.footer} ${styles.footerFlush}`}>
             자녀가 로그인 화면에서 &lsquo;아니요, 만 14세 미만이에요&rsquo;를 고르고 이 코드를 적으면 가입돼요. 코드는 한 번만 쓸 수 있어요.
           </p>
         </div>
@@ -321,7 +321,7 @@ export function SettingsChildrenPage({ onBack }: { onBack: () => void }) {
           <p className={styles.deleteError} role="alert">
             {loadError}
           </p>
-          <button type="button" className={styles.smallButton} style={{ minHeight: 44 }} onClick={() => void load()}>
+          <button type="button" className={`${styles.smallButton} ${styles.smallButtonLarge}`} onClick={() => void load()}>
             다시 불러오기
           </button>
         </SettingsGroup>

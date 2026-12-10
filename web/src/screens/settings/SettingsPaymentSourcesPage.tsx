@@ -97,7 +97,7 @@ export function SettingsPaymentSourcesPage({ onBack }: { onBack: () => void }) {
             title={
               section.group ? (
                 <span className={styles.sectionTitle}>
-                  <span className={styles.dot} style={{ background: section.group.colorHex, width: 10, height: 10 }} aria-hidden="true" />
+                  <span className={`${styles.dot} ${styles.dotSm}`} style={{ background: section.group.colorHex }} aria-hidden="true" />
                   {section.group.name}
                 </span>
               ) : (
@@ -121,7 +121,7 @@ export function SettingsPaymentSourcesPage({ onBack }: { onBack: () => void }) {
             <SettingsRow
               key={name}
               leading={
-                <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">
+                <span className={`${styles.rowIcon} ${styles.rowIconAccent}`} aria-hidden="true">
                   <CirclePlus size={20} />
                 </span>
               }
@@ -203,7 +203,7 @@ function PaymentSourceEditor({ source, groups, defaultColor, onClose }: PaymentS
       actions={<SettingsEditorActions onCancel={onClose} onSave={() => void save()} canSave={canSave} />}
     >
       <div className={styles.inputRow}>
-        <span className={styles.dot} style={{ background: color, width: 18, height: 18 }} aria-hidden="true" />
+        <span className={`${styles.dot} ${styles.dotLg}`} style={{ background: color }} aria-hidden="true" />
         <input
           className={styles.input}
           value={name}

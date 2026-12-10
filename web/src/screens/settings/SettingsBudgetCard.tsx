@@ -104,7 +104,7 @@ function BudgetForm({ date, basis, budget, salaryDay }: BudgetFormProps) {
         <span className={styles.unit}>원</span>
       </label>
       <label className={styles.inputRow}>
-        <span className={styles.inputLabel} style={{ flex: 1 }}>
+        <span className={`${styles.inputLabel} ${styles.inputLabelGrow}`}>
           기준 월급날
         </span>
         <select
@@ -203,8 +203,8 @@ function GroupBudgetItem({ group, yearMonth: ym, month, overrideValue, effective
   return (
     <div className={styles.groupBudgetItem}>
       <label className={styles.inputRow}>
-        <span className={styles.dot} style={{ background: group.colorHex, width: 12, height: 12 }} aria-hidden="true" />
-        <span className={styles.inputLabel} style={{ maxWidth: '40%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className={`${styles.dot} ${styles.dotMd}`} style={{ background: group.colorHex }} aria-hidden="true" />
+        <span className={`${styles.inputLabel} ${styles.inputLabelClip}`}>
           {group.name}
         </span>
         <input

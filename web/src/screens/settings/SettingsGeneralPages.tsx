@@ -25,7 +25,7 @@ export function SettingsThemePage({ onBack }: PageProps) {
     <>
       <SettingsPageHeader title="테마 설정" onBack={onBack} />
       <SettingsGroup footer="테마는 이 기기에만 저장돼요.">
-        <div role="radiogroup" aria-label="테마" style={{ display: 'contents' }}>
+        <div role="radiogroup" aria-label="테마" className={styles.radioList}>
           {APP_THEMES.map((t) => (
             <SettingsCheckRow
               key={t}
@@ -52,13 +52,13 @@ export function SettingsFontPage({ onBack }: PageProps) {
     <>
       <SettingsPageHeader title="글자 스타일" onBack={onBack} />
       <div className={styles.preview}>
-        <Smile size={48} strokeWidth={1.8} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+        <Smile size={48} strokeWidth={1.8} className={styles.previewIcon} aria-hidden="true" />
         <span className={styles.periodText}>{dottedDateWithWeekday(new Date())}</span>
         <span className={styles.previewSentence}>꼬박꼬박 오늘의 지출을 기록해보세요.</span>
         <span className={styles.periodText}>글꼴을 변경할 수 있어요!</span>
       </div>
       <SettingsGroup title="글꼴 선택" footer="기기에 해당 글꼴이 없으면 비슷한 글꼴로 보여요.">
-        <div role="radiogroup" aria-label="글꼴" style={{ display: 'contents' }}>
+        <div role="radiogroup" aria-label="글꼴" className={styles.radioList}>
           {FONT_STYLES.map((f) => (
             <SettingsCheckRow
               key={f}
@@ -84,7 +84,7 @@ export function SettingsCalendarPage({ onBack }: PageProps) {
     <>
       <SettingsPageHeader title="캘린더 설정" onBack={onBack} />
       <SettingsGroup title="캘린더 시작 요일">
-        <div role="radiogroup" aria-label="캘린더 시작 요일" style={{ display: 'contents' }}>
+        <div role="radiogroup" aria-label="캘린더 시작 요일" className={styles.radioList}>
           <SettingsCheckRow title="일요일" selected={startWeekday === 1} onSelect={() => actions().setPref('calendarStartWeekday', 1)} />
           <SettingsCheckRow title="월요일" selected={startWeekday === 2} onSelect={() => actions().setPref('calendarStartWeekday', 2)} />
         </div>

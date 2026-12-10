@@ -76,7 +76,7 @@ export function SettingsCategoriesPage({ onBack }: { onBack: () => void }) {
 <CategoryIcon iconName={category.iconName} color={resolveCustom(category, theme).color} size={34} />
                   }
                   title={category.name}
-                  trailing={<Pencil size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} aria-hidden="true" />}
+                  trailing={<Pencil size={16} className={styles.trailingIcon} aria-hidden="true" />}
                   chevron={false}
                   onClick={() => setEditing({ mode: 'edit', category })}
                   ariaLabel={`${category.name} 편집`}

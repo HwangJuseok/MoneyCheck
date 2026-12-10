@@ -100,13 +100,13 @@ export function SettingsChildConsentForm({
   return (
     <>
       <SettingsPageHeader title={GUARDIAN_CONSENT_TITLE} onBack={onBack} backLabel="자녀 계정" />
-      <p className={styles.consentText} style={{ margin: '0 4px' }}>
+      <p className={`${styles.consentText} ${styles.consentTextInset}`}>
         {GUARDIAN_CONSENT_INTRO}
       </p>
 
       {GUARDIAN_CONSENT_SECTIONS.map((section) => (
         <SettingsGroup key={section.heading} title={section.heading} padded>
-          <ul className={styles.consentList} style={{ background: 'transparent', padding: '0 0 0 18px' }}>
+          <ul className={`${styles.consentList} ${styles.consentListPlain}`}>
             {section.bullets.map((text) => (
               <li key={text}>{text}</li>
             ))}

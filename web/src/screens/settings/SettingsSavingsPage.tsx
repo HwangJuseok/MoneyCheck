@@ -49,7 +49,7 @@ export function SettingsSavingsPage({ onBack }: { onBack: () => void }) {
         <div className={styles.total}>
           <span className={styles.totalLabel}>총 자산</span>
           <span className={styles.totalValue}>
-            <span className={styles.dot} style={{ background: 'var(--accent)', width: 8, height: 8 }} aria-hidden="true" />
+            <span className={`${styles.dot} ${styles.dotXs} ${styles.dotAccent}`} aria-hidden="true" />
             {won(total)}
           </span>
         </div>
@@ -62,13 +62,13 @@ export function SettingsSavingsPage({ onBack }: { onBack: () => void }) {
             <SettingsRow
               key={account.id}
               leading={
-                <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">
+                <span className={`${styles.rowIcon} ${styles.rowIconAccent}`} aria-hidden="true">
                   <Icon size={20} />
                 </span>
               }
               title={account.kind}
               subtitle={account.name}
-              value={<span style={{ color: 'var(--text)' }}>{won(account.amount)}</span>}
+              value={<span className={styles.valueStrong}>{won(account.amount)}</span>}
               onClick={() => setEditing({ mode: 'edit', account })}
               ariaLabel={`${account.kind} ${account.name} ${won(account.amount)}, 편집`}
             />
@@ -76,7 +76,7 @@ export function SettingsSavingsPage({ onBack }: { onBack: () => void }) {
         })}
         <SettingsRow
           leading={
-            <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">
+            <span className={`${styles.rowIcon} ${styles.rowIconAccent}`} aria-hidden="true">
               <Plus size={20} />
             </span>
           }

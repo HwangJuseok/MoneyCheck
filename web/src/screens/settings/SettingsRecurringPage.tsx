@@ -12,7 +12,7 @@ import { recurringDayLabel, recurringTemplates } from './settingsUtil'
 import styles from './Settings.module.css'
 
 function typeColor(type: Transaction['type']): string {
-  return type === '수입' ? 'var(--income)' : type === '고정 지출' ? 'var(--fixed)' : 'var(--expense)'
+  return type === '수입' ? 'var(--income-ink)' : type === '고정 지출' ? 'var(--fixed-ink)' : 'var(--expense-ink)'
 }
 
 export function SettingsRecurringPage({ onBack }: { onBack: () => void }) {
@@ -65,7 +65,7 @@ export function SettingsRecurringPage({ onBack }: { onBack: () => void }) {
                       <span className={styles.rowSubtitle}>
                         {source ? (
                           <span className={styles.sourceBadge} style={{ color: source.colorHex }}>
-                            <span className={styles.dot} style={{ background: source.colorHex, width: 8, height: 8 }} />
+                            <span className={`${styles.dot} ${styles.dotXs}`} style={{ background: source.colorHex }} />
                             {source.name}
                           </span>
                         ) : (
@@ -87,7 +87,7 @@ export function SettingsRecurringPage({ onBack }: { onBack: () => void }) {
       <SettingsGroup>
         <SettingsRow
           leading={
-            <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">
+            <span className={`${styles.rowIcon} ${styles.rowIconAccent}`} aria-hidden="true">
               <Plus size={20} />
             </span>
           }

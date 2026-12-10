@@ -80,7 +80,7 @@ export function SettingsGroupsPage({ onBack }: { onBack: () => void }) {
           <SettingsGroup>
             <SettingsRow
               leading={
-                <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">
+                <span className={`${styles.rowIcon} ${styles.rowIconAccent}`} aria-hidden="true">
                   <CirclePlus size={20} />
                 </span>
               }
@@ -209,7 +209,7 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
       actions={<SettingsEditorActions onCancel={onClose} onSave={() => void save()} canSave={trimmed.length > 0 && !saving} />}
     >
       <div className={styles.inputRow}>
-        <span className={styles.dot} style={{ background: color, width: 18, height: 18 }} aria-hidden="true" />
+        <span className={`${styles.dot} ${styles.dotLg}`} style={{ background: color }} aria-hidden="true" />
         <input
           className={styles.input}
           value={name}
@@ -275,7 +275,7 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
               onClick={() => setNewNames((names) => names.filter((n) => n !== sourceName))}
               aria-label={`${sourceName}, 새 분류, 누르면 빼요`}
             >
-              <span className={styles.dot} style={{ background: 'var(--faded)' }} aria-hidden="true" />
+              <span className={`${styles.dot} ${styles.dotPending}`} aria-hidden="true" />
               <span className={styles.rowText}>
                 <span className={styles.rowTitle}>{sourceName}</span>
                 <span className={styles.rowSubtitle}>새 분류 · 저장하면 만들어져요</span>
@@ -308,7 +308,7 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
             </button>
           </div>
         ) : (
-          <button type="button" className={styles.textButton} style={{ alignSelf: 'flex-start' }} onClick={() => setAddingSource(true)}>
+          <button type="button" className={`${styles.textButton} ${styles.alignStart}`} onClick={() => setAddingSource(true)}>
             + 새 분류 추가
           </button>
         )}

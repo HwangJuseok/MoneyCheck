@@ -25,7 +25,7 @@ export function SettingsPageHeader({ title, onBack, backLabel = '설정', action
         {backLabel}
       </button>
       <h3 className={styles.pageTitle}>{title}</h3>
-      <span style={{ justifySelf: 'end' }}>{action}</span>
+      <span className={styles.headerSlot}>{action}</span>
     </div>
   )
 }

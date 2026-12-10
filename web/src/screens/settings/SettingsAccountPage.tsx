@@ -330,18 +330,18 @@ export function SettingsAccountPage({ onBack, onOpenChildren }: { onBack: () => 
             <div className={styles.code} aria-label={`초대 코드 ${shownCode.split('').join(' ')}`}>
               {shownCode}
             </div>
-            {expiry && <span className={styles.periodText} style={{ textAlign: 'center' }}>{expiry}</span>}
+            {expiry && <span className={`${styles.periodText} ${styles.centerText}`}>{expiry}</span>}
           </>
         )}
         <div className={styles.buttonRow}>
           {shownCode && (
-            <button type="button" className={styles.smallButton} style={{ minHeight: 44 }} onClick={copy} disabled={demo}>
-              <Copy size={15} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+            <button type="button" className={`${styles.smallButton} ${styles.smallButtonLarge}`} onClick={copy} disabled={demo}>
+              <Copy size={15} aria-hidden="true" />
               복사
             </button>
           )}
           <button type="button" className={styles.primaryButton} onClick={issue} disabled={demo || issuing}>
-            <Ticket size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} aria-hidden="true" />
+            <Ticket size={17} aria-hidden="true" />
             {issuing ? '발급 중…' : shownCode ? '새 코드 발급' : '초대 코드 발급'}
           </button>
         </div>
@@ -374,8 +374,7 @@ export function SettingsAccountPage({ onBack, onOpenChildren }: { onBack: () => 
           />
           <button
             type="button"
-            className={styles.smallButton}
-            style={{ minHeight: 44 }}
+            className={`${styles.smallButton} ${styles.smallButtonLarge}`}
             disabled={demo || joinCode.length !== CODE_LENGTH}
             onClick={() => setConfirming('join')}
           >
