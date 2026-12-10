@@ -1,3 +1,5 @@
+/* Layer above sheets (calculator, confirm dialogs). §2-6: radius 16, hairline edge, --shadow-3. */
+
 .root {
   position: fixed;
   inset: 0;
@@ -5,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--space-6);
 }
 
 .root[data-placement='bottom'] {
@@ -27,27 +29,31 @@
   overflow-y: auto;
   background: var(--bg);
   color: var(--text);
-  border-radius: 18px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+  border: var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
   outline: none;
   animation: pop 0.18s ease;
 }
 
+/* Phone bottom sheet: only the top edge gets the line. */
 .root[data-placement='bottom'] .panel {
   width: 100%;
-  border-radius: 24px 24px 0 0;
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (min-width: 768px) {
   .root[data-placement='bottom'] {
     align-items: center;
-    padding: 24px;
+    padding: var(--space-6);
   }
 
   .root[data-placement='bottom'] .panel {
     width: 400px;
-    border-radius: 24px;
+    border-width: 1px;
+    border-radius: var(--radius-lg);
     animation: pop 0.18s ease;
   }
 }

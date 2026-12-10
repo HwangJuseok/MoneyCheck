@@ -1,23 +1,31 @@
+/* Single-choice segmented control. The outline is an inset shadow, so the control keeps its old size. */
+
 .group {
   display: flex;
   gap: 2px;
-  padding: 4px;
-  border-radius: 14px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--divider);
 }
 
 .segment {
   flex: 1;
   min-width: 0;
   height: 40px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   color: var(--text-secondary);
   white-space: nowrap;
   transition:
     background 0.2s ease,
     color 0.2s ease;
+}
+
+.segment:hover {
+  color: var(--text);
 }
 
 .group[data-variant='pill'] {
@@ -27,13 +35,15 @@
 
 .group[data-variant='pill'] .segment {
   height: 30px;
-  border-radius: 8px;
+  border-radius: 7px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .group[data-variant='pill'] .segment[aria-checked='true'] {
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  box-shadow:
+    inset 0 0 0 1px var(--divider),
+    var(--shadow-1);
 }

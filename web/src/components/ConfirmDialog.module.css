@@ -1,49 +1,81 @@
+/* Alert dialog inside an Overlay (also used by ChildIntroNotice). §2-6: title in the display face at 20px,
+   secondary button = hairline, primary = accent fill + --on-accent, height 48, radius 12. */
+
 .dialog {
-  width: min(300px, 100%);
+  width: min(320px, 100%);
   padding: 0;
-  background: var(--surface);
   overflow: hidden;
 }
 
 .text {
-  padding: 20px 20px 16px;
-  text-align: center;
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  text-align: left;
 }
 
 .title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-l);
+  line-height: var(--lh-title-l);
+  font-weight: var(--fw-bold);
 }
 
 .message {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
 .buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--divider);
+  gap: var(--space-2);
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+/* One button only (ChildIntroNotice): full width, filled. */
+.single {
+  grid-template-columns: 1fr;
 }
 
 .button {
-  height: 46px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.button + .button {
-  border-left: 1px solid var(--divider);
-}
-
-.button[data-kind='danger'] {
-  color: var(--danger);
-  font-weight: 700;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--space-3);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  transition: background 0.15s ease;
 }
 
 .button:hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.button[data-kind='primary'],
+.single .button {
+  border-color: transparent;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.button[data-kind='primary']:hover,
+.single .button:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+/* Destructive: red text on a light red tint (a solid red fill with white text is below 4.5:1 in the dark looks). */
+.button[data-kind='danger'] {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-weight: var(--fw-bold);
+}
+
+.button[data-kind='danger']:hover {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }

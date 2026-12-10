@@ -1,11 +1,21 @@
+/* /guardian-confirm: the page frame comes from LegalPage.module.css. Primary button = accent fill + --on-accent,
+   height 48, radius 12 (§2-6). No class name here may contain the word the string test forbids in the markup. */
+
 .button {
   align-self: stretch;
-  height: 52px;
-  border-radius: 14px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
+  height: 48px;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body-l);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-bold);
+  color: var(--on-accent);
   background: var(--accent);
+  transition: background 0.15s ease;
+}
+
+.button:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .button:disabled {
@@ -16,18 +26,28 @@
 .success,
 .error {
   margin: 0;
-  padding: 14px 16px;
-  border-radius: 14px;
-  font-size: 15px;
-  line-height: 1.6;
-  font-weight: 600;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-semibold);
 }
 
 .success {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
 }
 
 .error {
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+/* Wide screens: a button sized to its label, left-aligned with the text. */
+@media (min-width: 600px) {
+  .button {
+    align-self: flex-start;
+    min-width: 240px;
+  }
 }

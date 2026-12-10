@@ -1,3 +1,6 @@
+/* Sheet: bottom sheet on phones, centered modal from 768px (EDITORIAL_REDESIGN_PLAN §2-6: radius 16, top hairline,
+   --shadow-3, title in the display face at 20px). Layout sizes (title bar, body padding) are unchanged. */
+
 .root {
   position: fixed;
   inset: 0;
@@ -23,8 +26,9 @@
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.2);
+  border-top: var(--hairline);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-3);
   padding-bottom: env(safe-area-inset-bottom);
   animation: slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   transition: transform 0.2s ease;
@@ -41,7 +45,7 @@
   display: block;
   width: 36px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   margin: 8px auto 2px;
   background: var(--faded);
 }
@@ -50,14 +54,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 16px 10px 20px;
+  gap: var(--space-3);
+  padding: 6px var(--space-4) 10px var(--space-5);
 }
 
 .title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-l);
+  line-height: var(--lh-title-l);
+  font-weight: var(--fw-bold);
+  overflow-wrap: break-word;
 }
 
 /* Custom bar (SheetTopBar): [leading] centered title [trailing], no close X. */
@@ -68,8 +76,8 @@
 .titleBar[data-custom] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  padding: 2px 8px 8px;
-  gap: 8px;
+  padding: 2px var(--space-2) var(--space-2);
+  gap: var(--space-2);
 }
 
 .titleBar[data-custom] .title {
@@ -89,41 +97,59 @@
 .titleActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
+/* 32px circle drawn, 44px touch target (the ::after widens the hit area without moving the layout). */
 .close {
+  position: relative;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  border: var(--hairline);
   color: var(--text-secondary);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.close::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.close:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 20px 20px;
+  padding: 0 var(--space-5) var(--space-5);
   overscroll-behavior: contain;
 }
 
 @media (min-width: 768px) {
   .root {
     align-items: center;
-    padding: 24px;
+    padding: var(--space-6);
   }
 
   .panel {
     width: 480px;
     max-height: min(760px, calc(100dvh - 48px));
     min-height: 0;
-    border-radius: 20px;
+    border: var(--hairline);
+    border-radius: var(--radius-lg);
     padding-bottom: 0;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
     animation: pop 0.2s ease;
   }
 

@@ -1,3 +1,5 @@
+/* §2-6: inverted ink toast (text-colored background, bg-colored text), radius 12, --shadow-2. */
+
 .region {
   position: fixed;
   left: 50%;
@@ -6,7 +8,7 @@
   z-index: 200;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   width: min(420px, calc(100vw - 24px));
   pointer-events: none;
 }
@@ -16,26 +18,64 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-medium);
+  color: var(--bg);
+  background: var(--text);
+  box-shadow: var(--shadow-2);
   animation: drop 0.22s ease;
 }
 
+/* The message takes the free space (the error bar below is an extra flex item before it). */
+.toast > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Error: a short red bar before the message. The red is pulled toward the page color so it stays visible on the
+   ink background in light and dark looks alike. Bar + its gap take the room of the normal left padding. */
 .toast[data-kind='error'] {
-  border-left: 4px solid var(--danger);
+  padding-left: 10px;
+}
+
+.toast[data-kind='error']::before {
+  content: '';
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 4px;
+  min-height: 20px;
+  margin-right: -6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--danger) 70%, var(--bg));
 }
 
 .dismiss {
-  font-size: 18px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -4px -6px 0;
+  border-radius: var(--radius-sm);
+  font-size: 20px;
   line-height: 1;
-  color: var(--text-secondary);
-  padding: 0 4px;
+  color: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.dismiss:hover {
+  color: var(--bg);
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+}
+
+/* The default accent focus ring can vanish on the ink background; use the page color instead. */
+.dismiss:focus-visible {
+  outline-color: var(--bg);
+  outline-offset: 0;
 }
 
 @keyframes drop {

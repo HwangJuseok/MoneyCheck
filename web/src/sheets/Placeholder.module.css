@@ -3,8 +3,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 40px 16px;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
   text-align: center;
   min-height: 220px;
 }
@@ -16,17 +16,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  margin-bottom: var(--space-1);
+  border: var(--hairline);
   color: var(--accent);
 }
 
 .title {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-semibold);
 }
 
 .description {
   margin: 0;
-  font-size: 13px;
+  max-width: var(--measure);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }

@@ -24,11 +24,11 @@ export function ChildIntroNotice() {
         <h2 id={titleId} className={styles.title}>
           반가워요!
         </h2>
-        <p id={messageId} className={styles.message} style={{ textAlign: 'left', lineHeight: 1.6 }}>
+        <p id={messageId} className={styles.message}>
           {CHILD_INTRO_MESSAGE}
         </p>
       </div>
-      <div className={styles.buttons} style={{ gridTemplateColumns: '1fr' }}>
+      <div className={`${styles.buttons} ${styles.single}`}>
         <button type="button" className={styles.button} onClick={close} data-autofocus>
           알겠어요
         </button>

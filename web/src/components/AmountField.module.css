@@ -1,3 +1,5 @@
+/* Numeric text field. §2-6 inputs: --border-strong, radius 8, accent on focus; 16px text (no iOS zoom). */
+
 .field {
   position: relative;
   display: flex;
@@ -7,30 +9,39 @@
 
 .input {
   width: 100%;
+  min-width: 0;
   height: 44px;
-  padding: 0 32px 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 15px;
+  padding: 0 32px 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-num);
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
+.input:focus,
 .input:focus-visible {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .input::placeholder {
   color: var(--text-secondary);
+  opacity: 1;
 }
 
 .suffix {
   position: absolute;
-  right: 12px;
+  right: var(--space-3);
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
   color: var(--text-secondary);
   pointer-events: none;
 }

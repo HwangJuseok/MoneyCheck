@@ -1,11 +1,21 @@
+/* iOS-style toggle. Off: a track outlined with --border-strong (≥ 3:1) so it reads on every background;
+   on: filled with the tint (inline style). The white knob stays white in every look (intended). */
+
 .switch {
   position: relative;
   flex-shrink: 0;
   width: 51px;
   height: 31px;
-  border-radius: 16px;
+  border-radius: var(--radius-pill);
   background: var(--track);
-  transition: background 0.2s ease;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.switch[aria-checked='true'] {
+  box-shadow: none;
 }
 
 .knob {
@@ -16,7 +26,9 @@
   height: 27px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    0 0 0 0.5px rgba(31, 27, 22, 0.12),
+    0 2px 6px rgba(31, 27, 22, 0.2);
   transition: transform 0.2s ease;
 }
 
