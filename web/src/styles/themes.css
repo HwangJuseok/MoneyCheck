@@ -6,22 +6,23 @@
   color-scheme: light;
   --bg: #f7f2e6;
   --surface: #ffffff;
-  --text: #000000;
-  --text-secondary: rgba(60, 60, 67, 0.6);
-  --accent: #007aff;
-  --accent-2: rgba(0, 122, 255, 0.7);
-  --divider: rgba(60, 60, 67, 0.13);
-  --track: rgba(60, 60, 67, 0.11);
+  /* Warm editorial palette ("cream paper + blue-black ink", EDITORIAL_REDESIGN_PLAN §2-4). */
+  --text: #1f1b16;
+  --text-secondary: #655c51;
+  --accent: #1f4e8c;
+  --accent-2: rgba(31, 78, 140, 0.7);
+  --divider: rgba(31, 27, 22, 0.14);
+  --track: rgba(31, 27, 22, 0.1);
   --income: #007aff;
   --expense: #ff3b30;
   --fixed: #ff9500;
-  --danger: #ff3b30;
-  --emerald: #10b981;
-  --sunday: #e64d4d;
-  --saturday: #4d80e6;
-  --faded: rgba(60, 60, 67, 0.3);
+  --danger: #b42318;
+  --emerald: #0a6e4d;
+  --sunday: #b83232;
+  --saturday: #2e60c2;
+  --faded: rgba(31, 27, 22, 0.32);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  --backdrop: rgba(0, 0, 0, 0.35);
+  --backdrop: rgba(31, 27, 22, 0.4);
   --on-accent: #ffffff;
 }
 
@@ -43,6 +44,17 @@
     --track: rgba(235, 235, 245, 0.11);
     --faded: rgba(235, 235, 245, 0.3);
     --backdrop: rgba(0, 0, 0, 0.55);
+    /* Pre-redesign values pinned (§2-5): this look must stay pixel-identical. */
+    --danger: #ff3b30;
+    --emerald: #10b981;
+    --sunday: #e64d4d;
+    --saturday: #4d80e6;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    --on-accent: #ffffff;
+    /* New shadow tokens, black-based for dark looks (§2-3). */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.4);
+    --shadow-3: 0 20px 48px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -58,6 +70,17 @@
   --track: rgba(235, 235, 245, 0.11);
   --faded: rgba(235, 235, 245, 0.3);
   --backdrop: rgba(0, 0, 0, 0.55);
+  /* Pre-redesign values pinned (§2-5): this look must stay pixel-identical. */
+  --danger: #ff3b30;
+  --emerald: #10b981;
+  --sunday: #e64d4d;
+  --saturday: #4d80e6;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --on-accent: #ffffff;
+  /* New shadow tokens, black-based for dark looks (§2-3). */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 20px 48px rgba(0, 0, 0, 0.5);
 }
 
 [data-theme='Pink'] {
@@ -74,6 +97,14 @@
   --expense: #ff6b8b;
   --fixed: rgba(255, 107, 139, 0.78);
   --faded: rgba(138, 123, 140, 0.35);
+  /* Pre-redesign values pinned (§2-5): this look must stay pixel-identical. */
+  --danger: #ff3b30;
+  --emerald: #10b981;
+  --sunday: #e64d4d;
+  --saturday: #4d80e6;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --on-accent: #ffffff;
+  --backdrop: rgba(0, 0, 0, 0.35);
 }
 
 [data-theme='BlackPink'] {
@@ -88,6 +119,17 @@
   --track: rgba(158, 140, 153, 0.18);
   --faded: rgba(158, 140, 153, 0.35);
   --backdrop: rgba(0, 0, 0, 0.6);
+  /* Pre-redesign values pinned (§2-5): this look must stay pixel-identical. */
+  --danger: #ff3b30;
+  --emerald: #10b981;
+  --sunday: #e64d4d;
+  --saturday: #4d80e6;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --on-accent: #ffffff;
+  /* New shadow tokens, black-based for dark looks (§2-3). */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 20px 48px rgba(0, 0, 0, 0.5);
 }
 
 /* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. */

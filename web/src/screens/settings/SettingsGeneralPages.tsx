@@ -12,8 +12,8 @@ interface PageProps {
 }
 
 const THEME_PREVIEW: Record<AppTheme, { bg: string; accent: string; subtitle?: string }> = {
-  System: { bg: 'linear-gradient(135deg, #F7F2E6 50%, #2B2E33 50%)', accent: '#007AFF', subtitle: '기기 설정에 따라 밝게 / 어둡게' },
-  Light: { bg: '#F7F2E6', accent: '#007AFF' },
+  System: { bg: 'linear-gradient(135deg, #F7F2E6 50%, #2B2E33 50%)', accent: '#1F4E8C', subtitle: '기기 설정에 따라 밝게 / 어둡게' },
+  Light: { bg: '#F7F2E6', accent: '#1F4E8C' },
   Dark: { bg: '#2B2E33', accent: '#0A84FF' },
   Pink: { bg: '#FFF5F7', accent: '#FF6B8B' },
   BlackPink: { bg: '#000000', accent: '#FF1778' },
