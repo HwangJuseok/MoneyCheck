@@ -4,9 +4,9 @@
 
 ### 지금 상태
 - **진행 중인 작업 없음.** 모든 작업이 main(6a43afe)에 병합·배포됐습니다. 작업 트리는 깨끗하고, feature 브랜치는 모두 main에 들어갔습니다.
-- 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0007 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
+- 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 630, DB(PGlite) 109, iOS는 GitHub Actions 빌드(최근 48204968368 성공, Swift 경고 0).
+- 테스트 기준: 웹 642, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 48204968368 성공, Swift 경고 0).
 
 ### 새 작업 시작하는 법
 1. `git checkout main && git pull` → `git checkout -b feature/<이름>`
@@ -17,23 +17,23 @@
 3. 끝나면 PROGRESS.md·DECISIONS.md 갱신 → 브랜치 푸시 → iOS Actions 확인 → main fast-forward 병합·푸시 → 운영 확인
 
 ### 지켜야 할 규칙 (사용자 지시)
-- DB 변경은 새 마이그레이션 파일(다음 번호 **0008**)로만 만듭니다. 운영 DB 적용은 **사용자가 직접** 합니다. 실행할 파일과 확인 쿼리(하나씩 실행하라는 안내 포함)를 보내고, 사용자가 "적용 완료"라고 답하기 전에는 main에 병합하지 않습니다. DB 변경이 없으면 테스트 통과 후 바로 병합·배포해도 됩니다.
+- DB 변경은 새 마이그레이션 파일(다음 번호 **0009**)로만 만듭니다. 운영 DB 적용은 **사용자가 직접** 합니다. 실행할 파일과 확인 쿼리(하나씩 실행하라는 안내 포함)를 보내고, 사용자가 "적용 완료"라고 답하기 전에는 main에 병합하지 않습니다. DB 변경이 없으면 테스트 통과 후 바로 병합·배포해도 됩니다.
 - 유료 API 호출, 실제 결제 키, 외부 서비스 가입·설정 변경은 하지 않습니다(사용자에게 클릭 단위로 안내만). `web/.env.local` 등 키 파일 내용은 출력·커밋하지 않습니다.
 - 사용자는 Supabase·Vercel 화면 조작에 익숙하지 않습니다. 설정 안내는 메뉴 이름까지 단계별로 씁니다.
 
 ### 진행 중 (2026-12-11)
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
-- [~] Q2 정지 중 API 빈틈 막기(0008, 브랜치 feature/suspension-guards): 설계 docs/SUSPENSION_GUARDS_PLAN.md, T1 SQL(DB 119)·T2/T3 웹·서버(웹 642)·T4 iOS·T5 문서(SETUP 13-11, SYNC_CONTRACT §12, README) 완료. lint·tsc·빌드 통과, 27d59c6 푸시, iOS Actions 48658471311 성공(Swift 경고 0), 0008 안내 전송 → 사용자 0008 적용 완료(2026-12-11) → main 병합 → 배포·운영 확인
+- [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023는 대기열(결과 확인 필요)
 
 ### 다음 할 일 (우선순위 순)
 1. **[사용자 확인]** 테스트 계정으로 오클릭 흐름: 가계부 만들기 → 나이 확인 "만 14세 미만" → "코드가 없어요" → "확인했어요" → 정지 화면 → "잘못 눌렀어요, 만 14세 이상이에요" → 가계부 복구. 본인 계정으로 AI 동의·영수증 1장 → Supabase `ai_usage`에 success 행 확인.
 2. **[사용자 결정 → 바로 구현 가능]** 문의 이메일 정하기. 받으면 `web/src/legal/operator.ts`의 `contactEmail`만 바꾸고 `web/src/legal/legal.test.tsx` 기대값 확인 → 테스트 → 배포(DB 변경 없음). App Store 지원 URL(/support)과 처리방침 보호책임자 연락처 요건이 이것으로 채워집니다. SETUP 13-4, docs/app-store-submission.md의 해당 줄도 갱신.
-3. **[바로 가능, 사용자 결정 불필요]** 공개 웹 데모 이름 정리: `web/src/data/demo.ts`의 실명처럼 보이는 그룹 이름(주석·예주), '아빠', 학원비·용돈·실제 상호 메모를 중립 문구로(스크린샷 시안 스크립트 `web/scripts/shots-store.mjs`의 이름 바꾸기와 맞추면 그 치환 코드를 지울 수 있음). 데모 관련 테스트 같이 확인.
+3. **(완료 2026-12-11)** 공개 웹 데모 이름 정리: `web/src/data/demo.ts`의 실명처럼 보이는 그룹 이름(주석·예주), '아빠', 학원비·용돈·실제 상호 메모를 중립 문구로(스크린샷 시안 스크립트 `web/scripts/shots-store.mjs`의 이름 바꾸기와 맞추면 그 치환 코드를 지울 수 있음). 데모 관련 테스트 같이 확인.
 4. **[사용자, 외부 설정]** `docs/launch-checklist.md` 순서대로: Google OAuth 앱 게시·도메인 확인, Resend 도메인(보호자 확인 메일), Apple Developer 가입(유료), Supabase Pro 전환 검토.
 5. **[Apple Developer 가입 뒤]** SETUP.md 13-5로 Apple 로그인 켜기(+ 7일 정지 만료 삭제 크론에서 Apple 토큰 해지가 빠져 있으니 함께 보완), TestFlight, 맥 시뮬레이터에서 최종 스크린샷(`docs/store-screenshots.md`), App Store 제출(`docs/app-store-submission.md`).
 6. **[나중, 사용자 결정 필요]** 결제 켜기: `docs/SUBSCRIPTION_PLAN.md`, `docs/payments-setup.md`. 가격(4,900원/49,000원)·한도(30/200장) 사용자 확정 필요.
-7. **[알려진 작은 빈틈]** 정지 중 사용자가 API를 직접 부르면 `my_household` 읽기·`leave_household`·`create_invite_code`·`set_ai_consent`가 막히지 않음(화면에서는 닿지 않음, DECISIONS 기록). 크론은 한 번에 20명이라 계속 실패하는 계정이 쌓이면 뒤가 밀림. 처리방침·약관·보호자 동의 방식 전문가 검토. 실기기 확인(SwiftData 마이그레이션, 아이폰 Google 로그인, 아이폰↔웹 동기화). Supabase 공개 키 저장소 커밋 여부 결정.
-8. README 숫자(테스트 수 등)를 바꾸면 프로필 저장소 HwangJuseok/HwangJuseok 카드(`scripts/build_assets.py`)도 고쳐야 한다고 사용자에게 알립니다. 2026-12-09에 웹 587→630, DB 96→109로 바뀐 것은 이미 알렸습니다.
+7. **[알려진 작은 빈틈]** (정지 중 직접 API 호출은 0008로 해결) 크론은 한 번에 20명이라 계속 실패하는 계정이 쌓이면 뒤가 밀림. 처리방침·약관·보호자 동의 방식 전문가 검토. 실기기 확인(SwiftData 마이그레이션, 아이폰 Google 로그인, 아이폰↔웹 동기화). Supabase 공개 키 저장소 커밋 여부 결정.
+8. README 숫자(테스트 수 등)를 바꾸면 프로필 저장소 HwangJuseok/HwangJuseok 카드(`scripts/build_assets.py`)도 고쳐야 한다고 사용자에게 알립니다. 2026-12-09(웹 587→630, DB 96→109)와 2026-12-11(웹 630→642, DB 109→119) 변경은 이미 알렸습니다.
 
 참고 문서: 설정 전체 `SETUP.md`, 동기화·서버 계약 `docs/SYNC_CONTRACT.md`, 나이 확인 `docs/CHILD_CONSENT_PLAN.md`·`docs/AGE_SUSPENSION_PLAN.md`, 결정 기록 `DECISIONS.md`. 스크린샷 시안은 임시 폴더라 지워질 수 있으니 필요하면 `SHOTS_DIR=<폴더> npm run shots:store`로 다시 만듭니다.
 
