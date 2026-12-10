@@ -80,8 +80,9 @@ vercel.json: functions `"api/cron/purge-suspended.ts": {"maxDuration": 60}`, `"c
 코드가 먼저 나가도 안전(함수 없으면 503·삭제 없음, 미정지로 봄, cron 503) — 다만 그동안 "코드가 없어요"는 동작하지 않음. cron을 설정하지 않으면 삭제는 사용자가 앱을 열 때만 됨(SETUP에 `select public.mc_suspended_due()`와 수동 호출법).
 
 ## 4. 남은 위험
-- 정지 중 직접 API 호출로 되는 것: `my_household`(읽기), `leave_household`, `create_invite_code`, `set_ai_consent`(화면에서는 닿지 않음).
-- AI 차단은 `AGE_CHECK_REQUIRED`가 켜져 있을 때만.
+- (0008에서 해결) 정지 중 직접 API 호출로 되던 `my_household`(읽기), `leave_household`, `create_invite_code`, `set_ai_consent`는 `age_suspended`로 거절, `my_subscription`은 free/none. 설계 `docs/SUSPENSION_GUARDS_PLAN.md`.
+- (0008에서 해결) AI 차단: `AGE_CHECK_REQUIRED`가 꺼져 있어도 서버 `usageStore`가 `mc_is_suspended`로 거절.
+- 정지 중에도 되는 것(의도): 본인 기록만 보는 직접 조회(`ai_usage`, `user_consents`, `user_age_checks`, `child_links`, `notification_log`), `my_ai_consent`.
 - 옛 웹 탭은 정지되면 캐시를 비우고 온보딩으로 감(복구하면 다시 받음).
 - cron 삭제는 Apple 토큰을 해지하지 못함. Hobby cron은 하루 1회, 실행 시각 부정확.
 - `/support`의 연락처가 '연락처 준비 중'이면 Apple 지원 URL 요건 미충족.

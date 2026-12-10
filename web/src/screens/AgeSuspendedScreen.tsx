@@ -15,7 +15,7 @@ import {
   CLAIM_MOVE_TITLE,
   claimMoveMessage,
   isChildCodeComplete,
-  loadMembership,
+  suspendedMembership,
   normalizeChildCode,
   soleMemberOf,
   SUSPENDED_ADULT_LABEL,
@@ -49,7 +49,7 @@ export function AgeSuspendedScreen() {
 
   useEffect(() => {
     let alive = true
-    void loadMembership(myHousehold).then((next) => {
+    void suspendedMembership(myHousehold).then((next) => {
       if (alive) setMembership(next)
     })
     return () => {
@@ -87,7 +87,7 @@ export function AgeSuspendedScreen() {
     let current = membership
     if (current === 'loading' || current === 'unknown') {
       setBusy(true)
-      current = await loadMembership(myHousehold)
+      current = await suspendedMembership(myHousehold)
       setMembership(current)
       setBusy(false)
     }

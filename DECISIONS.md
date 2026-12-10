@@ -156,3 +156,4 @@
 - [질문] 문의 이메일(처리방침 보호책임자·/support·App Store 지원 URL): 정해졌는지 / 테스트 계정 오클릭 흐름 확인 여부 / 다음 작업 선택(외부 설정 안내 vs 정지 중 API 빈틈 막기(0008) vs 대기)
 - 앱 입력칸 안내 예시의 실명(주석·예주 데이트)을 '생활비'·'공용 카드'로 바꿈(웹·iOS, 스스로 정함). README의 예시 이름과 기존 스크린샷 02-main-group.png('주석')은 작성자 본인 README라 그대로 둠.
 - [답 2026-12-11] 문의 이메일: 아직 없음(유지) / 다음 작업: 정지 중 API 빈틈 막기(0008) / 테스트 계정 정지 흐름: 아직 안 함
+- 0008 정지 중 API 빈틈 막기 설계(planner, 2026-12-11) 채택. 스스로 정함(권장안): ① set_ai_consent는 정지 중 동의·철회 모두 막음 ② my_age_suspension에 membership(none/sole/shared) 추가 → 정지 화면은 my_household 대신 이것을 씀 ③ AGE_CHECK_REQUIRED가 꺼져 있어도 서버 usageStore에서 정지 계정 AI 인식 거절 ④ 본인 행 직접 select(ai_usage·user_consents·user_age_checks·child_links·notification_log)는 막지 않음 ⑤ my_subscription은 정지 중 예외 대신 free/none. 오류 이름 age_suspended(P0001). 방식은 함수 6개 재정의 + [0008 시작]~[0008 끝] 표시 블록.

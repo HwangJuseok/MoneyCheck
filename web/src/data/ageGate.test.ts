@@ -13,6 +13,7 @@ import {
   createAgeGate,
   inviteCheckMessage,
   loadMembership,
+  loadSuspendedMembership,
   NO_CODE_CONFIRM_LABEL,
   NO_CODE_CONFIRM_MESSAGE,
   NO_CODE_CONFIRM_TITLE,
@@ -136,7 +137,7 @@ describe('pure helpers', () => {
   it('parses my_age_suspension and the 409 age_suspended body', () => {
     expect(
       parseAgeSuspension({ suspended: true, suspended_at: '2026-12-01T00:00:00Z', delete_after: '2026-12-08T00:00:00Z', days_left: 3, expired: false }),
-    ).toEqual({ suspended: true, expired: false, deleteAfter: '2026-12-08T00:00:00Z', daysLeft: 3 })
+    ).toEqual({ suspended: true, expired: false, deleteAfter: '2026-12-08T00:00:00Z', daysLeft: 3, membership: null })
     expect(parseAgeSuspension([{ suspended: true, delete_after: '2026-12-08T00:00:00Z', days_left: 0, expired: true }])).toMatchObject({
       suspended: true,
       expired: true,
@@ -159,6 +160,62 @@ describe('pure helpers', () => {
     expect(soleMemberOf('sole')).toBe(true)
     expect(soleMemberOf('shared')).toBe(false)
     expect(soleMemberOf('unknown')).toBeNull()
+  })
+  it('parses my_age_suspension membership (0008); anything else → null', () => {
+    const base = { suspended: true, delete_after: '2026-12-08T00:00:00Z', days_left: 3, expired: false }
+    for (const m of ['none', 'sole', 'shared'] as const) {
+      expect(parseAgeSuspension({ ...base, membership: m })?.membership).toBe(m)
+    }
+    expect(parseAgeSuspension([{ ...base, membership: 'shared' }])?.membership).toBe('shared')
+    // Old server (0007 only): the key is not sent.
+    expect(parseAgeSuspension(base)?.membership).toBeNull()
+    for (const bad of [null, 'SOLE', 'unknown', 'loading', 1, true, {}]) {
+      expect(parseAgeSuspension({ ...base, membership: bad })?.membership).toBeNull()
+    }
+    expect(parseAgeSuspension({ suspended: false, membership: null })?.membership).toBeNull()
+  })
+  describe('loadSuspendedMembership (suspension screen)', () => {
+    const suspendedRow = (membership?: unknown) => ({
+      suspended: true,
+      delete_after: '2026-12-08T00:00:00Z',
+      days_left: 3,
+      expired: false,
+      ...(membership === undefined ? {} : { membership }),
+    })
+    const household = (n: number) => ({ members: Array.from({ length: n }, (_, i) => i) })
+
+    it('uses the my_age_suspension membership without calling my_household', async () => {
+      for (const m of ['none', 'sole', 'shared'] as const) {
+        const rpc = rpcWith({ my_age_suspension: suspendedRow(m) })
+        const lookup = vi.fn(async () => household(2))
+        expect(await loadSuspendedMembership(rpc, lookup)).toBe(m)
+        expect(lookup).not.toHaveBeenCalled()
+        expect(rpc.calls.map(([name]) => name)).toEqual(['my_age_suspension'])
+      }
+    })
+    it('no membership value (server without 0008) → my_household: sole / shared / none', async () => {
+      const rpc = rpcWith({ my_age_suspension: suspendedRow() })
+      expect(await loadSuspendedMembership(rpc, async () => household(1))).toBe('sole')
+      expect(await loadSuspendedMembership(rpc, async () => household(3))).toBe('shared')
+      expect(await loadSuspendedMembership(rpc, async () => null)).toBe('none')
+      // Not suspended (membership null) also falls back.
+      const notSuspended = rpcWith({ my_age_suspension: { suspended: false, membership: null } })
+      expect(await loadSuspendedMembership(notSuspended, async () => household(2))).toBe('shared')
+    })
+    it('my_age_suspension fails → my_household', async () => {
+      const rpc = rpcWith({ my_age_suspension: new Error('offline') })
+      expect(await loadSuspendedMembership(rpc, async () => household(1))).toBe('sole')
+      const malformed = rpcWith({ my_age_suspension: 'nope' })
+      expect(await loadSuspendedMembership(malformed, async () => null)).toBe('none')
+    })
+    it('both fail → unknown', async () => {
+      const rpc = rpcWith({ my_age_suspension: new Error('offline') })
+      expect(await loadSuspendedMembership(rpc, async () => Promise.reject(new Error('offline')))).toBe('unknown')
+    })
+    it('my_household refused with age_suspended (0008) → unknown', async () => {
+      const rpc = rpcWith({ my_age_suspension: suspendedRow(null) })
+      expect(await loadSuspendedMembership(rpc, async () => Promise.reject(new Error('age_suspended')))).toBe('unknown')
+    })
   })
   it('claim move texts', () => {
     expect(claimMoveMessage(true)).toBe('지금 가계부에 혼자라 보호자의 가계부로 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요.')

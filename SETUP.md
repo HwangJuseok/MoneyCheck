@@ -950,3 +950,64 @@ Remove-Variable s, v
     where user_id = '<B user id>';   -- 테스트 계정만
    ```
    응답의 `purged`가 1이고 **Authentication → Users**에서 B가 사라지면 정상입니다. cron 대신 B로 앱을 열면 "나이 확인 기간 7일이 지나서 계정을 지웠어요."가 나와야 합니다.
+
+### 13-11. 정지 중 API 빈틈 막기(0008)
+
+0007은 정지된 계정이 가계부 표를 읽고 쓰지 못하게 막았지만, 몇몇 함수는 직접 부르면 정지 중에도 동작했습니다. 0008은 그 6개를 막습니다(설계 `docs/SUSPENSION_GUARDS_PLAN.md`).
+
+- 정지 중 거절(`age_suspended`): `my_household`(가계부가 있을 때), `leave_household`, `create_invite_code`, `set_ai_consent`
+- 정지 중 무료로 답함: `my_subscription`
+- 정지 상태에 `membership`(none/sole/shared) 추가: `my_age_suspension` — 정지 화면이 `my_household` 대신 씁니다.
+
+**적용 순서**
+1. 0007까지 적용돼 있는지 확인합니다(13-10).
+2. Supabase → **SQL Editor** → `supabase/migrations/0008_suspension_guards.sql` **전체**를 붙여 넣고 **Run**. 다시 실행해도 안전합니다. 옛 웹·앱과 함께 있어도 안전하므로 배포보다 먼저 실행합니다.
+3. 아래 확인 쿼리를 **하나씩** 실행합니다.
+4. 새 코드를 main에 올려 배포합니다. 아이폰 앱은 새 빌드부터 정지 화면 코드 입력이 0008에 맞게 동작합니다(아직 출시 전).
+
+> **재실행 규칙**: 0001·0004·0005·0006·0007 중 하나라도 다시 실행했다면 **마지막에 0008을 다시 실행**하세요. 그러지 않으면 위 6개 함수가 예전 정의(정지 무시)로 돌아갑니다.
+
+**확인 쿼리** (모두 읽기만)
+
+```sql
+-- 1) 가드가 들어갔는지: 7줄 모두 ok = true
+select p.proname,
+       case p.proname
+         when 'my_age_suspension' then position('membership' in p.prosrc) > 0
+         when 'my_subscription' then position('mc_is_suspended' in p.prosrc) > 0
+         when 'is_household_member' then position('mc_is_suspended' in p.prosrc) > 0
+         else position('age_suspended' in p.prosrc) > 0
+       end as ok
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_household','leave_household','create_invite_code','set_ai_consent',
+                     'my_subscription','my_age_suspension','is_household_member')
+ order by 1;
+```
+
+```sql
+-- 2) 권한: 7줄 모두 anon = false, authenticated = true, definer = true
+select p.oid::regprocedure as fn,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       p.prosecdef as definer
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_household','leave_household','create_invite_code','set_ai_consent',
+                     'my_subscription','my_age_suspension','is_household_member')
+ order by 1;
+```
+
+```sql
+-- 3) 같은 이름의 함수가 두 개 생기지 않았는지: 0줄
+select p.proname, count(*)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and p.proname in ('my_household','leave_household','create_invite_code','set_ai_consent',
+                     'my_subscription','my_age_suspension')
+ group by 1 having count(*) > 1;
+```
+
+1)에 false가 있거나 2)가 다르면 0008을 다시 실행합니다. 특히 2)에서 authenticated가 false면 모든 사용자가 그 기능을 못 쓰니 바로 다시 실행합니다.
+
+**정지 중에도 되는 것**(일부러 막지 않음): 나이 상태 조회·만 14세 이상 정정·보호자 코드 가입(`/api/child-claim`)·계정 삭제·로그아웃, 본인 기록만 보는 조회(AI 사용 기록·동의 기록·연령 기록).

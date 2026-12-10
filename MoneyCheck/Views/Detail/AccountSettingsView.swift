@@ -1116,6 +1116,9 @@ struct AccountSettingsView: View {
         if text.contains("age_check_required") {
             return "만 14세 이상인지 확인한 뒤에 할 수 있어요. 앱을 다시 열어 확인해 주세요."
         }
+        if text.contains("age_suspended") {
+            return "나이 확인이 끝날 때까지 가계부를 쓸 수 없어요. 앱을 다시 열어 확인해 주세요."
+        }
         return nil
     }
 }
@@ -1705,12 +1708,18 @@ struct AgeConfirmationSheet: View {
 
     /// "코드 확인": 지금 가계부가 있거나 합쳐질 이 기기의 내역이 있으면 보호자의 가계부로 옮기기 전에 확인 창을 띄우고,
     /// 둘 다 없으면 바로 가입합니다.
+    /// 정지 중이면 claimWithCodeWhileSuspended로 가계부 구성을 확인합니다(0008: 정지 중 my_household가 age_suspended로 실패함).
     private func claimWithCode() {
         let code = AccountSettingsView.normalizedChildCode(codeInput)
         guard code.count == 10, !isWorking else { return }
         isWorking = true
         errorMessage = nil
+        let isSuspended = sync.ageSuspension != nil
         Task {
+            if isSuspended {
+                await claimWithCodeWhileSuspended(code: code)
+                return
+            }
             let loaded: HouseholdInfo?
             do {
                 loaded = try await sync.reloadHousehold()
@@ -1745,6 +1754,68 @@ struct AgeConfirmationSheet: View {
             pendingMoveCode = code
             isWorking = false
             showingMoveConfirm = true
+        }
+    }
+
+    /// 정지 중 "코드 확인" (docs/SUSPENSION_GUARDS_PLAN.md §4). isWorking이 켜진 상태에서 부릅니다.
+    /// - my_age_suspension의 membership: "none" → 가계부 없음 분기, "sole"·"shared" → 그 문구로 확인 창
+    /// - membership을 모름(옛 서버·조회 실패) → my_household로 확인. 그것도 실패하면 모름 문구와 위험 표시로 확인 창
+    private func claimWithCodeWhileSuspended(code: String) async {
+        let membership = await sync.suspendedMembership()
+        // true = 혼자, false = 함께 씀, nil = 모름
+        var isSole: Bool? = nil
+        switch membership {
+        case "none"?:
+            presentNoHouseholdClaim(code: code)
+            return
+        case "sole"?:
+            isSole = true
+        case "shared"?:
+            isSole = false
+        default:
+            do {
+                guard let current = try await sync.reloadHousehold() else {
+                    presentNoHouseholdClaim(code: code)
+                    return
+                }
+                isSole = current.members.count <= 1
+            } catch {
+                // 정지 중이라 my_household가 거절될 수 있습니다(age_suspended). 구성을 모르는 채로 한 번 확인받습니다.
+                print("my_household (suspended claim) failed: \(error)")
+                isSole = nil
+            }
+        }
+        let localCount = sync.localTransactionCount
+        let mergesLocalRecords = localCount > 0 && !sync.isLinkedToHousehold
+        var message: String
+        if let knownSole = isSole {
+            message = knownSole ? AgeGateText.moveToGuardianSole : AgeGateText.moveToGuardianShared
+        } else {
+            message = AgeGateText.moveToGuardianUnknown
+        }
+        if mergesLocalRecords {
+            message += " " + AgeGateText.localRecordsMergeIntoGuardian(localCount)
+        }
+        moveConfirmMessage = message
+        // 혼자이거나 모르면 위험 표시 (웹: soleMember !== false)
+        moveConfirmDestructive = isSole != false
+        pendingMoveCode = code
+        isWorking = false
+        showingMoveConfirm = true
+    }
+
+    /// 가계부가 없을 때(정지 중 분기): 이 기기의 내역이 보호자의 가계부에 합쳐지면 한 번 확인하고, 아니면 바로 가입합니다.
+    private func presentNoHouseholdClaim(code: String) {
+        let localCount = sync.localTransactionCount
+        let mergesLocalRecords = localCount > 0 && !sync.isLinkedToHousehold
+        isWorking = false
+        if mergesLocalRecords {
+            moveConfirmMessage = AgeGateText.localRecordsMergeIntoGuardian(localCount)
+            moveConfirmDestructive = false
+            pendingMoveCode = code
+            showingMoveConfirm = true
+        } else {
+            performClaim(code: code)
         }
     }
 

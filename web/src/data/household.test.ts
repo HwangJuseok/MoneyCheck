@@ -10,6 +10,15 @@ describe('household helpers', () => {
     expect(householdErrorMessage('boom')).toContain('boom')
   })
 
+  it('maps age_suspended (0008) to the suspension message', () => {
+    const message = '나이 확인이 끝날 때까지 가계부를 쓸 수 없어요. 앱을 다시 열어 확인해 주세요.'
+    expect(householdErrorMessage('age_suspended')).toBe(message)
+    // PostgREST error shape: {code:'P0001', message:'age_suspended'}
+    expect(householdErrorMessage({ code: 'P0001', message: 'age_suspended' })).toBe(message)
+    // Does not swallow the other age code.
+    expect(householdErrorMessage({ message: 'age_check_required' })).toContain('나이 확인이 필요해요')
+  })
+
   it('parses my_household() JSON', () => {
     const h = parseHousehold({
       id: 'ABCDEF00-0000-4000-8000-000000000000',

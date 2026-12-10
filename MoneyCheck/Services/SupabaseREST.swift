@@ -66,6 +66,7 @@ nonisolated enum SupabaseError: LocalizedError, Equatable {
         if value.contains("not_member") { return "아직 가계부에 참여하지 않았어요." }
         if value.contains("not_authenticated") { return "로그인이 필요해요." }
         if value.contains("jwt expired") { return "로그인이 만료됐어요. 다시 로그인해 주세요." }
+        if value.contains("age_suspended") { return "나이 확인이 끝날 때까지 가계부를 쓸 수 없어요. 앱을 다시 열어 확인해 주세요." }
         return nil
     }
 }

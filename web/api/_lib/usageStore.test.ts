@@ -65,6 +65,71 @@ describe('usageStore', () => {
     }
   })
 
+  describe('7-day suspension check (mc_is_suspended)', () => {
+    const reserveOk = { data: { ok: true, ids: ['a', 'b'], household_id: 'h', usage_day: '2026-12-08' }, error: null }
+    const okResult = { ok: true, ids: ['a', 'b'], householdId: 'h', usageDay: '2026-12-08' }
+
+    function routedRpc(suspended: { data: unknown; error: unknown } | Error) {
+      const rpc = vi.fn(async (fn: string) => {
+        if (fn === 'mc_is_suspended') {
+          if (suspended instanceof Error) throw suspended
+          return suspended
+        }
+        return reserveOk
+      })
+      return { client: { rpc } as unknown as RpcClient, rpc }
+    }
+
+    it('age check off + suspended → age_check_required and ai_usage_reserve is not called', async () => {
+      const { client, rpc } = routedRpc({ data: true, error: null })
+      expect(await createUsageStore(client).reserve(args)).toEqual({ ok: false, code: 'age_check_required', limit: null, used: null })
+      expect(rpc).toHaveBeenCalledWith('mc_is_suspended', { p_user_id: 'u1' })
+      expect(rpc).not.toHaveBeenCalledWith('ai_usage_reserve', expect.anything())
+    })
+
+    it('age check off + not suspended → reserves as before', async () => {
+      const { client, rpc } = routedRpc({ data: false, error: null })
+      const limits = { userDailyImages: 20, requireAgeCheck: false }
+      expect(await createUsageStore(client).reserve({ ...args, limits })).toEqual(okResult)
+      expect(rpc).toHaveBeenNthCalledWith(1, 'mc_is_suspended', { p_user_id: 'u1' })
+      expect(rpc).toHaveBeenNthCalledWith(2, 'ai_usage_reserve', expect.objectContaining({ p_user_id: 'u1', p_limits: limits }))
+    })
+
+    it('age check on → mc_is_suspended is not called (ai_usage_reserve refuses on its own)', async () => {
+      const { client, rpc } = routedRpc({ data: true, error: null })
+      const limits = { userDailyImages: 20, requireAgeCheck: true }
+      expect(await createUsageStore(client).reserve({ ...args, limits })).toEqual(okResult)
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(rpc).not.toHaveBeenCalledWith('mc_is_suspended', expect.anything())
+    })
+
+    it('missing function (PGRST202), other errors or a throw → logs only the code and reserves as before', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        for (const failure of [
+          { data: null, error: { code: 'PGRST202', message: 'secret details u1' } },
+          { data: null, error: { message: 'no code' } },
+          new Error('network secret'),
+        ]) {
+          const { client, rpc } = routedRpc(failure)
+          expect(await createUsageStore(client).reserve(args)).toEqual(okResult)
+          expect(rpc).toHaveBeenCalledWith('ai_usage_reserve', expect.anything())
+        }
+        expect(warn).toHaveBeenCalledWith('[usage] mc_is_suspended failed (code PGRST202)')
+        const logged = warn.mock.calls.flat().map(String).join(' ')
+        expect(logged).not.toContain('secret')
+        expect(logged).not.toContain('u1')
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    it('a non-boolean answer is treated as not suspended', async () => {
+      const { client } = routedRpc({ data: 'true', error: null })
+      expect(await createUsageStore(client).reserve(args)).toEqual(okResult)
+    })
+  })
+
   it('createUsageStoreFromEnv returns null without the URL or the secret key', () => {
     expect(createUsageStoreFromEnv({})).toBeNull()
     expect(createUsageStoreFromEnv({ SUPABASE_URL: 'https://x.supabase.co' })).toBeNull()

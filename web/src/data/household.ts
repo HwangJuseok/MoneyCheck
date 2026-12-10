@@ -29,6 +29,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     '자녀 계정이 연결되어 있어서 할 수 없어요. 먼저 설정 → 계정 및 가족 공유 → 자녀 계정에서 동의를 철회해 주세요.',
   child_not_allowed: '자녀 계정에서는 할 수 없어요. 보호자에게 물어봐 주세요.',
   age_check_required: '나이 확인이 필요해요. 앱을 다시 열어 만 14세 이상인지 확인해 주세요.',
+  // 0008: the 7-day age suspension refuses 가계부 RPCs.
+  age_suspended: '나이 확인이 끝날 때까지 가계부를 쓸 수 없어요. 앱을 다시 열어 확인해 주세요.',
 }
 
 /** Maps an RPC error (Postgres `raise exception '<code>'`) to a Korean message. */

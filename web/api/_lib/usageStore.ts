@@ -1,6 +1,7 @@
 // AI usage ledger (supabase/migrations/0003_ai_usage.sql): reserve before calling Claude, finalize after.
 // Uses the service-role client from ./serviceClient.ts (SUPABASE_SECRET_KEY, server only, never a VITE_
-// variable), and only for the two RPCs below, which are executable by service_role only.
+// variable), and only for the RPCs below (ai_usage_reserve / ai_usage_finalize, plus mc_is_suspended from
+// 0007 before a reserve), which are executable by service_role only.
 
 import type { AiLimits } from './aiConfig.js'
 import { createServiceClientFromEnv } from './serviceClient.js'
@@ -83,9 +84,33 @@ function errorCode(error: unknown): string {
   return /^[A-Za-z0-9_]{1,16}$/.test(code) ? ` (code ${code})` : ''
 }
 
+/**
+ * mc_is_suspended (0007, service_role only) → true only when the user is in the 7-day age suspension.
+ * A missing function (PGRST202, 0007 not applied) or any other failure logs only the error code and
+ * answers false, so the reserve goes on as before.
+ */
+async function isSuspended(client: RpcClient, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await client.rpc('mc_is_suspended', { p_user_id: userId })
+    if (error) {
+      console.warn(`[usage] mc_is_suspended failed${errorCode(error)}`)
+      return false
+    }
+    return data === true
+  } catch {
+    console.warn('[usage] mc_is_suspended threw')
+    return false
+  }
+}
+
 export function createUsageStore(client: RpcClient): UsageStore {
   return {
     async reserve(args) {
+      // With the age check on, ai_usage_reserve already refuses a suspended user (no age row). With it off,
+      // a suspended user is refused here the same way (ocrCore maps age_check_required to 403).
+      if (args.limits.requireAgeCheck !== true && (await isSuspended(client, args.userId))) {
+        return { ok: false, code: 'age_check_required', limit: null, used: null }
+      }
       const { data, error } = await client.rpc('ai_usage_reserve', {
         p_user_id: args.userId,
         p_feature: args.feature,

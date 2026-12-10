@@ -403,7 +403,26 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 **배포 순서**: ① 0007 실행(권장. 옛 코드와 호환: 아무도 정지되지 않고 `is_household_member` 결과가 같음) ② 코드 배포 ③ Vercel에 `CRON_SECRET`을 넣고 Redeploy. 코드가 먼저 나가도 안전하다(함수가 없으면 503·삭제 없음, 미정지로 봄, cron 503). 다만 그동안 "코드가 없어요"는 동작하지 않는다. cron을 설정하지 않으면 기한이 지난 계정은 사용자가 앱을 열 때만 지워진다(`SETUP.md` 13-10).
 
 **남은 위험**
-- 정지 중에도 직접 API 호출로 되는 것: `my_household`(읽기), `leave_household`, `create_invite_code`, `set_ai_consent`(화면에서는 닿지 않음).
-- AI 인식 차단은 `AGE_CHECK_REQUIRED`가 켜져 있을 때만(연령 행이 없으면 `age_check_required`).
+- (0008에서 해결, §12) 정지 중 직접 API 호출로 되던 `my_household`(읽기), `leave_household`, `create_invite_code`, `set_ai_consent`, AI 인식(`AGE_CHECK_REQUIRED` 꺼짐일 때).
 - 옛 웹 탭은 정지되면 캐시를 비우고 온보딩으로 간다(복구하면 다시 받음).
 - cron 삭제는 Apple 토큰을 해지하지 못한다. Vercel Hobby cron은 하루 1번이고 실행 시각이 정확하지 않다.
+
+## 12. 정지 중 API 가드 계약 (`0008_suspension_guards.sql`, 2026-12-11)
+
+설계: `docs/SUSPENSION_GUARDS_PLAN.md`. 0008은 아래 6개 함수를 최신 본문 그대로 다시 정의하고 `[0008 시작]`~`[0008 끝]` 블록만 더한다(시그니처·권한 불변).
+
+| 함수 | 정지 중(`mc_is_suspended(auth.uid())`) |
+|---|---|
+| `my_household()` | 가계부가 있으면 `age_suspended`, 없으면 null(전과 같음) |
+| `create_invite_code()` | `age_suspended` |
+| `leave_household()` | 가계부가 없으면 아무 일 없이 끝남, 있으면 `age_suspended` |
+| `set_ai_consent(...)` | `age_suspended`(동의·철회 모두) |
+| `my_subscription()` | free / none(가계부가 없는 것처럼) |
+| `my_age_suspension()` | 응답에 `membership`: 정지 중 `"none" \| "sole" \| "shared"`, 아니면 null |
+
+- 오류: `raise exception 'age_suspended'` → SQLSTATE P0001, PostgREST HTTP 400 `{"code":"P0001","message":"age_suspended"}`. 문구(웹·iOS): "나이 확인이 끝날 때까지 가계부를 쓸 수 없어요. 앱을 다시 열어 확인해 주세요."
+- `membership`: `none` = 가계부 구성원 행 없음, `sole` = 내 가계부 구성원 1명 이하, `shared` = 그 밖.
+- 클라이언트 정지 화면(웹 `loadSuspendedMembership`, iOS `claimWithCodeWhileSuspended`): `membership` → 없으면 `my_household` → 그것도 실패하면 'unknown' 문구로 위험 표시 확인 창.
+- 서버 `/api/ocr`: `AGE_CHECK_REQUIRED`가 꺼져 있으면 `usageStore.reserve`가 `mc_is_suspended`를 확인해 정지면 `age_check_required`(403). 함수가 없으면(PGRST202) 그대로 진행.
+- 그대로 둔 것: `create_household`·`join_household`(이미 `age_check_required`), 보호자 함수(보호자는 정지될 수 없음), `my_age_status`·`confirm_age_14_plus`·`my_ai_consent`, 본인 행 직접 조회.
+- 재실행: 0001·0004·0005·0006·0007 중 하나라도 다시 실행하면 마지막에 0008을 다시 실행한다. 뒤의 마이그레이션이 6개 함수를 다시 정의하면 가드 블록을 함께 옮긴다.

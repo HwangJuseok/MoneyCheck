@@ -821,7 +821,8 @@ final class SyncService {
         let info = AgeSuspensionInfo(
             deleteAfter: suspension.deleteAfter,
             daysLeft: suspension.daysLeft ?? Self.daysUntil(suspension.deleteAfter),
-            expired: suspension.expired
+            expired: suspension.expired,
+            membership: suspension.membership
         )
         // 정지 상태를 먼저 담아 둡니다(그 사이 동기화하지 않고, 계정이 지워지면 만료 안내를 보여 줌).
         ageSuspension = info
@@ -902,6 +903,15 @@ final class SyncService {
             print("my_age_suspension failed: \(error)")
             return nil
         }
+    }
+
+    /// 정지 중인 사용자의 가계부 구성을 my_age_suspension에서 다시 읽습니다 (0008, docs/SUSPENSION_GUARDS_PLAN.md §4).
+    /// 0008에서는 정지 중이고 가계부가 있으면 my_household가 age_suspended로 실패하므로 정지 화면은 이 값을 먼저 봅니다.
+    /// - Returns: "none" | "sole" | "shared". 로그인 안 됨·조회 실패·정지 아님·옛 서버(키 없음)·모르는 값이면 nil
+    func suspendedMembership() async -> String? {
+        guard SupabaseConfig.isConfigured, auth.isSignedIn else { return nil }
+        guard let suspension = await fetchAgeSuspension(), suspension.suspended else { return nil }
+        return suspension.membership
     }
 
     /// 응답 JSON(객체, 또는 한 행짜리 배열) → 정지 상태. 읽을 수 없으면 nil
@@ -1110,7 +1120,8 @@ final class SyncService {
                 ageSuspension = AgeSuspensionInfo(
                     deleteAfter: deleteAfter,
                     daysLeft: errorBody?.daysLeft ?? Self.daysUntil(deleteAfter),
-                    expired: false
+                    expired: false,
+                    membership: nil
                 )
                 clearAgeSheetPrefill()
                 isAgeSheetPresented = true
@@ -2078,6 +2089,8 @@ nonisolated enum AgeGateText {
     static let moveToGuardianTitle = "보호자의 가계부로 옮길까요?"
     static let moveToGuardianSole = "지금 가계부에 혼자라 보호자의 가계부로 옮기면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요."
     static let moveToGuardianShared = "보호자의 가계부로 옮겨요. 지금 가계부와 내역은 남은 가족에게 그대로 남아요."
+    /// 가계부 구성을 확인하지 못했을 때 (정지 중 my_household 실패 등, 웹 CLAIM_MOVE_UNKNOWN_MESSAGE와 같은 문구)
+    static let moveToGuardianUnknown = "보호자의 가계부로 옮겨요. 지금 가계부에 혼자라면 이 가계부와 모든 내역이 서버에서 삭제되고 되돌릴 수 없어요."
     static let moveToGuardianButton = "옮기기"
     /// 이 기기의 내역(가계부에 연결되지 않음)이 보호자의 가계부에 합쳐짐
     static func localRecordsMergeIntoGuardian(_ count: Int) -> String {
@@ -2228,6 +2241,9 @@ nonisolated struct AgeSuspensionDTO: Decodable, Equatable {
     let daysLeft: Int?
     /// 기한이 지났는지
     let expired: Bool
+    /// 정지 중일 때 가계부 구성 (0008, docs/SUSPENSION_GUARDS_PLAN.md §1): "none" | "sole" | "shared".
+    /// 옛 서버가 키를 빼거나 모르는 값이면 nil(모름)
+    let membership: String?
 
     enum CodingKeys: String, CodingKey {
         case suspended
@@ -2235,6 +2251,7 @@ nonisolated struct AgeSuspensionDTO: Decodable, Equatable {
         case deleteAfter = "delete_after"
         case daysLeft = "days_left"
         case expired
+        case membership
     }
 
     init(from decoder: Decoder) throws {
@@ -2248,6 +2265,19 @@ nonisolated struct AgeSuspensionDTO: Decodable, Equatable {
             daysLeft = nil
         }
         expired = container.flexibleBool(forKey: .expired) ?? false
+        membership = AgeSuspensionDTO.normalizedMembership(container.optionalString(forKey: .membership))
+    }
+
+    /// "none" | "sole" | "shared"만 받고 나머지는 nil
+    static func normalizedMembership(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch value {
+        case "none", "sole", "shared":
+            return value
+        default:
+            return nil
+        }
     }
 }
 
@@ -2259,6 +2289,8 @@ nonisolated struct AgeSuspensionInfo: Equatable, Sendable {
     let daysLeft: Int?
     /// 기한이 지났는지
     let expired: Bool
+    /// 가계부 구성 "none" | "sole" | "shared" | nil = 모름 (만들 때의 값. 코드 입력 때는 suspendedMembership()으로 다시 읽음)
+    let membership: String?
 
     /// "N일 뒤 삭제돼요" / "오늘 삭제돼요". 남은 날을 모르면 nil
     var daysLeftText: String? {

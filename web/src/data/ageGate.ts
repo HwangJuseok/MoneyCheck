@@ -92,6 +92,24 @@ export async function loadMembership(lookup: () => Promise<{ members: readonly u
   }
 }
 
+/**
+ * Suspension screen: membership without relying on my_household(), which 0008 refuses (age_suspended) while
+ * suspended in a 가계부. Order: my_age_suspension() `membership` (0008) → my_household() via loadMembership
+ * (a server without 0008, or the RPC failed) → 'unknown'. Never throws.
+ */
+export async function loadSuspendedMembership(
+  rpc: RpcCall,
+  lookup: () => Promise<{ members: readonly unknown[] } | null>,
+): Promise<Membership> {
+  try {
+    const info = parseAgeSuspension(await rpc('my_age_suspension'))
+    if (info?.suspended && info.membership) return info.membership
+  } catch {
+    // fall back to my_household()
+  }
+  return loadMembership(lookup)
+}
+
 /** true = sole member, false = others remain, null = not known. */
 export const soleMemberOf = (m: Membership): boolean | null => (m === 'sole' ? true : m === 'shared' ? false : null)
 
@@ -124,10 +142,15 @@ export interface AgeSuspension {
   daysLeft: number | null
 }
 
+/** my_age_suspension() `membership` (0008): set only while suspended. */
+export type SuspensionMembership = 'none' | 'sole' | 'shared'
+
 /** my_age_suspension() answer. */
 export interface AgeSuspensionInfo extends AgeSuspension {
   suspended: boolean
   expired: boolean
+  /** null = not sent (not suspended, or a server without 0008) or not a known value. */
+  membership: SuspensionMembership | null
 }
 
 /** Why the server deleted the account: no invite code (new account) / the 7-day suspension ran out. */
@@ -208,17 +231,27 @@ function parseDaysLeft(value: unknown, deleteAfter: string | null, now: number):
   return null
 }
 
+function parseSuspensionMembership(value: unknown): SuspensionMembership | null {
+  return value === 'none' || value === 'sole' || value === 'shared' ? value : null
+}
+
 /**
- * my_age_suspension() answer {suspended, suspended_at, delete_after, days_left, expired} (object or one-row
- * array) → info; malformed → null (treated as not suspended).
+ * my_age_suspension() answer {suspended, suspended_at, delete_after, days_left, expired, membership (0008)}
+ * (object or one-row array) → info; malformed → null (treated as not suspended).
  */
 export function parseAgeSuspension(data: unknown, now: number = Date.now()): AgeSuspensionInfo | null {
   const row = Array.isArray(data) ? data[0] : data
   if (!row || typeof row !== 'object') return null
-  const o = row as { suspended?: unknown; delete_after?: unknown; days_left?: unknown; expired?: unknown }
+  const o = row as { suspended?: unknown; delete_after?: unknown; days_left?: unknown; expired?: unknown; membership?: unknown }
   if (typeof o.suspended !== 'boolean') return null
   const deleteAfter = typeof o.delete_after === 'string' ? o.delete_after : null
-  return { suspended: o.suspended, expired: o.suspended && o.expired === true, deleteAfter, daysLeft: parseDaysLeft(o.days_left, deleteAfter, now) }
+  return {
+    suspended: o.suspended,
+    expired: o.suspended && o.expired === true,
+    deleteAfter,
+    daysLeft: parseDaysLeft(o.days_left, deleteAfter, now),
+    membership: parseSuspensionMembership(o.membership),
+  }
 }
 
 /** 409 age_suspended body {suspended:true, deleteAfter, daysLeft} → suspension. */
@@ -738,6 +771,11 @@ async function supabaseRpc(fn: string, args?: Record<string, unknown>): Promise<
   const { data, error } = await getSupabase().rpc(fn, args)
   if (error) throw new Error(error.message)
   return data
+}
+
+/** loadSuspendedMembership with the Supabase RPCs (the suspension screen passes my_household). */
+export function suspendedMembership(lookup: () => Promise<{ members: readonly unknown[] } | null>): Promise<Membership> {
+  return loadSuspendedMembership(supabaseRpc, lookup)
 }
 
 /** App-wide instance (Supabase RPCs, browser localStorage). */
