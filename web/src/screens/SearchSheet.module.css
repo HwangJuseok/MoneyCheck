@@ -1,20 +1,24 @@
+/* Filter & search (§2-6): labelled sections, inputs like AmountField (--border-strong, radius 8, 16px text,
+   accent on focus), boxes as hairline cards (radius 12, no shadow), results on hairlines. */
+
 .root {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding-top: 4px;
+  gap: var(--space-5);
+  padding-top: var(--space-1);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   color: var(--text-secondary);
 }
 
@@ -22,22 +26,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .queryField {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 50px;
-  padding: 0 14px;
-  border-radius: 12px;
-  background: var(--surface);
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--text-secondary);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.queryField svg {
+  flex-shrink: 0;
 }
 
 .queryField:focus-within {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .queryField input {
@@ -46,27 +59,31 @@
   height: 100%;
   border: none;
   background: transparent;
-  font-size: 15px;
+  /* 16px: no iOS zoom on focus. */
+  font-size: 16px;
   color: var(--text);
   outline: none;
 }
 
 .queryField input::placeholder {
   color: var(--text-secondary);
+  opacity: 1;
 }
 
 .box {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
 .box[data-muted] {
-  font-size: 12px;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
@@ -74,19 +91,32 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
+  gap: var(--space-3);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
 }
 
 .dateRow input {
-  height: 36px;
+  height: 44px;
+  min-width: 0;
   padding: 0 10px;
-  border: none;
-  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: var(--bg);
-  font-size: 15px;
+  font-family: var(--font-num);
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.dateRow input:focus,
+.dateRow input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .amountRow {
@@ -102,30 +132,33 @@
 .divider {
   margin: 0;
   border: none;
-  border-top: 1px solid var(--divider);
+  border-top: var(--hairline);
 }
 
 .results {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  scroll-margin-top: 8px;
+  gap: var(--space-2);
+  scroll-margin-top: var(--space-2);
 }
 
 .resultsTitle {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .noResults {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 36px 0;
-  font-size: 12px;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
@@ -140,32 +173,45 @@
 }
 
 .item + .item {
-  border-top: 1px solid var(--divider);
+  border-top: var(--hairline);
 }
 
+/* Sticky bar flush with the sheet body's padding (Sheet .body: 0 20px 20px). */
 .searchBar {
   position: sticky;
   bottom: -20px;
   margin: 0 -20px -20px;
-  padding: 12px 20px 16px;
+  padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--bg);
-  border-top: 1px solid var(--divider);
+  border-top: var(--hairline);
 }
 
+/* From 768px the sheet is a modal with radius 16 and a 1px hairline: round the bar's bottom corners to the
+   panel's inner radius so its background does not cover the rounded edge. */
+@media (min-width: 768px) {
+  .searchBar {
+    border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
+  }
+}
+
+/* Secondary button style (hairline on the surface color), 52 tall, radius 12. */
 .searchButton {
   width: 100%;
   height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border-radius: 12px;
+  gap: var(--space-2);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-bold);
   color: var(--text);
+  transition: background 0.15s ease;
 }
 
 .searchButton:hover {
-  filter: brightness(0.97);
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
 }

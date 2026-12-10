@@ -48,7 +48,7 @@ export function ListContent({ embedded = false }: ListContentProps) {
             <section key={section.key} className={styles.section} aria-label={koreanDayHeader(section.date)}>
               <h3 className={styles.sectionHeader}>
                 <span>{koreanDayHeader(section.date)}</span>
-                <span style={{ color: section.net >= 0 ? 'var(--income)' : 'var(--expense)' }}>{signedNet(section.net)}</span>
+                <span style={{ color: section.net >= 0 ? 'var(--income-ink)' : 'var(--expense-ink)' }}>{signedNet(section.net)}</span>
               </h3>
               <ul className={styles.list}>
                 {section.transactions.map((tx) => {

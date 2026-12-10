@@ -1,11 +1,22 @@
+/* ‹ title › navigator (§2-6). sm (month list, date picker): a hairline pill around 32px arrows, each arrow's
+   touch area widened to 44px by ::after without moving the layout. md (graph): 44px hairline circles at the ends. */
+
 .nav {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 2px;
+  border: var(--hairline);
+  border-radius: var(--radius-pill);
 }
 
 .arrow {
+  position: relative;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -13,15 +24,29 @@
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.arrow::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .arrow:hover {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
 }
 
 .title {
-  font-size: 16px;
-  font-weight: 600;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  font-family: var(--font-num);
+  font-size: var(--fs-body-l);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-semibold);
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -29,15 +54,26 @@
 
 .nav[data-size='md'] {
   justify-content: space-between;
+  width: auto;
+  margin-inline: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
 }
 
 .nav[data-size='md'] .arrow {
   width: 44px;
   height: 44px;
+  border: var(--hairline);
   color: var(--text);
 }
 
+.nav[data-size='md'] .arrow::after {
+  content: none;
+}
+
 .nav[data-size='md'] .title {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-bold);
 }
