@@ -46,7 +46,8 @@
 - [~] 후속: iOS 예산 캡션 중복 제거, 따뜻한 세그먼트 공용화(그래프·설정), DESIGN.md 반영, iOS 캡처 재촬영 진행 중
 - [x] 후속 fcd16d1(예산 문구 중복 제거·색 통일, iOS 공용 따뜻한 세그먼트 MCSegmentedPicker, DESIGN.md 반영)
 - [x] Impeccable verdict pass: 7건 resolved, disposition: ship
-- [~] 스토어 스크린샷 최종 재촬영 → main 병합 요청
+- [x] 스토어 스크린샷 최종 재촬영(검토 수정 반영된 모습): ~/Desktop/MoneyCheck-App-Store-스크린샷-2026-12/ 아이폰·아이패드 각 5장, 알파 없음
+- [ ] main 병합(사용자 승인 필요) → Vercel 운영 확인 → iOS Actions 확인(gh 없음, 사용자 또는 웹에서)
 - 관찰(개편과 무관, 원래 동작): 그래프는 그룹 선택과 상관없이 전체 내역 기준(웹·iOS 동일). iPad 2열에서 그룹 탭과 나란히 보여 헷갈릴 수 있음 → 다음 할 일 후보.
 - [ ] 다음: I6 iPad 2열 → W6+I7 마무리 점검·스토어 스크린샷 재촬영·DESIGN.md 최종본·마무리 검토
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
