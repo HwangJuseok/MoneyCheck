@@ -21,99 +21,100 @@ public struct CalculatorPad: View {
     }
     
     public var body: some View {
-        VStack(spacing: 12) {
-            // 상단 인디케이터 바
-            Capsule()
-                .fill(Color.gray.opacity(0.3))
-                .frame(width: 40, height: 5)
-                .padding(.top, 8)
-            
-            // 디스플레이 영역
-            VStack(alignment: .trailing, spacing: 4) {
+        VStack(spacing: MCSpace.sm) {
+            // 디스플레이 영역 (시트의 끌기 막대는 presentationDragIndicator가 그린다)
+            VStack(alignment: .trailing, spacing: MCSpace.xxs) {
                 if !expression.isEmpty {
                     Text(expression)
-                        .font(.subheadline)
-                        .foregroundColor(.gray)
+                        .monospacedDigit()
+                        .mcFont(.subhead)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                 }
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: MCSpace.xxs) {
                     Text(formatDisplayNumber(displayText))
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .mcFont(.amountXL)
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text("원")
-                        .font(.title3)
-                        .foregroundColor(.gray)
+                        .mcFont(.heading)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .background(Color.appSurface)
-            .cornerRadius(16)
-            .padding(.horizontal)
-            
+            .padding(.horizontal, MCSpace.xl)
+            .padding(.vertical, MCSpace.md)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: MCRadius.md))
+            .overlay(
+                RoundedRectangle(cornerRadius: MCRadius.md)
+                    .strokeBorder(Theme.rule, lineWidth: 1)
+            )
+            .padding(.horizontal, MCSpace.md)
+            .padding(.top, MCSpace.lg)
+
             // 키패드 그리드
-            LazyVGrid(columns: columns, spacing: 12) {
+            LazyVGrid(columns: columns, spacing: MCSpace.sm) {
                 // 첫번째 줄
-                keyButton("C", color: .red.opacity(0.15), textColor: .red) { clear() }
-                keyButton("÷", color: .orange.opacity(0.15), textColor: .orange) { addOperator("/") }
-                keyButton("×", color: .orange.opacity(0.15), textColor: .orange) { addOperator("*") }
-                keyButton("⌫", color: .gray.opacity(0.15), textColor: .primary) { backspace() }
-                
+                keyButton("C", textColor: Theme.danger) { clear() }
+                keyButton("÷", textColor: Theme.fixed) { addOperator("/") }
+                keyButton("×", textColor: Theme.fixed) { addOperator("*") }
+                keyButton("⌫") { backspace() }
+
                 // 두번째 줄
                 keyButton("7") { appendNumber("7") }
                 keyButton("8") { appendNumber("8") }
                 keyButton("9") { appendNumber("9") }
-                keyButton("−", color: .orange.opacity(0.15), textColor: .orange) { addOperator("-") }
-                
+                keyButton("−", textColor: Theme.fixed) { addOperator("-") }
+
                 // 세번째 줄
                 keyButton("4") { appendNumber("4") }
                 keyButton("5") { appendNumber("5") }
                 keyButton("6") { appendNumber("6") }
-                keyButton("+", color: .orange.opacity(0.15), textColor: .orange) { addOperator("+") }
-                
+                keyButton("+", textColor: Theme.fixed) { addOperator("+") }
+
                 // 네번째 줄
                 keyButton("1") { appendNumber("1") }
                 keyButton("2") { appendNumber("2") }
                 keyButton("3") { appendNumber("3") }
-                keyButton("=", color: .orange, textColor: .white) { calculate() }
-                
+                keyButton("=", color: Theme.fixed, textColor: Color.readableOn(Theme.fixed)) { calculate() }
+
                 // 다섯번째 줄
                 keyButton("0", span: 2) { appendNumber("0") }
                 keyButton("00") { appendNumber("00") }
-                keyButton("입력 완료", color: Theme.accentColor, textColor: .white, span: 1) {
+                keyButton("입력 완료", color: Theme.accent, textColor: Theme.onAccent, role: .heading, span: 1) {
                     calculate()
                     amount = Double(displayText) ?? 0.0
                     isPresented = false
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
+            .padding(.horizontal, MCSpace.md)
+            .padding(.bottom, MCSpace.xl)
         }
-        .background(Color.appBackground)
-        .cornerRadius(24)
-        .shadow(radius: 10)
+        .background(Theme.background)
     }
-    
-    // 버튼 템플릿
+
+    // 버튼 템플릿: 키패드는 paper-pressed 면, 반경 12
     @ViewBuilder
     private func keyButton(
         _ text: String,
-        color: Color = Color.appSurface,
-        textColor: Color = .primary,
+        color: Color = Theme.control,
+        textColor: Color = Theme.text,
+        role: MCTextRole = .title,
         span: Int = 1,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(text)
-                .font(.title2)
-                .fontWeight(.semibold)
-                .foregroundColor(textColor)
+                .monospacedDigit()
+                .mcFont(role)
+                .foregroundStyle(textColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
-                .background(color)
-                .cornerRadius(12)
+                .background(color, in: RoundedRectangle(cornerRadius: MCRadius.md))
+                .contentShape(RoundedRectangle(cornerRadius: MCRadius.md))
         }
         .gridCellColumns(span)
     }

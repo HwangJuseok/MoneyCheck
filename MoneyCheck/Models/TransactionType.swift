@@ -8,21 +8,12 @@ public enum TransactionType: String, Codable, CaseIterable, Identifiable {
     
     public var id: String { self.rawValue }
     
+    /// 금액·표시 색. 테마의 역할 색(DesignTokens.swift)을 따른다. 색만으로 구분하지 말고 +/- 부호와 함께 쓴다.
     public var color: Color {
-        if Theme.activeTheme == .pink {
-            switch self {
-            case .income: return Theme.secondaryAccentColor
-            case .expense: return Theme.accentColor
-            case .fixedExpense: return Theme.accentColor.opacity(0.78)
-            }
-        }
         switch self {
-        case .income:
-            return .blue
-        case .expense:
-            return .red
-        case .fixedExpense:
-            return .orange
+        case .income: return Theme.income
+        case .expense: return Theme.expense
+        case .fixedExpense: return Theme.fixed
         }
     }
 }

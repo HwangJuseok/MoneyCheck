@@ -31,10 +31,9 @@ public struct PaymentSourceFilterBar: View {
                     unassignedChip
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 2)
+            .padding(.horizontal, MCSpace.screen)
         }
-        .animation(.easeInOut(duration: 0.2), value: viewModel.hiddenPaymentSourceKeys)
+        .mcAnimation(.state, value: viewModel.hiddenPaymentSourceKeys)
     }
 
     /// "미지정" 칩은 [전체] 탭에서, 미지정 내역이 있을 때만
@@ -45,12 +44,12 @@ public struct PaymentSourceFilterBar: View {
     /// 그룹 탭에 분류가 하나도 없을 때 칩 대신 보여 주는 안내
     private var emptyGroupHint: some View {
         Text("이 그룹에 분류가 없어요")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(.appSecondary)
+            .mcFont(.caption)
+            .foregroundStyle(Theme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 28)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 2)
+            .frame(minHeight: 34)
+            .padding(.horizontal, MCSpace.screen)
+            .padding(.vertical, 5)
     }
 
     private var allChip: some View {
@@ -96,27 +95,31 @@ public struct PaymentSourceFilterBar: View {
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withMCAnimation(.state) {
                 action()
             }
         } label: {
-            HStack(spacing: 5) {
+            // 보이는 칩 높이 34, 위아래 5씩 더해 눌림 영역 44
+            HStack(spacing: 6) {
                 if let dotColor {
                     Circle()
-                        .fill(isActive ? Color.white : dotColor)
+                        .fill(isActive ? Color.readableOn(activeColor) : dotColor)
                         .frame(width: 7, height: 7)
                 }
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .mcFont(.label)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .foregroundColor(isActive ? .white : .appSecondary)
+            .padding(.horizontal, MCSpace.sm)
+            .padding(.vertical, 6)
+            .frame(minHeight: 34)
+            .foregroundStyle(isActive ? Color.readableOn(activeColor) : Theme.textSecondary)
             .background(
                 Capsule()
-                    .fill(isActive ? activeColor : Color.appSurface)
+                    .fill(isActive ? activeColor : Theme.control)
             )
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

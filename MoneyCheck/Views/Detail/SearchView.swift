@@ -183,7 +183,7 @@ public struct SearchView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(isSelected ? category.color : Color.appSurface)
-            .foregroundColor(isSelected ? .white : .primary)
+            .foregroundColor(isSelected ? Color.readableOn(category.color) : .primary)
             .cornerRadius(20)
         }
     }
@@ -227,7 +227,7 @@ public struct SearchView: View {
             HStack(spacing: 5) {
                 if let dotColor {
                     Circle()
-                        .fill(isSelected ? Color.white : dotColor)
+                        .fill(isSelected ? Color.readableOn(activeColor) : dotColor)
                         .frame(width: 7, height: 7)
                 }
                 Text(title)
@@ -238,7 +238,7 @@ public struct SearchView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(isSelected ? activeColor : Color.appSurface)
-            .foregroundColor(isSelected ? .white : .primary)
+            .foregroundColor(isSelected ? Color.readableOn(activeColor) : .primary)
             .cornerRadius(20)
         }
     }

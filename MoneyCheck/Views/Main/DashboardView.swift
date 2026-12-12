@@ -12,14 +12,15 @@ public struct DashboardView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: MCSpace.sm) {
             summaryRows
             budgetProgressBar
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .padding(.horizontal, MCSpace.screen)
+        .padding(.vertical, MCSpace.xs)
     }
 
+    /// 장부식 요약: 수입, 지출, [합계 겹줄], 월간 합계, (켠 경우) 연간 합계.
     /// 대시보드 금액은 모두 지금 탭의 분류 필터를 적용합니다. (docs/SYNC_CONTRACT.md §4 필터 적용 범위)
     private var summaryRows: some View {
         let targetDate = viewModel.currentDate
@@ -27,20 +28,15 @@ public struct DashboardView: View {
         let totalInc = viewModel.totalIncome(for: targetDate, scope: .filtered)
         let monthlySum = viewModel.cumulativeMonthlySum(for: targetDate, scope: .filtered)
 
-        return HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 10) {
-                dashboardRow(title: "수입", amount: totalInc)
-                dashboardRow(title: "지출", amount: totalExp)
+        return VStack(spacing: 6) {
+            ledgerRow(title: "수입", amount: totalInc, style: .entry)
+            ledgerRow(title: "지출", amount: totalExp, style: .entry)
+            LedgerTotalRule()
+                .padding(.vertical, 2)
+            ledgerRow(title: "월간 합계", amount: monthlySum, style: .total)
+            if showYearlyTotal {
+                ledgerRow(title: "연간 합계", amount: viewModel.yearlySum(for: targetDate, scope: .filtered), style: .note)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 10) {
-                dashboardRow(title: "월간 합계", amount: monthlySum, alignRight: true)
-                if showYearlyTotal {
-                    dashboardRow(title: "연간 합계", amount: viewModel.yearlySum(for: targetDate, scope: .filtered), alignRight: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -49,13 +45,13 @@ public struct DashboardView: View {
         let status = viewModel.budgetStatus(for: viewModel.currentDate, scope: .filtered)
         let progress = status.progress
         let isOverBudget = progress > 1.0
-        let barColor: Color = isOverBudget ? .red : Theme.accentColor
+        let barColor: Color = isOverBudget ? Theme.expense : Theme.text
 
         return VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.appSecondary.opacity(0.18))
+                        .fill(Theme.control)
                     Capsule()
                         .fill(barColor)
                         .frame(width: geometry.size.width * CGFloat(min(max(progress, 0), 1)))
@@ -64,8 +60,10 @@ public struct DashboardView: View {
             .frame(height: 6)
 
             Text(budgetCaption(status))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(isOverBudget ? .red : .appSecondary)
+                .monospacedDigit()
+                .mcFont(.caption)
+                .foregroundStyle(isOverBudget ? Theme.expense : Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -85,15 +83,50 @@ public struct DashboardView: View {
         }
     }
 
-    @ViewBuilder
-    private func dashboardRow(title: String, amount: Double, alignRight: Bool = false) -> some View {
-        VStack(alignment: alignRight ? .trailing : .leading, spacing: 3) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.appSecondary)
-            Text("\(Int(amount).formatted())원")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.primary)
+    /// 장부 행 모양: 기록(수입·지출) / 합계(월간 합계, heading 굵기) / 덧붙임(연간 합계, caption 크기)
+    private enum LedgerRowStyle {
+        case entry
+        case total
+        case note
+    }
+
+    private func ledgerRow(title: String, amount: Double, style: LedgerRowStyle) -> some View {
+        let labelRole: MCTextRole
+        let amountRole: MCTextRole
+        let labelColor: Color
+        let amountColor: Color
+        switch style {
+        case .entry:
+            labelRole = .subhead
+            amountRole = .bodyStrong
+            labelColor = Theme.textSecondary
+            amountColor = Theme.text
+        case .total:
+            labelRole = .heading
+            amountRole = .heading
+            labelColor = Theme.text
+            amountColor = Theme.text
+        case .note:
+            labelRole = .caption
+            amountRole = .caption
+            labelColor = Theme.textSecondary
+            amountColor = Theme.textSecondary
         }
+
+        return HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
+            Text(title)
+                .mcFont(labelRole)
+                .foregroundStyle(labelColor)
+                .lineLimit(1)
+                .fixedSize()
+            Spacer(minLength: 0)
+            Text("\(Int(amount).formatted())원")
+                .monospacedDigit()
+                .mcFont(amountRole)
+                .foregroundStyle(amountColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

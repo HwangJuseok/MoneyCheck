@@ -45,20 +45,22 @@ struct MonthYearPicker: View {
                 }
             }
 
+            // 보조(secondary) 버튼: paper-pressed + ink
             Button(action: onToday) {
                 Text("오늘")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.accentColor)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .background(Theme.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                    .contentShape(RoundedRectangle(cornerRadius: 10))
+                    .fontWeight(.semibold)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity, minHeight: MCSpace.minTap)
+                    .background(Theme.control, in: RoundedRectangle(cornerRadius: MCRadius.md))
+                    .contentShape(RoundedRectangle(cornerRadius: MCRadius.md))
             }
             .buttonStyle(.plain)
             .padding(.top, 2)
         }
-        .padding(12)
+        .padding(MCSpace.sm)
         .frame(width: 264)
-        .presentationBackground(Color.appSurface)
+        .presentationBackground(Theme.surface)
     }
 
     private var header: some View {
@@ -70,9 +72,9 @@ struct MonthYearPicker: View {
             Spacer()
 
             Text(verbatim: "\(shownYear)년")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.appPrimary)
                 .monospacedDigit()
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
 
             Spacer()
 
@@ -85,9 +87,9 @@ struct MonthYearPicker: View {
     private func yearArrow(systemImage: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(enabled ? Color.appSecondary : Color.appSecondary.opacity(0.35))
-                .frame(width: 34, height: 34)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(enabled ? Theme.textSecondary : Theme.faded)
+                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -103,19 +105,24 @@ struct MonthYearPicker: View {
             onPick(shownYear, month)
         } label: {
             Text(verbatim: "\(month)월")
-                .font(.system(size: 15, weight: isSelected ? .bold : (isTodayMonth ? .semibold : .medium)))
-                .foregroundStyle(isSelected ? Color.white : Color.appPrimary)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .fontWeight(isSelected || isTodayMonth ? .semibold : nil)
+                .monospacedDigit()
+                .mcFont(.subhead)
+                .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: MCSpace.minTap)
                 .background {
+                    // 선택한 달 = 강조색 채움, 이번 달 = 강조색 1.5pt 테두리
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(Theme.accentColor)
+                        RoundedRectangle(cornerRadius: MCRadius.sm)
+                            .fill(Theme.accent)
                     } else if isTodayMonth {
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.appSecondary, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: MCRadius.sm)
+                            .strokeBorder(Theme.accent, lineWidth: 1.5)
                     }
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(RoundedRectangle(cornerRadius: MCRadius.sm))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: "\(shownYear)년 \(month)월"))

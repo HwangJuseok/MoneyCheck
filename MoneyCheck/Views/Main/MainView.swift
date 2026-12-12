@@ -45,7 +45,7 @@ public struct MainView: View {
                         selectedDateTransactions
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
-                    // 떠 있는 버튼(높이 58 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
+                    // 떠 있는 버튼(높이 56 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
                     .padding(.bottom, 88)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -85,8 +85,8 @@ public struct MainView: View {
     }
 
     private var topAppBar: some View {
-        HStack {
-            HStack(spacing: 10) {
+        HStack(spacing: 0) {
+            HStack(spacing: MCSpace.xxs) {
                 navigationButton(systemImage: "list.bullet") {
                     isShowingList = true
                 }
@@ -95,25 +95,32 @@ public struct MainView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            HStack(spacing: 8) {
-                Button {
+            HStack(spacing: 0) {
+                monthArrow(systemImage: "chevron.left") {
                     changeMonth(by: -1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
                 }
                 .accessibilityLabel("이전 달")
 
                 Button {
                     isShowingMonthPicker = true
                 } label: {
-                    Text(monthTitle)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(minWidth: 42)
+                    HStack(spacing: MCSpace.xxs) {
+                        Text(monthTitle)
+                            .monospacedDigit()
+                            .mcFont(.title)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        // 누르면 연·월 팝업이 뜬다는 장식 표시 (읽어 주지 않음)
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minWidth: 42, minHeight: MCSpace.minTap)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("연도와 월 선택")
@@ -133,19 +140,15 @@ public struct MainView: View {
                     .presentationCompactAdaptation(.popover)
                 }
 
-                Button {
+                monthArrow(systemImage: "chevron.right") {
                     changeMonth(by: 1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
                 }
                 .accessibilityLabel("다음 달")
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            HStack(spacing: 10) {
+            HStack(spacing: MCSpace.xxs) {
                 navigationButton(systemImage: "magnifyingglass") {
                     isShowingSearch = true
                 }
@@ -154,14 +157,27 @@ public struct MainView: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     syncIndicator
-                        .offset(x: 3, y: 3)
+                        .offset(x: 1, y: 1)
                         .allowsHitTesting(false)
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        // 보이는 원의 바깥 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
+        .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.top, 6)
+        .padding(.bottom, MCSpace.xxs)
+    }
+
+    /// 이전/다음 달 화살표: 눌림 영역 44
+    private func monthArrow(systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// 동기화 상태 작은 표시 (설정 버튼 오른쪽 아래). 서버 설정 + 로그인 상태일 때만, 진행 중·오류일 때만 보입니다.
@@ -173,14 +189,15 @@ public struct MainView: View {
                 ProgressView()
                     .controlSize(.mini)
                     .frame(width: 14, height: 14)
-                    .background(Circle().fill(Color.appBackground))
+                    .background(Circle().fill(Theme.background))
                     .accessibilityLabel("동기화 중")
             case .offline, .error:
                 Image(systemName: "exclamationmark.icloud.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .frame(width: 16, height: 16)
-                    .background(Circle().fill(Color.appBackground))
+                    .background(Circle().fill(Theme.background))
                     .accessibilityLabel("동기화 안 됨")
             default:
                 EmptyView()
@@ -189,29 +206,26 @@ public struct MainView: View {
     }
 
     private var selectedDateTransactions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("선택한 날짜")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                    Text(viewModel.selectedDate.koreanDateAndWeekdayString)
-                        .font(.headline)
-                }
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                // "선택한 날짜" 머리말은 화면에서 빼고 VoiceOver 이름으로만 남긴다.
+                Text(viewModel.selectedDate.koreanDateAndWeekdayString)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
+                    .accessibilityLabel("선택한 날짜")
+                    .accessibilityValue(viewModel.selectedDate.koreanDateAndWeekdayString)
+                    .accessibilityAddTraits(.isHeader)
 
                 Spacer()
 
                 Text("\(selectedTransactions.count)건")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.gray)
+                    .monospacedDigit()
+                    .mcFont(.label)
+                    .foregroundStyle(Theme.textSecondary)
             }
 
             if selectedTransactions.isEmpty {
-                Text(emptyMessage)
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-                    .frame(maxWidth: .infinity, minHeight: 72)
+                emptyState
             } else {
                 // 바깥 화면이 스크롤되므로 목록은 모든 행을 그대로 보여 줍니다.
                 LazyVStack(spacing: 0) {
@@ -224,29 +238,53 @@ public struct MainView: View {
                         .buttonStyle(.plain)
 
                         if transaction.id != selectedTransactions.last?.id {
-                            Divider().background(Color.appDivider)
+                            // 구분선은 제목 시작 위치부터
+                            Rectangle()
+                                .fill(Theme.rule)
+                                .frame(height: 1)
+                                .padding(.leading, TransactionListRow.separatorLeadingInset)
+                                .accessibilityHidden(true)
                         }
                     }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+        .padding(.horizontal, MCSpace.screen)
+        .padding(.top, MCSpace.sm)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    /// 선택한 날짜에 내역이 없을 때: 장식 아이콘 + 기존 문구
+    private var emptyState: some View {
+        VStack(spacing: MCSpace.xs) {
+            Image(systemName: "tray")
+                .font(.title2)
+                .foregroundStyle(Theme.faded)
+                .accessibilityHidden(true)
+            Text(emptyMessage)
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 96)
+    }
+
+    /// 떠 있는 버튼: "내역 추가"가 주 동작(강조색 56), "영수증"은 보조(종이 + 1pt 선 48)
     private var floatingActions: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        HStack(alignment: .center, spacing: MCSpace.sm) {
             Button {
                 isShowingOCRImport = true
             } label: {
                 Image(systemName: "doc.text.viewfinder")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.accentColor)
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: 48, height: 48)
+                    .background(Theme.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.rule, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 6)
+                    .contentShape(Circle())
             }
             .accessibilityLabel("영수증 OCR 가져오기")
 
@@ -254,16 +292,18 @@ public struct MainView: View {
                 isShowingAddTransaction = true
             } label: {
                 Image(systemName: "pencil")
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundColor(Theme.primaryTextColor)
-                    .frame(width: 58, height: 58)
-                    .background(Color.appSurface)
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: 56, height: 56)
+                    .background(Theme.accent, in: Circle())
+                    .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 6)
+                    .contentShape(Circle())
             }
             .accessibilityLabel("내역 추가")
         }
-        .padding(.trailing, 16)
+        .padding(.trailing, MCSpace.screen)
         .padding(.bottom, 14)
     }
 
@@ -289,14 +329,10 @@ public struct MainView: View {
             .sorted { $0.date < $1.date }
     }
 
+    /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44
     private func navigationButton(systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.primary)
-                .frame(width: 38, height: 38)
-                .background(Color.appSurface)
-                .clipShape(Circle())
+            CircleIconLabel(systemImage: systemImage)
         }
     }
 
@@ -311,7 +347,7 @@ public struct MainView: View {
 
     private func jumpToToday() {
         let today = Date()
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withMCAnimation(.state) {
             viewModel.currentDate = today
             viewModel.selectedDate = today
         }
@@ -327,7 +363,7 @@ public struct MainView: View {
 
     private func changeMonth(by value: Int) {
         if let newDate = Calendar.current.date(byAdding: .month, value: value, to: viewModel.currentDate) {
-            withAnimation(.easeInOut(duration: 0.28)) {
+            withMCAnimation(.state) {
                 viewModel.currentDate = newDate
             }
         }

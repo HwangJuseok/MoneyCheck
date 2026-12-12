@@ -237,7 +237,7 @@ public struct TransactionFormView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 40)
                         .background(isSelected ? type.color : Color.clear)
-                        .foregroundColor(isSelected ? .white : .gray)
+                        .foregroundColor(isSelected ? Color.readableOn(type.color) : .gray)
                         .cornerRadius(10)
                 }
             }
@@ -269,7 +269,7 @@ public struct TransactionFormView: View {
                 } label: {
                     Image(systemName: "calculator")
                         .font(.title2)
-                        .foregroundColor(.white)
+                        .foregroundColor(Color.readableOn(selectedType.color))
                         .frame(width: 44, height: 44)
                         .background(selectedType.color)
                         .clipShape(Circle())
@@ -390,7 +390,7 @@ public struct TransactionFormView: View {
             HStack(spacing: 5) {
                 if let dotColor {
                     Circle()
-                        .fill(isSelected ? Color.white : dotColor)
+                        .fill(isSelected ? Color.readableOn(activeColor) : dotColor)
                         .frame(width: 8, height: 8)
                 }
                 Text(title)
@@ -399,7 +399,7 @@ public struct TransactionFormView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .foregroundColor(isSelected ? .white : .gray)
+            .foregroundColor(isSelected ? Color.readableOn(activeColor) : .gray)
             .background(
                 Capsule()
                     .fill(isSelected ? activeColor : Color.appBackground.opacity(0.6))
@@ -588,7 +588,7 @@ public struct TransactionFormView: View {
             Text(transactionToEdit == nil && ocrItem == nil ? "저장하기" : "수정 완료")
                 .font(.headline)
                 .fontWeight(.bold)
-                .foregroundColor(.white)
+                .foregroundColor(Color.readableOn(amount > 0 ? selectedType.color : Color.gray))
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
                 .background(amount > 0 ? selectedType.color : Color.gray)

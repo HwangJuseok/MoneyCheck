@@ -12,16 +12,20 @@ public struct DetailHeader: View {
     public var body: some View {
         HStack(spacing: 0) {
             CircularBackButton(action: action)
-            Spacer()
+            Spacer(minLength: MCSpace.xs)
             Text(title)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(Theme.primaryTextColor)
-            Spacer()
-            Color.clear.frame(width: 44, height: 44)
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: MCSpace.xs)
+            Color.clear.frame(width: MCSpace.minTap, height: MCSpace.minTap)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .background(Theme.backgroundColor)
+        // 보이는 원의 왼쪽 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
+        .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.top, MCSpace.xs)
+        .padding(.bottom, MCSpace.sm)
+        .background(Theme.background)
     }
 }

@@ -4,24 +4,21 @@ public struct CustomCalendarView: View {
     @Bindable var viewModel: BudgetViewModel
 
     private let sundayFirstWeekdays = ["일", "월", "화", "수", "목", "금", "토"]
-    let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-
-    // 주말 날짜 색 (현재 달 날짜에만 은은하게 적용)
-    private static let sundayColor = Color(red: 0.90, green: 0.30, blue: 0.30)
-    private static let saturdayColor = Color(red: 0.30, green: 0.50, blue: 0.90)
 
     public init(viewModel: BudgetViewModel) {
         self.viewModel = viewModel
     }
 
     public var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 0) {
             weekdayHeader
             calendarGrid
         }
         .padding(.vertical, 2)
-        .padding(.horizontal, 12)
-        .animation(.easeInOut(duration: 0.28), value: viewModel.currentDate)
+        .padding(.horizontal, MCSpace.sm)
+        // 칸 폭이 정해져 있어 아주 큰 글자에서는 달력만 이 크기에서 멈춘다.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .mcAnimation(.state, value: viewModel.currentDate)
     }
 
     private var startWeekday: Int {
@@ -32,27 +29,41 @@ public struct CustomCalendarView: View {
         HStack(spacing: 0) {
             ForEach(weekdays, id: \.self) { day in
                 Text(day)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(headerColor(for: day))
+                    .mcFont(.caption)
+                    .foregroundStyle(headerColor(for: day))
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, 4)
-        .padding(.bottom, 8)
-        .padding(.horizontal, 8)
+        .padding(.top, MCSpace.xxs)
+        .padding(.bottom, MCSpace.xs)
     }
 
     private var calendarGrid: some View {
         // 화면에 보이는 42일의 일별 합계를 한 번만 계산합니다. (결제수단 필터 적용)
         let dates = viewModel.currentDate.generateCalendarDates(startingWeekday: startWeekday)
         let totals = viewModel.dailyTotals(in: dates, scope: .filtered)
+        let weeks = stride(from: 0, to: dates.count, by: 7).map { start in
+            Array(dates[start..<min(start + 7, dates.count)])
+        }
 
-        return LazyVGrid(columns: columns, spacing: 0) {
-            ForEach(dates, id: \.self) { date in
-                calendarCell(for: date, total: totals[date.startOfDay])
-                    .onTapGesture {
-                        select(date)
+        // 주(행) 사이에 1pt 선
+        return VStack(spacing: 0) {
+            ForEach(weeks.indices, id: \.self) { index in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Theme.rule)
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                }
+                HStack(spacing: 0) {
+                    ForEach(weeks[index], id: \.self) { date in
+                        calendarCell(for: date, total: totals[date.startOfDay])
+                            .frame(maxWidth: .infinity)
+                            .onTapGesture {
+                                select(date)
+                            }
                     }
+                }
             }
         }
         .id(viewModel.currentDate.yearMonthString)
@@ -82,15 +93,15 @@ public struct CustomCalendarView: View {
 
     private func headerColor(for weekdaySymbol: String) -> Color {
         switch weekdaySymbol {
-        case "일": return Self.sundayColor.opacity(0.8)
-        case "토": return Self.saturdayColor.opacity(0.8)
-        default: return .appSecondary
+        case "일": return Theme.sunday
+        case "토": return Theme.saturday
+        default: return Theme.textSecondary
         }
     }
 
     private func moveMonth(by value: Int) {
         guard let newMonth = Calendar.current.date(byAdding: .month, value: value, to: viewModel.currentDate) else { return }
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withMCAnimation(.state) {
             viewModel.currentDate = newMonth
         }
     }
@@ -99,18 +110,19 @@ public struct CustomCalendarView: View {
         viewModel.selectedDate = date
         // 이전/다음 달 날짜를 누르면 그 달로 이동합니다.
         if !Calendar.current.isDate(date, equalTo: viewModel.currentDate, toGranularity: .month) {
-            withAnimation(.easeInOut(duration: 0.28)) {
+            withMCAnimation(.state) {
                 viewModel.currentDate = date
             }
         }
     }
 
-    private func dayNumberColor(for date: Date, isCurrentMonth: Bool) -> Color {
-        guard isCurrentMonth else { return Color.secondary.opacity(0.35) }
+    private func dayNumberColor(for date: Date, isCurrentMonth: Bool, isSelected: Bool) -> Color {
+        if isSelected { return Theme.background }
+        guard isCurrentMonth else { return Theme.faded }
         switch Calendar.current.component(.weekday, from: date) {
-        case 1: return Self.sundayColor
-        case 7: return Self.saturdayColor
-        default: return .primary
+        case 1: return Theme.sunday
+        case 7: return Theme.saturday
+        default: return Theme.text
         }
     }
 
@@ -123,48 +135,47 @@ public struct CustomCalendarView: View {
         let incomeSum = total?.income ?? 0
         let expenseSum = total?.expense ?? 0
 
-        VStack(spacing: 2) {
-            ZStack {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.appSurface)
-                        .frame(width: 36, height: 34)
-                } else if isToday {
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.appSecondary, lineWidth: 1)
-                        .frame(width: 36, height: 34)
+        VStack(spacing: 1) {
+            Text("\(date.day)")
+                .fontWeight(isSelected || isToday ? .semibold : nil)
+                .monospacedDigit()
+                .mcFont(.body)
+                .foregroundStyle(dayNumberColor(for: date, isCurrentMonth: isCurrentMonth, isSelected: isSelected))
+                .frame(minWidth: 36, minHeight: 32)
+                .background {
+                    // 선택 = 먹색 채움 + 종이색 글자, 오늘 = 강조색 1.5pt 테두리
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: MCRadius.sm)
+                            .fill(Theme.text)
+                    } else if isToday {
+                        RoundedRectangle(cornerRadius: MCRadius.sm)
+                            .strokeBorder(Theme.accent, lineWidth: 1.5)
+                    }
                 }
 
-                Text("\(date.day)")
-                    .font(.system(size: 16, weight: isSelected || isToday ? .semibold : .regular))
-                    .foregroundColor(dayNumberColor(for: date, isCurrentMonth: isCurrentMonth))
-            }
-            .frame(height: 32)
-
-            VStack(spacing: 2) {
-                if incomeSum > 0 {
-                    Text("+\(formatCompact(incomeSum))")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(TransactionType.income.color.opacity(isCurrentMonth ? 1 : 0.4))
-                        .lineLimit(1)
-                } else {
-                    Spacer().frame(height: 10)
-                }
-
-                if expenseSum > 0 {
-                    Text("-\(formatCompact(expenseSum))")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(TransactionType.expense.color.opacity(isCurrentMonth ? 1 : 0.4))
-                        .lineLimit(1)
-                } else {
-                    Spacer().frame(height: 10)
-                }
-            }
-            .frame(height: 18)
+            amountLine(
+                incomeSum > 0 ? "+\(formatCompact(incomeSum))" : nil,
+                color: isCurrentMonth ? Theme.income : Theme.faded
+            )
+            amountLine(
+                expenseSum > 0 ? "-\(formatCompact(expenseSum))" : nil,
+                color: isCurrentMonth ? Theme.expense : Theme.faded
+            )
         }
-        .frame(height: 52)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .background(Color.clear)
+    }
+
+    /// 달력 칸 금액 한 줄. 금액이 없어도 같은 높이의 빈 줄을 두어 칸 높이가 고르게 한다.
+    private func amountLine(_ text: String?, color: Color) -> some View {
+        Text(text ?? " ")
+            .mcFont(.micro)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .opacity(text == nil ? 0 : 1)
+            .accessibilityHidden(text == nil)
     }
 
     // MARK: - Compact number formatting

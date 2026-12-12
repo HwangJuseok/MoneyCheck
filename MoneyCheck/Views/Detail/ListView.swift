@@ -166,20 +166,35 @@ public struct TransactionListRow: View {
     /// 사용자 카테고리·결제수단을 표시하려면 전달합니다. nil이면 기본 카테고리만 표시합니다.
     var viewModel: BudgetViewModel?
 
+    /// 행 좌우 안쪽 여백
+    public static let horizontalPadding: CGFloat = MCSpace.sm
+    /// 카테고리 원 지름
+    public static let iconSize: CGFloat = 44
+    /// 원과 제목 사이 간격
+    public static let iconSpacing: CGFloat = MCSpace.sm
+    /// 행 사이 구분선을 제목 시작 위치에 맞출 때의 왼쪽 들여쓰기 (List 밖에서 직접 그릴 때)
+    public static let separatorLeadingInset: CGFloat = horizontalPadding + iconSize + iconSpacing
+
     public init(transaction: Transaction, viewModel: BudgetViewModel? = nil) {
         self.transaction = transaction
         self.viewModel = viewModel
     }
 
     public var body: some View {
-        HStack(spacing: 12) {
-            ResolvedCategoryIcon(category: category, size: 44)
+        HStack(spacing: Self.iconSpacing) {
+            ResolvedCategoryIcon(category: category, size: Self.iconSize)
             titleColumn
-            Spacer()
+                // List 안에서는 구분선이 제목 시작 위치부터 그려집니다.
+                .alignmentGuide(.listRowSeparatorLeading) { dimensions in
+                    dimensions[.leading]
+                }
+            Spacer(minLength: MCSpace.xs)
             amountColumn
+                .layoutPriority(1)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 12)
+        .padding(.vertical, MCSpace.xs)
+        .padding(.horizontal, Self.horizontalPadding)
+        .frame(minHeight: 56)
         .background(Color.clear)
         .contentShape(Rectangle())
     }
@@ -198,20 +213,19 @@ public struct TransactionListRow: View {
     }
 
     private var titleColumn: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: MCSpace.xxs) {
             HStack(spacing: 6) {
                 Text(category.name)
-                    .font(.subheadline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
+                    .mcFont(.bodyStrong)
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
 
                 if transaction.isRecurring {
-                    badge("반복", color: .emerald)
+                    badge("반복", color: Theme.recurring)
                 }
 
                 if transaction.type == .fixedExpense {
-                    badge("고정", color: TransactionType.fixedExpense.color)
+                    badge("고정", color: Theme.fixed)
                 }
             }
 
@@ -221,23 +235,26 @@ public struct TransactionListRow: View {
                 }
 
                 Text(transaction.memo.isEmpty ? "메모 없음" : transaction.memo)
-                    .font(.caption)
-                    .foregroundColor(.gray)
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
         }
     }
 
     private var amountColumn: some View {
-        VStack(alignment: .trailing, spacing: 4) {
+        VStack(alignment: .trailing, spacing: MCSpace.xxs) {
             Text(amountText)
-                .font(.subheadline)
-                .fontWeight(.bold)
-                .foregroundColor(transaction.type.color)
+                .monospacedDigit()
+                .mcFont(.bodyStrong)
+                .foregroundStyle(transaction.type.color)
+                .lineLimit(1)
 
             Text(transaction.date.shortMonthDayString)
-                .font(.system(size: 10))
-                .foregroundColor(.gray)
+                .monospacedDigit()
+                .mcFont(.micro)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
         }
     }
 
@@ -246,14 +263,16 @@ public struct TransactionListRow: View {
         return "\(sign)\(Int(transaction.amount).formatted())원"
     }
 
+    /// 상태 배지: micro(11pt 이상), 반경 4, 같은 색 12% 바탕
     private func badge(_ title: String, color: Color) -> some View {
         Text(title)
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundColor(color)
-            .padding(.horizontal, 4)
+            .mcFont(.micro)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(color.opacity(0.12))
-            .cornerRadius(4)
+            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: MCRadius.xs))
+            .fixedSize()
     }
 
     private func paymentSourceBadge(_ source: PaymentSource) -> some View {
@@ -262,16 +281,13 @@ public struct TransactionListRow: View {
                 .fill(source.color)
                 .frame(width: 6, height: 6)
             Text(source.name)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.appSecondary)
+                .mcFont(.micro)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 1)
-        .background(
-            Capsule()
-                .fill(source.color.opacity(0.14))
-        )
+        .background(source.color.opacity(0.14), in: RoundedRectangle(cornerRadius: MCRadius.xs))
         .fixedSize()
     }
 }
@@ -280,7 +296,7 @@ public struct TransactionListRow: View {
 public struct ResolvedCategoryIcon: View {
     let category: ResolvedCategory
     let size: CGFloat
-    /// true면 카테고리 색으로 채운 원 + 흰색 아이콘 (선택 상태)
+    /// true면 카테고리 색으로 채운 원 + 대비 높은 글자색 아이콘 (선택 상태)
     let isSelected: Bool
 
     public init(category: ResolvedCategory, size: CGFloat = 44, isSelected: Bool = false) {
@@ -306,9 +322,12 @@ public struct ResolvedCategoryIcon: View {
                     .fill(isSelected ? category.color : category.color.opacity(0.12))
                     .frame(width: size, height: size)
 
+                // 원 크기에 맞춰 그리는 장식 아이콘 (원이 고정 크기라 글자 크기를 따르지 않음)
                 Image(systemName: category.iconName)
-                    .font(.system(size: size * 0.42))
-                    .foregroundColor(isSelected ? .white : category.color)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size * 0.45, height: size * 0.45)
+                    .foregroundStyle(isSelected ? Color.readableOn(category.color) : category.color)
             }
         }
     }
