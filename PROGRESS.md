@@ -6,7 +6,7 @@
 - **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 642, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
+- 테스트 기준: 웹 647, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
 - 작업 환경(2026-12-12 확인): 이제 **Mac**(Xcode 26.3, 시뮬레이터 있음, Node 26)에서 작업합니다. 로컬 iOS 빌드·시뮬레이터 스크린샷이 가능해졌습니다. 이 Mac에는 `gh`가 없고 `node_modules`도 아직 설치 전입니다(`npm ci` 필요). 아래 PowerShell 안내는 예전 Windows 기준입니다.
 
 ### 새 작업 시작하는 법
@@ -26,11 +26,16 @@
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
 - [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023 성공(Swift 경고 0, 2026-12-12 확인)
 
+### ✅ 2026-12-12 추가 작업 (사용자 '다 해줘')
+- [x] 크론 밀림 보완(feature/cron-rotation, DB 변경 없음): `mc_suspended_due`에 후보 200명 요청 → crypto 난수로 섞어 20명 처리. `due`=받은 후보 수, 처리 안 한 후보는 skipped. 웹 647(+5)·lint·tsc·빌드 통과. implementer 구현, 메인 검토.
+- [x] 데모 데이터: 월세를 사용자 카테고리 '주거'로(`web/src/data/demo.ts`). 웹 시안·백업 다시 생성, iOS 2·4번 재촬영.
+- [x] 외부 설정 클릭 안내: 이미 `docs/launch-checklist.md` 1~3장에 단계별로 있음 → 지난 현황 문구만 갱신.
+
 ### ✅ 시뮬레이터 최종 스크린샷 (2026-12-12)
 사용자 선택(DECISIONS.md 2026-12-12): 다음 작업 = 시뮬레이터 최종 스크린샷, 문의 이메일 = 아직 없음(유지). 이미 물었으니 다시 묻지 않습니다.
 - [x] S0 Mac 환경 점검(2026-12-12): npm ci(웹·DB), 웹 642·lint·tsc·빌드 통과, DB 119 통과, 로컬 iOS 시뮬레이터 빌드 성공(Swift 경고 0, 나온 경고 2개는 ONLY_ACTIVE_ARCH·AppIntents 메타데이터 안내뿐). 명령: `xcodebuild -project MoneyCheck.xcodeproj -target MoneyCheck -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SYMROOT=<임시> OBJROOT=<임시> build`
 - [x] S1 데모 자료(2026-12-12): `npx playwright install chromium` 후 shots:store 성공 → 임시 폴더 `ios-inputs/MoneyCheck-Demo-Backup.json`(거래 25건). 가상 상호 영수증 `receipt-fictional.jpg`(하루베이커리 카페 14,500원, 사업자번호 000-00-00000) 별도 생성(스크립트는 저장소 밖 임시 폴더).
-- [x] S2·S3·S4(iPhone) 2026-12-12: 백업 복원 성공(로그인 안 함, 전체 교체), 1~5번 촬영 → 임시 폴더 `final/iphone-6.9-0N-*.jpg`(1320×2868, 알파 없음). 메모: Simulator 창이 전체 화면 앱 Space 밖에 있으면 끌기 불가 → 사용자가 일반 데스크톱으로 전환. 영수증 한 장 사진은 기기 안 인식이 줄마다 잡아 부적합 → 가상 상호 "카드 이용내역" 화면 이미지(합계 줄 없음)로 3번 촬영. 2번은 맨 위(금액·식비·신용카드, 메모는 화면 아래라 안 보임). 4번은 월세가 '기타'라 회색 67%.
+- [x] S2·S3·S4(iPhone) 2026-12-12: 백업 복원 성공(로그인 안 함, 전체 교체), 1~5번 촬영 → 임시 폴더 `final/iphone-6.9-0N-*.jpg`(1320×2868, 알파 없음). 메모: Simulator 창이 전체 화면 앱 Space 밖에 있으면 끌기 불가 → 사용자가 일반 데스크톱으로 전환. 영수증 한 장 사진은 기기 안 인식이 줄마다 잡아 부적합 → 가상 상호 "카드 이용내역" 화면 이미지(합계 줄 없음)로 3번 촬영. 2번은 맨 위(금액·식비·신용카드, 메모는 화면 아래라 안 보임). 4번은 처음엔 월세가 '기타'라 회색 67% → 데모에 사용자 카테고리 '주거'(house.fill, #4B7BEC)를 넣고 2·4번을 iPhone·iPad 다시 촬영(2번 카테고리 칸에 '주거'가 보임).
 - [x] S4(iPad) 2026-12-12: 같은 순서로 1~5번(2064×2752, 알파 없음). iPad는 시뮬레이터 설정 → 멀티태스킹 및 제스처 → 전체 화면 앱으로 바꿔 창 크기 조절 표시를 없앰.
 - [x] 결과물: `~/Desktop/MoneyCheck-App-Store-스크린샷-2026-12/`(jpg 10장 + ios-inputs/ 백업 JSON·card-list-store.png). 재현용으로 `shots:store`가 가상 상호 카드 내역 이미지(`STORE_IMAGES`)를 만들도록 바꿈(평가용 `IMAGES`에는 안 넣음: ocr-eval·model-benchmark가 전부 돎). docs/store-screenshots.md 3장에 맥에서 확인한 방법 반영.
 - [ ] S3 백업 넣기: 파일 앱 로컬 저장소(`xcrun simctl get_app_container booted com.apple.DocumentsApp groups`의 `group.com.apple.FileProvider.LocalStorage/File Provider Storage/`)에 JSON 복사 → 앱 설정 → 보안 및 백업 → 데이터 복원(로그인 안 한 상태). 화면 조작은 computer-use 스킬(Simulator 앱 승인 필요). 복원 화면은 `MoneyCheck/Views/Detail/SettingsManagementViews.swift`.
@@ -46,7 +51,7 @@
 4. **[사용자, 외부 설정]** `docs/launch-checklist.md` 순서대로: Google OAuth 앱 게시·도메인 확인, Resend 도메인(보호자 확인 메일), Apple Developer 가입(유료), Supabase Pro 전환 검토.
 5. **[Apple Developer 가입 뒤]** SETUP.md 13-5로 Apple 로그인 켜기(+ 7일 정지 만료 삭제 크론에서 Apple 토큰 해지가 빠져 있으니 함께 보완), TestFlight, 맥 시뮬레이터에서 최종 스크린샷(`docs/store-screenshots.md`), App Store 제출(`docs/app-store-submission.md`).
 6. **[나중, 사용자 결정 필요]** 결제 켜기: `docs/SUBSCRIPTION_PLAN.md`, `docs/payments-setup.md`. 가격(4,900원/49,000원)·한도(30/200장) 사용자 확정 필요.
-7. **[알려진 작은 빈틈]** (정지 중 직접 API 호출은 0008로 해결) 크론은 한 번에 20명이라 계속 실패하는 계정이 쌓이면 뒤가 밀림. 처리방침·약관·보호자 동의 방식 전문가 검토. 실기기 확인(SwiftData 마이그레이션, 아이폰 Google 로그인, 아이폰↔웹 동기화). Supabase 공개 키 저장소 커밋 여부 결정.
+7. **[알려진 작은 빈틈]** (정지 중 직접 API 호출은 0008로, 크론 밀림은 2026-12-12 후보 200명 무작위 섞기로 해결. 계속 실패하는 계정이 200명을 넘으면 여전히 밀림 — SQL 변경 필요, 지금 규모에선 비현실적) 처리방침·약관·보호자 동의 방식 전문가 검토. 실기기 확인(SwiftData 마이그레이션, 아이폰 Google 로그인, 아이폰↔웹 동기화). Supabase 공개 키 저장소 커밋 여부 결정.
 8. README 숫자(테스트 수 등)를 바꾸면 프로필 저장소 HwangJuseok/HwangJuseok 카드(`scripts/build_assets.py`)도 고쳐야 한다고 사용자에게 알립니다. 2026-12-09(웹 587→630, DB 96→109)와 2026-12-11(웹 630→642, DB 109→119) 변경은 이미 알렸습니다.
 
 참고 문서: 설정 전체 `SETUP.md`, 동기화·서버 계약 `docs/SYNC_CONTRACT.md`, 나이 확인 `docs/CHILD_CONSENT_PLAN.md`·`docs/AGE_SUSPENSION_PLAN.md`, 결정 기록 `DECISIONS.md`. 스크린샷 시안은 임시 폴더라 지워질 수 있으니 필요하면 `SHOTS_DIR=<폴더> npm run shots:store`로 다시 만듭니다.

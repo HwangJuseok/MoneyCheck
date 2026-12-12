@@ -4,12 +4,15 @@ import { DELETE_CREATED_ROWS, OWNER_DELETES_HOUSEHOLD } from './accountConfig'
 import {
   createPurgeSuspendedHandler,
   PURGE_BATCH_LIMIT,
+  PURGE_CANDIDATE_LIMIT,
   purgeSuspendedAccount,
   secretMatches,
+  shuffled,
   type PurgeAdminClient,
 } from './suspendPurge'
 
 type Rpc = { data: unknown; error: unknown }
+type PurgeBody = { ok: boolean; due: number; purged: number; skipped: number; failed: number }
 
 interface FakeOptions {
   due?: () => Promise<Rpc>
@@ -22,6 +25,20 @@ interface FakeOptions {
 }
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `user-${i + 1}`)
+
+/** Random source that makes the Fisher–Yates shuffle keep the order (j = i every step). */
+const keepOrder = () => 1 - Number.EPSILON
+/** Deterministic PRNG (mulberry32) for the varying-order tests. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
 function fakeAdmin(opts: FakeOptions = {}) {
   const order: string[] = []
@@ -133,7 +150,8 @@ describe('purgeSuspendedAccount', () => {
 
 describe('cron purge-suspended', () => {
   const setup = (admin = fakeAdmin(), over: Partial<Parameters<typeof createPurgeSuspendedHandler>[0]> = {}) => ({
-    handler: createPurgeSuspendedHandler({ getServiceClient: () => admin.client, cronSecret: () => SECRET, ...over }),
+    // keepOrder by default so the order assertions below see the SQL order; shuffle tests override it.
+    handler: createPurgeSuspendedHandler({ getServiceClient: () => admin.client, cronSecret: () => SECRET, random: keepOrder, ...over }),
     ...admin,
   })
 
@@ -209,7 +227,7 @@ describe('cron purge-suspended', () => {
     const res = await setup(admin).handler(get())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, due: 2, purged: 2, skipped: 0, failed: 0 })
-    expect(admin.rpc).toHaveBeenCalledWith('mc_suspended_due', { p_limit: PURGE_BATCH_LIMIT })
+    expect(admin.rpc).toHaveBeenCalledWith('mc_suspended_due', { p_limit: PURGE_CANDIDATE_LIMIT })
     expect(admin.order).toEqual(['mc_suspended_due', 'purge:user-1', 'deleteUser:user-1', 'purge:user-2', 'deleteUser:user-2'])
     expect(logged()).not.toContain('user-')
   })
@@ -239,11 +257,94 @@ describe('cron purge-suspended', () => {
     expect(logged()).not.toContain('user-')
   })
 
-  it('handles at most 20 users per run even if more come back', async () => {
+  it('asks mc_suspended_due for 200 candidates (overridable with candidateLimit)', async () => {
+    expect(PURGE_CANDIDATE_LIMIT).toBe(200)
+    expect(PURGE_BATCH_LIMIT).toBe(20)
+    const a = setup()
+    await a.handler(get())
+    expect(a.rpc).toHaveBeenCalledWith('mc_suspended_due', { p_limit: 200 })
+    const b = setup(fakeAdmin(), { candidateLimit: 50 })
+    await b.handler(get())
+    expect(b.rpc).toHaveBeenCalledWith('mc_suspended_due', { p_limit: 50 })
+  })
+
+  it('handles at most 20 users per run out of 25 candidates; the rest count as skipped', async () => {
     const admin = fakeAdmin({ due: async () => ({ data: { user_ids: [...ids(25), 7, null] }, error: null }) })
-    const res = await setup(admin).handler(get())
-    expect(await res.json()).toEqual({ ok: true, due: 20, purged: 20, skipped: 0, failed: 0 })
+    const res = await setup(admin, { random: seeded(1) }).handler(get())
+    const body = (await res.json()) as PurgeBody
+    expect(body).toEqual({ ok: true, due: 25, purged: 20, skipped: 5, failed: 0 })
+    expect(body.purged + body.skipped + body.failed).toBe(body.due)
+    expect(admin.rpc.mock.calls.filter((c) => c[0] === 'mc_suspended_purge')).toHaveLength(20)
     expect(admin.deleteUser).toHaveBeenCalledTimes(20)
+    // Each attempted user is a distinct candidate.
+    const attempted = admin.deleteUser.mock.calls.map((c) => c[0])
+    expect(new Set(attempted).size).toBe(20)
+    expect(attempted.every((id) => ids(25).includes(id))).toBe(true)
+    expect(logged()).not.toContain('user-')
+  })
+
+  it('keeps at most candidateLimit candidates even if the database returns more', async () => {
+    const admin = fakeAdmin({ due: async () => ({ data: { user_ids: ids(250) }, error: null }) })
+    const res = await setup(admin).handler(get())
+    expect(await res.json()).toEqual({ ok: true, due: 200, purged: 20, skipped: 180, failed: 0 })
+    const small = fakeAdmin({ due: async () => ({ data: { user_ids: ids(30) }, error: null }) })
+    const r2 = await setup(small, { candidateLimit: 10, batchLimit: 4 }).handler(get())
+    expect(await r2.json()).toEqual({ ok: true, due: 10, purged: 4, skipped: 6, failed: 0 })
+    expect(small.deleteUser.mock.calls.map((c) => c[0])).toEqual(['user-1', 'user-2', 'user-3', 'user-4'])
+  })
+
+  it('works with the default (crypto) random source', async () => {
+    const admin = fakeAdmin({ due: async () => ({ data: { user_ids: ids(25) }, error: null }) })
+    const handler = createPurgeSuspendedHandler({ getServiceClient: () => admin.client, cronSecret: () => SECRET })
+    const body = (await (await handler(get())).json()) as PurgeBody
+    expect(body).toEqual({ ok: true, due: 25, purged: 20, skipped: 5, failed: 0 })
+    expect(new Set(admin.deleteUser.mock.calls.map((c) => c[0])).size).toBe(20)
+  })
+
+  it('regression: users that always fail at the head of the due order do not starve the rest', async () => {
+    // user-1..20 come first in SQL order and always fail (their rows stay, so they are due every run);
+    // user-21..25 would succeed. Purged users leave the due list.
+    const failing = Object.fromEntries(ids(20).map((id) => [id, async () => ({ data: null, error: { code: 'P0001', message: 'secret' } })]))
+    const run = async (remaining: string[], random: () => number) => {
+      const admin = fakeAdmin({ due: async () => ({ data: { user_ids: [...remaining] }, error: null }), purge: failing })
+      const body = (await (await setup(admin, { random }).handler(get())).json()) as PurgeBody
+      expect(body.purged + body.skipped + body.failed).toBe(body.due)
+      const deleted = admin.deleteUser.mock.calls.map((c) => c[0])
+      return { body, remaining: remaining.filter((id) => !deleted.includes(id)) }
+    }
+
+    // Old behaviour (SQL order, first 20 only): the later users are never reached.
+    let state = ids(25)
+    for (let i = 0; i < 3; i++) {
+      const r = await run(state, keepOrder)
+      expect(r.body).toEqual({ ok: true, due: 25, purged: 0, skipped: 5, failed: 20 })
+      state = r.remaining
+    }
+    expect(state).toEqual(ids(25))
+
+    // A single shuffled run (random = 0 moves the tail to the front) already reaches later users.
+    const once = await run(ids(25), () => 0)
+    expect(once.body.purged).toBeGreaterThan(0)
+
+    // A few runs with a deterministic but varying random source purge every later user.
+    const random = seeded(42)
+    state = ids(25)
+    for (let i = 0; i < 10 && state.length > 20; i++) state = (await run(state, random)).remaining
+    expect(state).toEqual(ids(20))
+    expect(logged()).not.toContain('user-')
+    expect(logged()).not.toContain('secret')
+  })
+
+  it('shuffled: a permutation; keeps order with keepOrder; never throws on odd random values', () => {
+    const items = ids(10)
+    const out = shuffled(items, seeded(7))
+    expect([...out].sort()).toEqual([...items].sort())
+    expect(items).toEqual(ids(10))
+    expect(shuffled(items, keepOrder)).toEqual(items)
+    for (const odd of [() => 1, () => -1, () => NaN, () => Infinity]) {
+      expect([...shuffled(items, odd)].sort()).toEqual([...items].sort())
+    }
+    expect(shuffled([], seeded(1))).toEqual([])
   })
 
   it('stops starting new users after 45 s; the rest count as skipped', async () => {

@@ -5,12 +5,18 @@
 // mc_suspended_purge). Logs and responses carry only counts and short codes: never user ids, secrets or
 // database messages.
 
-import { timingSafeEqual } from 'node:crypto'
+import { randomInt, timingSafeEqual } from 'node:crypto'
 import { DELETE_CREATED_ROWS, OWNER_DELETES_HOUSEHOLD } from './accountConfig.js'
 import { bearerToken, json } from './ocrCore.js'
 
 /** Users handled per run, and the run stops starting new users after this long (function limit 60 s). */
 export const PURGE_BATCH_LIMIT = 20
+/**
+ * Candidates asked from mc_suspended_due per run (its p_limit; the SQL clamps it to 1..1000). The run shuffles
+ * them and handles PURGE_BATCH_LIMIT, so users that keep failing at the head of the due order (delete_after,
+ * user_id) cannot block everyone behind them forever.
+ */
+export const PURGE_CANDIDATE_LIMIT = 200
 export const PURGE_TIME_BUDGET_MS = 45_000
 /** CRON_SECRET shorter than this counts as not configured. */
 export const CRON_SECRET_MIN_LENGTH = 16
@@ -102,8 +108,13 @@ export interface PurgeCronDeps {
   cronSecret(): string | undefined
   /** Clock for the time budget (ms). */
   now?: () => number
+  /** Users handled per run (default PURGE_BATCH_LIMIT). */
   batchLimit?: number
+  /** Candidates asked from mc_suspended_due (default PURGE_CANDIDATE_LIMIT). */
+  candidateLimit?: number
   timeBudgetMs?: number
+  /** Uniform random number in [0, 1) for the shuffle (default: node:crypto). */
+  random?: () => number
 }
 
 const MESSAGES = {
@@ -131,9 +142,25 @@ function dueIds(data: unknown, limit: number): string[] | null {
   return data.user_ids.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, limit)
 }
 
+const RANDOM_RANGE = 2 ** 32
+const cryptoRandom = (): number => randomInt(RANDOM_RANGE) / RANDOM_RANGE
+
+/** Fisher–Yates shuffle into a new array. Out-of-range random values are clamped, never thrown. */
+export function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const r = random()
+    const j = Math.min(i, Math.max(0, Math.floor((Number.isFinite(r) ? r : 0) * (i + 1))))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
 export function createPurgeSuspendedHandler(deps: PurgeCronDeps): (request: Request) => Promise<Response> {
   const now = deps.now ?? Date.now
   const batchLimit = deps.batchLimit ?? PURGE_BATCH_LIMIT
+  const candidateLimit = deps.candidateLimit ?? PURGE_CANDIDATE_LIMIT
+  const random = deps.random ?? cryptoRandom
   const timeBudgetMs = deps.timeBudgetMs ?? PURGE_TIME_BUDGET_MS
   const tag = 'purge-suspended'
 
@@ -168,12 +195,12 @@ export function createPurgeSuspendedHandler(deps: PurgeCronDeps): (request: Requ
 
     let ids: string[]
     try {
-      const { data, error } = await client.rpc('mc_suspended_due', { p_limit: batchLimit })
+      const { data, error } = await client.rpc('mc_suspended_due', { p_limit: candidateLimit })
       if (error) {
         console.warn(`[${tag}] mc_suspended_due failed`, codeOf(error))
         return isMissingFunction(error) ? errorBody(503, MESSAGES.unavailable, 'purge_unavailable') : errorBody(500, MESSAGES.failed, 'purge_failed')
       }
-      const parsed = dueIds(data, batchLimit)
+      const parsed = dueIds(data, candidateLimit)
       if (!parsed) {
         console.warn(`[${tag}] mc_suspended_due returned an unexpected shape`)
         return errorBody(500, MESSAGES.failed, 'purge_failed')
@@ -184,11 +211,14 @@ export function createPurgeSuspendedHandler(deps: PurgeCronDeps): (request: Requ
       return errorBody(500, MESSAGES.failed, 'purge_failed')
     }
 
+    // `due` is the number of candidates returned (at most candidateLimit, not every due user). A random
+    // batchLimit of them is handled this run; the rest count as skipped and are candidates again next run.
+    const batch = shuffled(ids, random).slice(0, batchLimit)
     let purged = 0
     let skipped = 0
     let failed = 0
     let reached = 0
-    for (const id of ids) {
+    for (const id of batch) {
       if (now() - started >= timeBudgetMs) {
         console.warn(`[${tag}] time budget reached; the rest waits for the next run`)
         break
@@ -199,7 +229,8 @@ export function createPurgeSuspendedHandler(deps: PurgeCronDeps): (request: Requ
       else if (outcome.status === 'kept') skipped += 1
       else failed += 1
     }
-    // Users not started because of the time budget count as skipped (they are due again next run).
+    // Users not picked for this batch or not started because of the time budget count as skipped
+    // (they are due again next run), so purged + skipped + failed === due.
     skipped += ids.length - reached
 
     console.info(`[${tag}] done`, { due: ids.length, purged, skipped, failed })

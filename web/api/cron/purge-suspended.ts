@@ -1,6 +1,7 @@
 // GET /api/cron/purge-suspended — Vercel Cron (web/vercel.json, daily 18:00 UTC = 03:00 KST).
 // Removes accounts whose 7-day age suspension ran out: mc_suspended_due → per user mc_suspended_purge →
-// auth.admin.deleteUser. Up to 20 users per run, stops starting new ones after 45 s.
+// auth.admin.deleteUser. Asks for up to 200 due candidates, shuffles them and handles up to 20 per run
+// (so users that keep failing cannot block the rest), stops starting new ones after 45 s.
 // Logic and tests: ../_lib/suspendPurge.ts (docs/AGE_SUSPENSION_PLAN.md §2-2).
 //
 // Env (server only, Vercel → Settings → Environment Variables):

@@ -52,7 +52,7 @@
 | `not_existing` | 현행 삭제 → 403 + `accountDeleted:true` |
 | 함수 없음(PGRST202) | 503 `claim_unavailable`, **삭제하지 않음** |
 
-**`GET /api/cron/purge-suspended`** (web/api/cron/purge-suspended.ts, 로직 web/api/_lib/suspendPurge.ts): `CRON_SECRET` 없거나 16자 미만 → 503 `cron_unconfigured` / `Authorization: Bearer <CRON_SECRET>` 불일치(timing-safe) → 401 / 0007 없음 → 503 `purge_unavailable` / 정상 → 200 `{ok:true, due, purged, skipped, failed}`(id는 본문·로그에 넣지 않음). 한 번에 20명, 45초에서 멈춤. 각 사용자: `mc_suspended_purge` → purged면 `auth.admin.deleteUser`.
+**`GET /api/cron/purge-suspended`** (web/api/cron/purge-suspended.ts, 로직 web/api/_lib/suspendPurge.ts): `CRON_SECRET` 없거나 16자 미만 → 503 `cron_unconfigured` / `Authorization: Bearer <CRON_SECRET>` 불일치(timing-safe) → 401 / 0007 없음 → 503 `purge_unavailable` / 정상 → 200 `{ok:true, due, purged, skipped, failed}`(id는 본문·로그에 넣지 않음). 후보를 최대 200명(`p_limit`) 받아 무작위로 섞은 뒤 한 번에 20명만 처리하고, 45초에서 멈춤(계속 실패해 앞자리에 남는 사용자가 뒤 사용자를 막지 않도록). `due`는 받은 후보 수(최대 200)이고, 이번에 처리하지 않은 후보는 `skipped`로 셈(`purged + skipped + failed = due`). 각 사용자: `mc_suspended_purge` → purged면 `auth.admin.deleteUser`.
 vercel.json: functions `"api/cron/purge-suspended.ts": {"maxDuration": 60}`, `"crons": [{"path": "/api/cron/purge-suspended", "schedule": "0 18 * * *"}]`(KST 03시). 새 환경 변수 `CRON_SECRET`.
 
 ### 2-3. 클라이언트
@@ -84,5 +84,5 @@ vercel.json: functions `"api/cron/purge-suspended.ts": {"maxDuration": 60}`, `"c
 - (0008에서 해결) AI 차단: `AGE_CHECK_REQUIRED`가 꺼져 있어도 서버 `usageStore`가 `mc_is_suspended`로 거절.
 - 정지 중에도 되는 것(의도): 본인 기록만 보는 직접 조회(`ai_usage`, `user_consents`, `user_age_checks`, `child_links`, `notification_log`), `my_ai_consent`.
 - 옛 웹 탭은 정지되면 캐시를 비우고 온보딩으로 감(복구하면 다시 받음).
-- cron 삭제는 Apple 토큰을 해지하지 못함. Hobby cron은 하루 1회, 실행 시각 부정확.
+- cron 삭제는 Apple 토큰을 해지하지 못함. Hobby cron은 하루 1회, 실행 시각 부정확. 하루 처리량은 최대 20명이라 기한 지난 정지가 그보다 많이 쌓이면 며칠에 걸쳐 지워짐(처리 순서는 무작위, 후보는 기한 순 앞 200명).
 - `/support`의 연락처가 '연락처 준비 중'이면 Apple 지원 URL 요건 미충족.

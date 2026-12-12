@@ -1,5 +1,5 @@
 // Sample data for demo mode (no Supabase): two groups ("생활비" with a default budget, "개인"), two payment
-// sources (one per group), unassigned rows, a custom category, recurring items, current and previous month.
+// sources (one per group), unassigned rows, custom categories (카페·반려동물·주거), recurring items, current and previous month.
 // The demo is public: names and memos stay neutral (no real-looking people, children or brand names).
 
 import {
@@ -82,6 +82,16 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
     deleted: false,
     clientUpdatedMs: 1,
   }
+  const housing: CategoryDef = {
+    id: id('cat-housing'),
+    name: '주거',
+    iconName: 'house.fill',
+    kind: '지출',
+    colorHex: '#4B7BEC',
+    sortOrder: 2,
+    deleted: false,
+    clientUpdatedMs: 1,
+  }
   const pet: CategoryDef = {
     id: id('cat-pet'),
     name: '반려동물',
@@ -133,7 +143,7 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
 
   // Recurring templates in the previous month; planRecurring generates the following months.
   add(dateOf(py, pm, 25), '수입', 3_200_000, '월급', '회사 월급', null, { isRecurring: true })
-  add(dateOf(py, pm, 1), '고정 지출', 650_000, '기타', '월세', null, { isRecurring: true })
+  add(dateOf(py, pm, 1), '고정 지출', 650_000, customKey(housing.id), '월세', null, { isRecurring: true })
   add(dateOf(py, pm, 15), '고정 지출', 17_000, '구독비', '영상 구독', mine, { isRecurring: true })
 
   // Previous month.
@@ -165,7 +175,7 @@ export function buildDemoSnapshot(today: Date = new Date()): DataSnapshot {
 
   return {
     transactions: txs,
-    categories: [cafe, pet],
+    categories: [cafe, pet, housing],
     paymentSources: [card, mine],
     monthlyConfigs: [],
     savingsAccounts: savings,
