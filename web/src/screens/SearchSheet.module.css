@@ -1,20 +1,23 @@
+/* Filter & search. Field labels = label (13/600 ink-soft); inputs = paper-fresh + 1px rule, radius 12,
+   accent focus ring; results = TransactionRow with title-aligned separators; sticky primary search button. */
 .root {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding-top: 4px;
+  gap: var(--sp-5);
+  padding-top: var(--sp-1);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 
 .title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
@@ -22,22 +25,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .queryField {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 50px;
-  padding: 0 14px;
-  border-radius: 12px;
+  gap: var(--sp-2);
+  height: 48px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text-secondary);
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
 }
 
 .queryField:focus-within {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .queryField input {
@@ -46,7 +54,7 @@
   height: 100%;
   border: none;
   background: transparent;
-  font-size: 15px;
+  font-size: var(--fs-input);
   color: var(--text);
   outline: none;
 }
@@ -59,14 +67,17 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 
 .box[data-muted] {
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
@@ -74,25 +85,36 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
+  gap: var(--sp-3);
+  font-size: var(--fs-body);
 }
 
+/* Pressable date pill (paper-pressed), same as the form. */
 .dateRow input {
-  height: 36px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 8px;
-  background: var(--bg);
-  font-size: 15px;
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--control);
+  font-size: var(--fs-input);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+  outline: none;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
+}
+
+.dateRow input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .amountRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-2);
 }
 
 .tilde {
@@ -102,70 +124,110 @@
 .divider {
   margin: 0;
   border: none;
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
 .results {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  scroll-margin-top: 8px;
+  gap: var(--sp-2);
+  scroll-margin-top: var(--sp-2);
 }
 
 .resultsTitle {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
+/* Empty state: decorative icon (ink-faded) + the existing sentence (body, ink-soft), min height 96. */
 .noResults {
+  min-height: 96px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 36px 0;
-  font-size: 12px;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
+  text-align: center;
 }
 
 .noResults svg {
-  opacity: 0.5;
+  width: 24px;
+  height: 24px;
+  color: var(--faded);
 }
 
 .list {
   list-style: none;
-  margin: 0 -12px;
+  margin: 0 calc(-1 * var(--sp-3));
   padding: 0;
 }
 
-.item + .item {
-  border-top: 1px solid var(--divider);
+.item {
+  position: relative;
+}
+
+/* Separator starts where the row title starts (row padding 12 + icon 44 + gap 12). */
+.item + .item::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 68px;
+  right: var(--sp-3);
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
 }
 
 .searchBar {
   position: sticky;
-  bottom: -20px;
-  margin: 0 -20px -20px;
-  padding: 12px 20px 16px;
+  z-index: 2;
+  bottom: calc(-1 * var(--sp-5));
+  margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
   background: var(--bg);
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
+/* Primary button: accent fill, 48, 16/700. */
 .searchButton {
   width: 100%;
-  height: 52px;
+  height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: 17px;
+  gap: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--accent);
+  font-size: var(--fs-input);
   font-weight: 700;
-  color: var(--text);
+  line-height: var(--lh-tight);
+  color: var(--on-accent);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
-.searchButton:hover {
-  filter: brightness(0.97);
+@media (hover: hover) {
+  .searchButton:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+  }
+}
+
+.searchButton:active {
+  transform: scale(0.98);
+}
+
+.searchButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

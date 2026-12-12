@@ -1,3 +1,5 @@
+/* Month list grouped by day. Rows are the main-screen TransactionRow; inside a day, separators start
+   where the row title starts (like DayList). Day header: date (label, ink-soft) + signed day net. */
 .root {
   display: flex;
   flex-direction: column;
@@ -9,62 +11,81 @@
   min-height: min(640px, calc(100dvh - 150px));
 }
 
+/* Desktop right panel (paper-fresh). Rows and the sticky header take the panel's surface. */
 .root[data-embedded] {
   flex: 1;
   overflow-y: auto;
-  padding: 0 16px;
-  --row-bg: color-mix(in srgb, var(--surface) 45%, var(--bg));
+  padding: 0 var(--sp-4);
+  --row-bg: var(--surface);
 }
 
 .header {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 4px 0 8px;
+  padding: 0 0 var(--sp-2);
   background: var(--row-bg, var(--bg));
 }
 
+/* Empty state: the existing sentence (body, ink-soft), min height 96. */
 .empty {
   margin: 0;
-  padding: 72px 0;
+  min-height: 96px;
+  padding: 64px 0;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
 .sections {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-bottom: 8px;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-2);
 }
 
 .sectionHeader {
-  margin: 0 0 2px;
-  padding: 4px 4px;
+  margin: 0;
+  padding: 0 0 var(--sp-1);
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
+  gap: var(--sp-3);
+  font-size: var(--fs-label);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* Rows reserve room for the hover delete button; align the day total with the row amounts. */
+  /* Rows reserve room for the hover delete button (32 + gap 2); align the day total with the row amounts. */
   .sectionHeader {
-    padding-right: 38px;
+    padding-right: 34px;
   }
 }
 
+/* Bleed by the row's own padding so the category circles line up with the header text. */
 .list {
   list-style: none;
-  margin: 0 -8px;
+  margin: 0 calc(-1 * var(--sp-3));
   padding: 0;
 }
 
-.item + .item {
-  border-top: 1px solid var(--divider);
+.item {
+  position: relative;
+}
+
+/* Separator starts where the row title starts (row padding 12 + icon 44 + gap 12). */
+.item + .item::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 68px;
+  right: var(--sp-3);
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
 }

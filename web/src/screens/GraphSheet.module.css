@@ -1,8 +1,12 @@
+/* Category donut + breakdown. Legend rows: dot, icon, name, then percent and amount as two
+   right-aligned tabular columns. */
 .root {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 0;
+  /* Slice gaps in the donut take the surface it sits on. */
+  --donut-gap: var(--bg);
 }
 
 .root:not([data-embedded]) {
@@ -12,13 +16,14 @@
 .root[data-embedded] {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 16px 8px;
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
+  --donut-gap: var(--surface);
 }
 
 .controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .mode {
@@ -26,6 +31,7 @@
   min-width: 0;
 }
 
+/* Period menu: a pressable capsule (paper-pressed) like the chips. */
 .periodMenu {
   position: relative;
   display: inline-flex;
@@ -36,48 +42,65 @@
 
 .periodMenu select {
   appearance: none;
-  height: 36px;
-  padding: 0 28px 0 14px;
-  border: none;
-  border-radius: 18px;
-  background: var(--surface);
-  font-size: 13px;
+  height: 40px;
+  padding: 0 30px 0 var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: var(--control);
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--text);
   cursor: pointer;
+  transition: background var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .periodMenu select:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
+}
+
+.periodMenu select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .periodMenu svg {
   position: absolute;
-  right: 12px;
+  right: var(--sp-3);
+  color: var(--text-secondary);
   pointer-events: none;
 }
 
 .empty {
   margin: 0;
-  padding: 96px 0;
+  min-height: 96px;
+  padding: 88px 0;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
 .report {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 8px 0 12px;
+  gap: var(--sp-6);
+  padding: var(--sp-2) 0 var(--sp-3);
 }
 
 .breakdown {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-1);
 }
 
 .breakdownTitle {
-  margin: 0 0 4px 4px;
-  font-size: 17px;
-  font-weight: 700;
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
 }
 
 .list {
@@ -89,16 +112,21 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 4px;
-  border-bottom: 1px solid var(--divider);
-  font-size: 15px;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
+}
+
+.row + .row {
+  border-top: 1px solid var(--rule);
 }
 
 .dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-full);
   flex-shrink: 0;
 }
 
@@ -110,24 +138,29 @@
 .name {
   flex: 1;
   min-width: 0;
-  font-weight: 500;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Two right-aligned numeric columns: "100%" fits 5ch, amounts get a fixed minimum. */
 .percent {
   flex-shrink: 0;
-  font-weight: 700;
+  min-width: 5ch;
+  text-align: right;
+  font-size: var(--fs-label);
+  font-weight: 600;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .amount {
   flex-shrink: 0;
-  min-width: 96px;
+  min-width: 104px;
   text-align: right;
   font-weight: 600;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

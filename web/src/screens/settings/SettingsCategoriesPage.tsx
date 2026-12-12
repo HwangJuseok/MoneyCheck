@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { CATEGORY_ICON_CHOICES, iconForSymbol } from '../../components/icons'
+import { textOnFill } from '../../components/fillText'
 import {
   CATEGORY_KINDS,
   EXPENSE_BUILT_INS,
@@ -186,7 +187,7 @@ function CategoryEditor({ editing, paletteIndex, onClose }: CategoryEditorProps)
                 aria-label={symbol}
                 className={styles.iconChoice}
                 style={{
-                  color: selected ? '#fff' : color,
+                  color: selected ? textOnFill(color) : color,
                   background: selected ? color : `color-mix(in srgb, ${color} 12%, transparent)`,
                 }}
                 onClick={() => setIcon(symbol)}

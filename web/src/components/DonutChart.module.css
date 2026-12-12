@@ -1,3 +1,5 @@
+/* Donut: slices split by a 2px stroke in the color of the surface underneath (--donut-gap); center =
+   caption (ink-soft) over the total (heading, tabular). */
 .chart {
   position: relative;
   margin: 0 auto;
@@ -8,6 +10,12 @@
   display: block;
 }
 
+.slice {
+  stroke: var(--donut-gap, var(--bg));
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
 .center {
   position: absolute;
   left: 50%;
@@ -16,19 +24,23 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   text-align: center;
   pointer-events: none;
 }
 
 .caption {
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
 .value {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
   max-width: 100%;

@@ -19,6 +19,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { iconForSymbol } from '../components/icons'
 import { MultiDatePicker } from '../components/MultiDatePicker'
 import { SegmentedControl } from '../components/SegmentedControl'
+import { textOnFill } from '../components/fillText'
 import { Sheet, SheetTopBar } from '../components/Sheet'
 import { useInSheet } from '../components/sheetBar'
 import { Switch } from '../components/Switch'
@@ -40,7 +41,8 @@ const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
   { value: '고정 지출', label: '고정 지출' },
 ]
 
-const UNASSIGNED_COLOR = '#8E8E93'
+/** 미지정 chip fill (display only, never stored): ink-soft, a neutral theme token. */
+const UNASSIGNED_COLOR = 'var(--text-secondary)'
 
 export interface TransactionFormProps {
   /** Transaction to edit; a new one is created when absent or not found. */
@@ -261,7 +263,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
                   className={styles.categoryCircle}
                   data-selected={selected || undefined}
                   style={{
-                    color: selected ? '#fff' : category.color,
+                    color: selected ? textOnFill(category.color) : category.color,
                     background: selected ? category.color : `color-mix(in srgb, ${category.color} 12%, transparent)`,
                   }}
                   aria-hidden="true"
@@ -374,7 +376,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
         </div>
         <hr className={styles.divider} />
         <div className={styles.toggleRow}>
-          <Repeat size={18} className={styles.rowIcon} style={{ color: 'var(--emerald)' }} aria-hidden="true" />
+          <Repeat size={18} className={styles.rowIcon} style={{ color: 'var(--recurring)' }} aria-hidden="true" />
           <span className={styles.rowText}>
             <span id={ids.repeat} className={styles.rowTitle}>
               매달 자동 반복 등록
@@ -387,7 +389,7 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
             checked={values.isRecurring}
             labelledBy={ids.repeat}
             describedBy={ids.repeatCaption}
-            tint="var(--emerald)"
+            tint="var(--recurring)"
             onChange={(v) => update({ isRecurring: v })}
           />
         </div>
@@ -404,7 +406,6 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
           type="submit"
           className={styles.save}
           aria-disabled={!canSave}
-          style={{ background: canSave ? color : undefined }}
           data-disabled={!canSave || undefined}
         >
           {editingId ? '수정 완료' : '저장하기'}

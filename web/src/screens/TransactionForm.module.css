@@ -1,26 +1,28 @@
+/* Add / edit form. Flat paper-fresh cards (1px rule, radius 12, no shadow) on the sheet's paper.
+   Amount = amount-xl in the type ink; save = primary accent button (48, 16/700). */
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 4px 0 8px;
+  gap: var(--sp-4);
+  padding: var(--sp-1) 0 var(--sp-2);
 }
 
 .card {
-  --chip-bg: color-mix(in srgb, var(--bg) 80%, transparent);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
   min-width: 0;
 }
 
 .caption {
   margin: 0;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
@@ -30,55 +32,72 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
   width: 100%;
   text-align: left;
-  border-radius: 12px;
+  border-radius: var(--r-md);
+}
+
+.amountButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .amountText {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
 .amount {
-  font-size: 28px;
+  font-size: var(--fs-amount-xl);
   font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Type-ink fill (theme token) → on-accent glyph. */
 .calcIcon {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+  color: var(--on-accent);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.amountButton:active .calcIcon {
+  transform: scale(0.96);
 }
 
 .directRow {
   display: flex;
   justify-content: flex-start;
-  margin-top: -6px;
+  margin-top: calc(-1 * var(--sp-2));
 }
 
 .linkButton {
-  font-size: 12px;
+  min-height: 32px;
+  font-size: var(--fs-label);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--accent);
-  padding: 2px 0;
+  border-radius: var(--r-xs);
 }
 
-.card :global(input[inputmode='numeric']) {
-  background: var(--bg);
+@media (hover: hover) {
+  .linkButton:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 /* Categories */
@@ -86,29 +105,40 @@
 .categoryGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px 12px;
+  gap: var(--sp-4) var(--sp-3);
 }
 
 .categoryButton {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 2px 0;
 }
 
+.categoryButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tint (12%) + category-colored icon; selected = category fill + computed glyph color (inline). */
 .categoryCircle {
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition:
-    transform 0.2s ease,
-    background 0.2s ease;
+    transform var(--dur-state) var(--ease-out),
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+.categoryButton:active .categoryCircle {
+  transform: scale(0.96);
 }
 
 .categoryCircle[data-selected] {
@@ -117,8 +147,9 @@
 
 .categoryName {
   max-width: 100%;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -126,13 +157,15 @@
 }
 
 .categoryButton[aria-pressed='true'] .categoryName {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 
 .hint {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
@@ -141,7 +174,8 @@
 .toggleRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
+  min-height: 44px;
 }
 
 .rowIcon {
@@ -159,39 +193,43 @@
 .rowTitle {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
   color: var(--text);
 }
 
 .rowCaption {
-  font-size: 11px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
 .divider {
   margin: 0;
   border: none;
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
 .multi {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-2);
 }
 
 .count {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .dateRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .dateLabel {
@@ -201,37 +239,47 @@
   min-width: 0;
 }
 
+/* Pressable date pill (paper-pressed), like the iOS compact date picker. */
 .dateInput {
-  height: 36px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 8px;
-  background: var(--bg);
-  font-size: 15px;
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--control);
+  font-size: var(--fs-input);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   outline: none;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
 }
 
 .dateInput:focus-visible {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
-/* Memo */
+/* Memo: input 48, radius 12, paper-fresh + 1px rule; focus = accent border + 2px ring. */
 
 .memoField {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  height: 50px;
-  border-radius: 12px;
-  background: var(--bg);
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  height: 48px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
 }
 
 .memoField:focus-within {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .memoIcon {
@@ -245,7 +293,7 @@
   height: 100%;
   border: none;
   background: transparent;
-  font-size: 15px;
+  font-size: var(--fs-input);
   outline: none;
 }
 
@@ -257,26 +305,47 @@
 
 .error {
   margin: 0;
-  padding: 0 4px;
-  font-size: 14px;
-  font-weight: 500;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--danger);
 }
 
+/* Primary button: accent fill, 48, 16/700. Never truly disabled (a tap shows the validation message). */
 .save {
-  height: 52px;
-  border-radius: 16px;
-  font-size: 17px;
+  height: 48px;
+  margin-top: var(--sp-1);
+  border-radius: var(--r-md);
+  font-size: var(--fs-input);
   font-weight: 700;
-  color: #fff;
-  background: #8e8e93;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  margin-top: 4px;
+  line-height: var(--lh-tight);
+  color: var(--on-accent);
+  background: var(--accent);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    opacity var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .save:not([data-disabled]):hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+  }
+}
+
+.save:not([data-disabled]):active {
+  transform: scale(0.98);
+}
+
+.save:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .save[data-disabled] {
   cursor: not-allowed;
-  opacity: 0.9;
+  opacity: 0.4;
 }
 
 .delete {
@@ -285,46 +354,62 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--danger);
-  border-radius: 12px;
+  border-radius: var(--r-md);
+  transition: background var(--dur-state) var(--ease-out);
 }
 
-.delete:hover {
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
+@media (hover: hover) {
+  .delete:hover {
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+  }
 }
 
-/* Edit mode: buttons in the sheet's title bar (SheetTopBar). */
+.delete:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Edit mode: text buttons in the sheet's title bar (SheetTopBar). */
 .barDelete,
 .barSave {
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
-  font-size: 16px;
+  min-height: 40px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-body);
+  line-height: var(--lh-tight);
   white-space: nowrap;
+  transition: background var(--dur-state) var(--ease-out);
 }
 
 .barDelete {
-  font-weight: 500;
   color: var(--danger);
 }
 
 .barSave {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
 }
 
 .barSave[data-disabled] {
-  color: var(--text-secondary);
-  opacity: 0.55;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.barDelete:hover {
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
+.barDelete:focus-visible,
+.barSave:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
-.barSave:not([data-disabled]):hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+@media (hover: hover) {
+  .barDelete:hover {
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+  }
+
+  .barSave:not([data-disabled]):hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
 }

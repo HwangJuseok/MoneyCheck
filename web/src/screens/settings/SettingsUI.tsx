@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, type LucideIcon } from 'lucide-react'
-import { PALETTE } from '../../domain'
+import { PALETTE, readableOn } from '../../domain'
 import styles from './Settings.module.css'
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
@@ -239,7 +239,7 @@ export function SettingsColorPicker({ value, onChange }: { value: string; onChan
             className={styles.swatch}
             onClick={() => onChange(hex)}
           >
-            <span className={styles.swatchFill} style={{ background: hex }}>
+            <span className={styles.swatchFill} style={{ background: hex, color: readableOn(hex) }}>
               {selected && <Check size={15} strokeWidth={3.2} aria-hidden="true" />}
             </span>
           </button>

@@ -1,10 +1,11 @@
+/* Not-yet-built sheet: empty-state layout (icon, heading, ink-soft sentence). */
 .placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 40px 16px;
+  gap: var(--sp-2);
+  padding: 40px var(--sp-4);
   text-align: center;
   min-height: 220px;
 }
@@ -12,21 +13,24 @@
 .icon {
   width: 52px;
   height: 52px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--accent);
 }
 
 .title {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
 }
 
 .description {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }

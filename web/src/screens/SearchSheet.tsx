@@ -12,7 +12,8 @@ import { searchCategories, searchTransactions, type SearchCriteria } from './Sea
 import { NestedTransactionForm } from './TransactionForm'
 import styles from './SearchSheet.module.css'
 
-const UNASSIGNED_COLOR = '#8E8E93'
+/** 미지정 chip fill (display only, never stored): ink-soft, a neutral theme token. */
+const UNASSIGNED_COLOR = 'var(--text-secondary)'
 
 function toggle(keys: readonly string[], key: string): string[] {
   return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]

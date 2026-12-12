@@ -1,11 +1,14 @@
+/* Login, onboarding (가계부 연결) and age check. Paper background, flat paper-fresh sections (1px rule,
+   radius 12), title 20/700. The Google and Apple sign-in buttons keep their brand colors exactly
+   (the only hex/rgba literals allowed in component css). */
 .center {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  gap: var(--sp-5);
+  padding: calc(var(--sp-6) + env(safe-area-inset-top)) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom));
 }
 
 .card {
@@ -14,7 +17,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 
 .logo {
@@ -23,42 +26,49 @@
   width: 72px;
   height: 72px;
   border-radius: 22px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-1);
 }
 
 .appName {
   margin: 0;
   text-align: center;
-  font-size: 28px;
-  font-weight: 800;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
 }
 
 .heading {
   margin: 0;
-  font-size: 24px;
-  font-weight: 800;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
 }
 
 .lead {
   margin: 0;
   text-align: center;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .heading + .lead {
   text-align: left;
 }
 
+/* Brand buttons: Google (white, near-black label) and Apple (black, white label) per their sign-in guidelines.
+   Colors stay exactly as the guidelines give them; size and radius follow the app's buttons. */
 .google {
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--r-md);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 16px;
+  font-size: var(--fs-input);
   font-weight: 700;
   color: #1f1f1f;
   background: #fff;
@@ -68,12 +78,12 @@
 
 .apple {
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--r-md);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 16px;
+  font-size: var(--fs-input);
   font-weight: 700;
   color: #fff;
   background: #000;
@@ -81,11 +91,30 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
+.google,
+.apple {
+  transition:
+    opacity var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.google:not(:disabled):active,
+.apple:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.google:focus-visible,
+.apple:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .legal {
   margin: 0;
   text-align: center;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
@@ -93,7 +122,7 @@
   color: inherit;
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 0.2em;
 }
 
 .apple:disabled,
@@ -103,11 +132,12 @@
 }
 
 .notice {
-  padding: 14px 16px;
-  border-radius: 14px;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--fs-label);
+  line-height: var(--lh-body);
 }
 
 .notice p {
@@ -116,17 +146,18 @@
 }
 
 .notice code {
-  font-size: 12px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font-size: var(--fs-caption);
+  padding: 1px var(--sp-1);
+  border-radius: var(--r-xs);
+  background: var(--control);
 }
 
 .demoLink {
   display: inline-block;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
   text-decoration: none;
+  border-radius: var(--r-xs);
 }
 
 .demoLink:hover {
@@ -136,68 +167,110 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 16px;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 
 .sectionTitle {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 700;
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
+/* Input: 48, radius 12, paper-fresh + 1px rule, 16px; focus = accent border + 2px ring. */
 .input {
-  height: 46px;
-  padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--divider);
-  background: var(--bg);
-  font-size: 16px;
+  height: 48px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  font-size: var(--fs-input);
+  outline: none;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
 }
 
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Invite code: a real code, so monospace is the content's own face. */
 .code {
   letter-spacing: 0.25em;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   text-transform: uppercase;
 }
 
+/* Primary (accent, 48, 16/700) and secondary (paper-pressed + accent label). */
 .primary,
 .secondary {
-  height: 46px;
-  border-radius: 12px;
-  font-size: 15px;
+  height: 48px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-input);
   font-weight: 700;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
 .primary {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
 }
 
 .secondary {
+  font-weight: 600;
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--control);
+}
+
+@media (hover: hover) {
+  .primary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+  }
+
+  .secondary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
+}
+
+.primary:not(:disabled):active,
+.secondary:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .primary:disabled,
 .secondary:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
@@ -205,7 +278,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -214,21 +288,29 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--divider);
+  background: var(--rule);
 }
 
 .textButton {
   align-self: center;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
   color: var(--text-secondary);
   text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.textButton:hover {
+  color: var(--text);
 }
 
 .spinner {
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  border: 2.5px solid var(--divider);
+  border-radius: var(--r-full);
+  border: 2.5px solid var(--rule);
   border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
@@ -243,37 +325,53 @@
 
 .question {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-label);
   text-align: center;
 }
 
 .choices {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .choice {
   min-height: 48px;
-  padding: 0 16px;
-  border-radius: 14px;
-  border: 1.5px solid var(--divider);
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--rule);
   background: var(--surface);
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-align: left;
   color: var(--text);
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .choice:not(:disabled):hover {
+    border-color: var(--rule-strong);
+  }
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .choice[aria-checked='true'] {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
 }
 
 .choice:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -283,7 +381,8 @@
 
 .error {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-body);
   color: var(--danger);
 }

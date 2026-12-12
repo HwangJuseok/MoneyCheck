@@ -6,7 +6,7 @@
 - **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 659, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
+- 테스트 기준: 웹 666, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
 - 작업 환경(2026-12-12 확인): 이제 **Mac**(Xcode 26.3, 시뮬레이터 있음, Node 26)에서 작업합니다. 로컬 iOS 빌드·시뮬레이터 스크린샷이 가능해졌습니다. 이 Mac에는 `gh`가 없고 `node_modules`도 아직 설치 전입니다(`npm ci` 필요). 아래 PowerShell 안내는 예전 Windows 기준입니다.
 
 ### 새 작업 시작하는 법
@@ -33,7 +33,10 @@
 - [x] W1 웹 토큰(커밋 1082453): 웹 659·lint·tsc·빌드 통과, 글자 토큰 대비 전 테마 4.5:1 이상(최저 4.55). Pink 강조색 #FF6B8B→#C2255A(대비), BlackPink 버튼 글자 검정. 다크 스플래시 13장 #211E1A로(밝은 스플래시·워드마크는 원본 유지 — Mac에서 make-splash.mjs를 그대로 돌리면 워드마크 글꼴이 바뀜).
 - [x] I1 iOS 토큰(미커밋, I2+I3와 함께 커밋 예정): DesignTokens.swift, System 동적 색으로 다크 결함 해결(시뮬레이터 확인).
 - [x] I1~I3 iOS 커밋 af2e775(빌드 성공, 밝게·어둡게·큰 글자 시뮬레이터 확인)
-- [~] W2+W3 웹 부품·메인 / I4+I5 iOS 시트·설정(+MCShadow) 동시 진행 중
+- [x] W2+W3 웹 커밋 38302e3(웹 666·lint·tsc 통과, 390/1440 화면 확인)
+- [x] I4+I5 iOS 커밋 cb22ac1(빌드 성공, 메인이 시뮬레이터에서 입력·그래프·설정·테마·핑크·편집 시트 확인)
+- [~] W4+W5 웹 시트·설정 / I6 iPad 2열(+저축 합계 겹줄 위치 수정) 동시 진행 중
+- [ ] 다음: I6 iPad 2열 → W6+I7 마무리 점검·스토어 스크린샷 재촬영·DESIGN.md 최종본·마무리 검토
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
 
 ### ▶ 진행 중: 메인 상단 연·월 선택 팝업 (feature/month-picker, 2026-12-12)

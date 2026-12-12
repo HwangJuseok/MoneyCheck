@@ -1,3 +1,5 @@
+/* Receipt / card-statement import. Flat paper-fresh surfaces with a 1px rule (no shadow); the main
+   action (사진 선택, N개 추가하기, 완료) is the primary accent button. */
 .root {
   display: flex;
   flex-direction: column;
@@ -16,9 +18,10 @@
 
 .strip {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-2);
   overflow-x: auto;
-  padding: 4px 0 10px;
+  padding: var(--sp-1) var(--sp-1) var(--sp-3);
+  margin: 0 calc(-1 * var(--sp-1));
   scrollbar-width: none;
 }
 
@@ -31,61 +34,89 @@
   flex-shrink: 0;
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
 }
 
+/* Pressable tile (paper-pressed). */
 .addTile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .addTile:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
+}
+
+.addTile:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.addTile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .addTile:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: default;
 }
 
 .thumb {
   object-fit: cover;
   background: var(--surface);
+  border: 1px solid var(--rule);
 }
 
 .notice {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
-/* Free plan monthly AI limit reached (VITE_PAYMENTS_ENABLED=1 only) */
+/* Free plan monthly AI limit reached (VITE_PAYMENTS_ENABLED=1 only): accent tint, full border. */
 
 .upgrade {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
 }
 
 .upgradeText {
   flex: 1;
   margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--fs-label);
+  line-height: var(--lh-body);
 }
 
 .upgradeButton {
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 10px;
-  font-size: 13px;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
   font-weight: 600;
   background: var(--accent);
   color: var(--on-accent);
+}
+
+.upgradeButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Empty state */
@@ -96,50 +127,60 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 28px 8px 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-2) var(--sp-4);
   text-align: center;
   min-height: 300px;
 }
 
 .emptyIcon {
-  color: var(--text-secondary);
+  color: var(--faded);
 }
 
 .emptyTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-label);
+  letter-spacing: -0.01em;
   max-width: 300px;
+  text-wrap: balance;
 }
 
 .error {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--fs-label);
+  font-weight: 600;
   color: var(--danger);
-  line-height: 1.4;
+  line-height: var(--lh-body);
   max-width: 320px;
 }
 
+/* Primary button: accent fill, 48, 16/700. */
 .pickButton {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   height: 48px;
-  padding: 0 20px;
-  border-radius: 24px;
-  background: var(--surface);
-  font-size: 15px;
-  font-weight: 600;
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-input);
+  font-weight: 700;
+  transition:
+    background var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
 .privacy {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-body);
   color: var(--text-secondary);
   text-align: center;
+  text-wrap: pretty;
 }
 
 /* Processing */
@@ -150,23 +191,23 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--sp-3);
   min-height: 300px;
-  padding: 24px 8px;
+  padding: var(--sp-6) var(--sp-2);
 }
 
 .spinner {
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  border: 3px solid var(--track);
+  border-radius: var(--r-full);
+  border: 3px solid var(--control);
   border-top-color: var(--accent);
   animation: spin 0.9s linear infinite;
 }
 
 .progressLabel {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -174,17 +215,17 @@
 .bar {
   width: min(260px, 80%);
   height: 6px;
-  border-radius: 3px;
-  background: var(--track);
+  border-radius: var(--r-full);
+  background: var(--control);
   overflow: hidden;
 }
 
 .barFill {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--r-full);
   background: var(--accent);
-  transition: width 0.3s ease;
+  transition: width var(--dur-sheet) var(--ease-out);
 }
 
 .barFill[data-indeterminate] {
@@ -219,47 +260,60 @@
 .results {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
 }
 
 .sectionTitle {
-  margin: 6px 4px 0;
-  font-size: 13px;
+  margin: 6px 0 0;
+  font-size: var(--fs-label);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
 .list {
   list-style: none;
   margin: 0;
-  padding: 0 14px;
-  border-radius: 14px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 
 .item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   min-height: 60px;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
 }
 
 .item + .item {
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
+/* Checkbox: 24 drawn, 44 hit area. */
 .check {
+  position: relative;
   flex-shrink: 0;
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  border: 2px solid var(--faded);
+  border: 2px solid var(--rule-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--on-accent);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    border-color var(--dur-state) var(--ease-out);
+}
+
+.check::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
 }
 
 .check[data-checked] {
@@ -267,25 +321,34 @@
   border-color: var(--accent);
 }
 
+.check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .itemText {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .itemMemo {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
+  line-height: var(--lh-label);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .itemDate {
-  font-size: 12px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -293,49 +356,58 @@
 
 .itemAmount {
   flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--fs-body);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .editButton {
   flex-shrink: 0;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 12px;
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--accent);
+  transition: background var(--dur-state) var(--ease-out);
 }
 
-.editButton:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+@media (hover: hover) {
+  .editButton:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
 }
 
 /* Footer */
 
 .footer {
   position: sticky;
-  bottom: -20px;
-  margin: auto -20px -20px;
-  padding: 12px 20px 16px;
+  z-index: 2;
+  bottom: calc(-1 * var(--sp-5));
+  margin: auto calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
   background: var(--bg);
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
 .saveButton {
   width: 100%;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--surface);
-  font-size: 17px;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  font-size: var(--fs-input);
   font-weight: 700;
-  color: var(--text);
+  color: var(--on-accent);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--dur-state) var(--ease-out),
+    opacity var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
 .saveButton:disabled {
-  color: var(--text-secondary);
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -348,15 +420,18 @@
 .edit {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom));
 }
 
 .editTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
   text-align: center;
+  text-wrap: balance;
 }
 
 .field {
@@ -369,62 +444,102 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .caption {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
+/* Input: 48, radius 12, paper-fresh + 1px rule, 16px; focus = accent border + 2px ring. */
 .input {
   width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  height: 48px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
   background: var(--surface);
-  font-size: 15px;
+  font-size: var(--fs-input);
   outline: none;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
 }
 
 .fieldRow .input {
   width: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .input:focus-visible {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .editButtons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 4px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
 }
 
 .secondaryButton,
 .primaryButton {
   height: 48px;
-  border-radius: 12px;
-  font-size: 16px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-input);
   font-weight: 700;
+  transition:
+    background var(--dur-state) var(--ease-out),
+    opacity var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
+/* Secondary: paper-pressed + ink. */
 .secondaryButton {
-  background: var(--surface);
+  font-weight: 600;
+  background: var(--control);
   color: var(--text);
 }
 
 .primaryButton {
   background: var(--accent);
-  color: var(--on-accent, #fff);
+  color: var(--on-accent);
 }
 
 .primaryButton:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .pickButton:hover,
+  .saveButton:not(:disabled):hover,
+  .primaryButton:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+  }
+
+  .secondaryButton:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
+}
+
+.pickButton:active,
+.saveButton:not(:disabled):active,
+.primaryButton:not(:disabled):active,
+.secondaryButton:active {
+  transform: scale(0.98);
+}
+
+.pickButton:focus-visible,
+.saveButton:focus-visible,
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* AI consent sheet (AiConsentDialog) */
@@ -432,17 +547,18 @@
 .consent {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom));
 }
 
 .consentPoints {
   margin: 0;
-  padding: 14px 16px 14px 32px;
-  border-radius: 14px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-8);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
 }
 
 .consentPoints li + li {
@@ -451,10 +567,11 @@
 
 .consentLink {
   align-self: center;
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--accent);
   text-decoration: none;
+  border-radius: var(--r-xs);
 }
 
 .consentLink:hover {
@@ -464,5 +581,5 @@
 .consentButtons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
