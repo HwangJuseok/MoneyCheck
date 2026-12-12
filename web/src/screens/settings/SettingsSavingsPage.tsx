@@ -45,15 +45,7 @@ export function SettingsSavingsPage({ onBack }: { onBack: () => void }) {
           </button>
         }
       />
-      <SettingsGroup padded label="총 자산">
-        <div className={styles.total}>
-          <span className={styles.totalLabel}>총 자산</span>
-          <span className={styles.totalValue}>
-            <span className={styles.dot} style={{ background: 'var(--accent)', width: 8, height: 8 }} aria-hidden="true" />
-            {won(total)}
-          </span>
-        </div>
-      </SettingsGroup>
+      {/* Ledger order: account rows → double rule → 총 자산 (iOS SavingsManagementView does the same). */}
       <SettingsGroup title="계좌 목록" footer="계좌를 누르면 수정할 수 있어요.">
         {accounts.length === 0 && <SettingsRow title="등록된 계좌가 없어요" subtitle="아래 계좌 추가 버튼으로 만들어 보세요." muted />}
         {accounts.map((account) => {
@@ -74,6 +66,12 @@ export function SettingsSavingsPage({ onBack }: { onBack: () => void }) {
             />
           )
         })}
+        <div role="group" aria-label="총 자산" className={`${styles.total} ${accounts.length > 0 ? styles.totalRuled : ''}`}>
+          <span className={styles.totalLabel}>총 자산</span>
+          <span className={styles.totalValue}>{won(total)}</span>
+        </div>
+      </SettingsGroup>
+      <SettingsGroup>
         <SettingsRow
           leading={
             <span className={styles.rowIcon} style={{ color: 'var(--accent)' }} aria-hidden="true">

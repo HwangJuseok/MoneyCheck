@@ -147,6 +147,7 @@
 
 .notice code {
   font-size: var(--fs-caption);
+  font-weight: 400;
   padding: 1px var(--sp-1);
   border-radius: var(--r-xs);
   background: var(--control);

@@ -1,6 +1,7 @@
 // Visual check: starts Vite, opens the demo (?demo=1) in Chromium at phone / tablet / desktop sizes for
 // every theme and writes PNGs. Usage: npm run shots   (SHOTS_DIR overrides the output folder)
 // SHOTS_SET=w4 runs only the W4 screens (form, calculator, list, graph, search).
+// Main screen: every theme in THEMES, plus System with the OS in dark mode (main-<size>-System-dark).
 
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -16,7 +17,9 @@ const VIEWPORTS = [
   { name: 'tablet', width: 820, height: 1180, mobile: true },
   { name: 'desktop', width: 1440, height: 900, mobile: false },
 ]
-const THEMES = ['System', 'Dark', 'Pink', 'BlackPink']
+const THEMES = ['System', 'Light', 'Dark', 'Pink', 'BlackPink']
+// Extra main-screen runs: the System theme with the OS in dark mode (file suffix "System-dark").
+const SCHEME_VARIANTS = [{ theme: 'System', colorScheme: 'dark', suffix: 'System-dark' }]
 
 await mkdir(OUT_DIR, { recursive: true })
 const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: 'warn' })
@@ -25,13 +28,13 @@ const base = `http://localhost:${PORT}`
 const browser = await chromium.launch()
 const written = []
 
-async function open(viewport, theme, path = '/?demo=1') {
+async function open(viewport, theme, path = '/?demo=1', colorScheme = 'light') {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: viewport.mobile ? 2 : 1,
     isMobile: viewport.mobile,
     hasTouch: viewport.mobile,
-    colorScheme: 'light',
+    colorScheme,
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
   })
@@ -60,6 +63,22 @@ async function openMain(viewport, theme = 'System') {
   return opened
 }
 
+/**
+ * Selects a day that has demo entries (the demo puts current-month rows on days 1–7, clamped to today),
+ * so the edit-form shots do not depend on what today is. Same rule as shots-store.mjs.
+ */
+async function selectDayWithData(page) {
+  const today = new Date()
+  const day = Math.min(2, today.getDate())
+  const cell = page
+    .locator('section[aria-label="달력"]')
+    .getByRole('button', { name: new RegExp(`${String(today.getMonth() + 1).padStart(2, '0')}월 ${String(day).padStart(2, '0')}일`) })
+  if (await cell.count()) {
+    await cell.first().click()
+    await page.waitForTimeout(300)
+  }
+}
+
 /** W4 screens: form, calculator, month list, graph, search. */
 async function w4Shots() {
   const [phone, , desktop] = VIEWPORTS
@@ -86,12 +105,12 @@ async function w4Shots() {
   }
   {
     const { context, page } = await openMain(phone)
+    await selectDayWithData(page)
     const row = page.locator('section[aria-label="선택한 날짜의 내역"] li button').first()
-    if (await row.count()) {
-      await row.click()
-      await page.waitForTimeout(400)
-      await shot(page, 'w4-form-edit-phone')
-    }
+    await row.waitFor({ timeout: 5000 })
+    await row.click()
+    await page.waitForTimeout(400)
+    await shot(page, 'w4-form-edit-phone')
     await context.close()
   }
   {
@@ -173,6 +192,13 @@ try {
       await shot(page, `main-${viewport.name}-${theme}`)
       await context.close()
     }
+    for (const variant of SCHEME_VARIANTS) {
+      const { context, page } = await open(viewport, variant.theme, '/?demo=1', variant.colorScheme)
+      await page.waitForSelector('section[aria-label="달력"]')
+      await page.waitForTimeout(700)
+      await shot(page, `main-${viewport.name}-${variant.suffix}`)
+      await context.close()
+    }
   }
 
   // Sheet (bottom sheet on phone, modal on desktop) with a transaction row tapped.
@@ -180,6 +206,7 @@ try {
     const { context, page } = await open(viewport, 'System')
     await page.waitForSelector('section[aria-label="달력"]')
     await page.waitForTimeout(700)
+    await selectDayWithData(page)
     const row = page.locator('section[aria-label="선택한 날짜의 내역"] li button').first()
     if (await row.count()) await row.click()
     else await page.getByRole('button', { name: '내역 추가' }).click()

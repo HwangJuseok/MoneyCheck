@@ -64,7 +64,8 @@
   line-height: 1.2;
   padding: 1px 5px;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  /* 8% tint keeps the micro ink ≥4.5:1 on paper (12% dropped 반복/고정 to ~4.4 in the month list). */
+  background: color-mix(in srgb, currentColor 8%, transparent);
   white-space: nowrap;
   max-width: 104px;
   overflow: hidden;
@@ -86,6 +87,7 @@
 
 .memo {
   font-size: var(--fs-caption);
+  font-weight: 400; /* not the 300 body weight of the 얇은 캡션 style: caption / micro stay ≥400 */
   line-height: var(--lh-label);
   color: var(--text-secondary);
   white-space: nowrap;
@@ -111,6 +113,7 @@
 
 .date {
   font-size: var(--fs-micro);
+  font-weight: 400;
   line-height: var(--lh-label);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

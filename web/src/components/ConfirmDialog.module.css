@@ -32,6 +32,16 @@
   border-top: 1px solid var(--rule);
 }
 
+/* Longer notice text (ChildIntroNotice): left-aligned paragraph at body line height, one button. */
+.messageLong {
+  text-align: left;
+  line-height: var(--lh-body);
+}
+
+.buttonsSingle {
+  grid-template-columns: 1fr;
+}
+
 .button {
   height: 48px;
   font-size: var(--fs-body);

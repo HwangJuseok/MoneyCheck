@@ -499,6 +499,7 @@ button.row.muted:disabled {
 }
 
 .iconButton {
+  position: relative;
   flex-shrink: 0;
   width: 32px;
   height: 32px;
@@ -513,6 +514,13 @@ button.row.muted:disabled {
 .iconButton:disabled {
   opacity: 0.25;
   cursor: default;
+}
+
+/* Invisible hit area: 32 → 44 without changing the layout. */
+.iconButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 @media (hover: hover) {
@@ -568,6 +576,20 @@ button.row.muted:disabled {
   width: 30px;
   height: 24px;
   border-radius: var(--r-sm);
+}
+
+/* The two stacked arrows share one row, so each hit area grows to 44 wide and outward (up / down) into the
+   row's spare height; they never overlap each other. */
+.reorder .iconButton::after {
+  inset: 0 -7px;
+}
+
+.reorder .iconButton:first-child::after {
+  top: -6px;
+}
+
+.reorder .iconButton:last-child::after {
+  bottom: -6px;
 }
 
 .dot {
@@ -962,14 +984,27 @@ button.row.muted:disabled {
   font-weight: 500;
 }
 
-/* Ledger total (signature): a 3px double rule-strong line over the 총 자산 line, label left, amount right. */
+/* Ledger total (signature): the last line of the 계좌 목록 card. Account rows → 3px double rule-strong rule
+   (inset like the row hairlines) → 총 자산: heading label left, amount right in tabular figures.
+   With no accounts there is nothing to add up, so the plain row hairline stays instead of the double rule. */
 .total {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-3);
-  padding-top: var(--sp-3);
+  padding: var(--sp-4) var(--sp-2) var(--sp-3);
+}
+
+.card > .totalRuled {
+  margin-top: 6px;
+}
+
+.card > .totalRuled::before {
+  left: var(--sp-2);
+  right: var(--sp-2);
+  height: 0;
+  background: none;
   border-top: 3px double var(--rule-strong);
 }
 
@@ -981,16 +1016,15 @@ button.row.muted:disabled {
 }
 
 .totalValue {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
   margin-left: auto;
   font-size: var(--fs-amount-xl);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+  color: var(--text);
 }
 
 /* ----- account ----- */

@@ -144,7 +144,9 @@ export function TransactionFormContent({ txId, date, recurring = false, onDone }
 
   // The message can be far from the button that triggered it (top-bar 저장 vs. a long form).
   useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    if (!error) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
   }, [error])
 
   const changeType = (type: TransactionType) => {
