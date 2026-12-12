@@ -425,8 +425,8 @@ public enum MCNumberFont {
         return Font.system(size: scaled, weight: resolvedWeight, design: style.systemDesign).monospacedDigit()
     }
 
-    /// 금액 뒤 "원" 글자. 직접 만든 글꼴은 숫자와 같은 글꼴·크기로 쓴다.
-    /// 그 밖의 글꼴은 예전처럼 숫자의 0.76배, 그 글꼴 600.
+    /// 금액 뒤 "원" 글자. 글꼴과 상관없이 숫자의 0.76배, 600 (웹 WonAmount `.won` 0.76em / 600과 같다).
+    /// 직접 만든 글꼴은 보통·굵게 두 벌뿐이라 600은 굵게로 그린다. Dynamic Type은 role의 텍스트 스타일을 따른다.
     public static func unitFont(
         _ role: MCTextRole,
         style: AppFontStyle,
@@ -434,10 +434,10 @@ public enum MCNumberFont {
         weight: Font.Weight? = nil,
         dynamicTypeSize: DynamicTypeSize = .large
     ) -> Font {
-        if style.usesHandmadeFont {
-            return font(role, style: style, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize)
-        }
         let baseSize = (size ?? role.baseSize) * 0.76
+        if let postScriptName = style.handmadePostScriptName(bold: Font.Weight.semibold.mcIsBold) {
+            return Font.custom(postScriptName, size: baseSize, relativeTo: role.textStyle)
+        }
         if let family = style.registeredFamily {
             return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(.semibold)
         }
@@ -467,7 +467,7 @@ extension MCTextRole {
 }
 
 extension ThemeManager {
-    /// 지금 글꼴 (모르는 값이면 시스템 폰트)
+    /// 지금 글꼴 (모르는 값이면 기본 동글)
     var fontStyle: AppFontStyle {
         AppFontStyle(storedValue: fontName)
     }
@@ -497,7 +497,7 @@ public extension View {
     }
 }
 
-/// 금액 글자: 숫자는 숫자 글꼴, 뒤 "원"은 직접 만든 글꼴이면 같은 글꼴, 아니면 0.76배 (시안의 .won).
+/// 금액 글자: 숫자는 숫자 글꼴, 뒤 "원"은 글꼴과 상관없이 0.76배 / 600 (시안의 .won, 웹 WonAmount).
 /// VoiceOver는 "3,250,000원" 그대로 읽는다.
 public struct MCMoneyText: View {
     @EnvironmentObject private var themeManager: ThemeManager

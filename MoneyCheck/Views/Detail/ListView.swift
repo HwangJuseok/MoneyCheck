@@ -289,8 +289,8 @@ public struct TransactionListRow: View {
 
     private var amountColumn: some View {
         VStack(alignment: .trailing, spacing: MCSpace.xxs) {
-            // 숫자는 숫자 글꼴(고른 글꼴, 직접 만든 글꼴이 아니면 고정폭 숫자)
-            MCNumberedText(amountText, role: .bodyStrong, numberSize: 16)
+            // 숫자는 숫자 글꼴(고른 글꼴, 직접 만든 글꼴이 아니면 고정폭 숫자), 뒤 "원"은 작게 (웹 TransactionRow의 WonAmount)
+            MCMoneyText(amountNumberText, role: .bodyStrong, size: 16)
                 .foregroundStyle(transaction.type.color)
                 .lineLimit(1)
 
@@ -300,9 +300,10 @@ public struct TransactionListRow: View {
         }
     }
 
-    private var amountText: String {
+    /// 부호 + 숫자 ("-12,000"). "원"은 MCMoneyText가 붙인다.
+    private var amountNumberText: String {
         let sign = transaction.type == .income ? "+" : "-"
-        return "\(sign)\(Int(transaction.amount).formatted())원"
+        return "\(sign)\(Int(transaction.amount).formatted())"
     }
 
     /// 상태 배지: micro(11pt 이상), 반경 4, 같은 색 8% 바탕 (웹과 같음, micro 글자 4.5:1 유지)

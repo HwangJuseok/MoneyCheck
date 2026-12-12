@@ -13,7 +13,7 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect(html).toContain('data-font="jua"')
     expect(html).toContain('font-family:&#x27;MC Jua&#x27;, &#x27;MC Preview Jua&#x27;, var(--font-download-fallback)')
     expect(html).toContain('>주아</span>')
-    expect(html).toContain('굵고 동글동글 · 처음 고를 때 2.1MB를 내려받아요')
+    expect(html).toContain('굵고 동글동글 · 처음 고를 때 0.4MB를 내려받아요')
     expect(html).not.toContain('한국어/English')
     expect(html).not.toContain('<svg') // no checkmark when not selected
   })

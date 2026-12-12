@@ -584,7 +584,7 @@ components:
 
 **저장과 이전.**
 - 웹: `mc.font`. 없으면 옛 `mc.fontStyle`(글자 스타일) + `mc.numberFont`(숫자 글꼴)를 한 번 합친 값을 쓴다(`loadFontStyle`, `mergeFontPrefs`; `index.html`이 같은 규칙을 되풀이). 옛 키는 읽기만 하고 지우지 않는다. 모르는 값은 동글.
-- iOS: `UserSettings.fontName`(SwiftData 기본값은 바꾸지 않고 코드 기본값 `AppFontStyle.defaultStyle = .dongle`). 앱 시작 때 첫 화면 전에 한 번 `FontMerge.merge`로 옛 `fontName` + UserDefaults `numberFont`를 합치고, 저장에 성공하면 UserDefaults `fontMergedV1` 표시를 남겨 다시 하지 않는다(`BudgetViewModel.migrateMergedFontIfNeeded`).
+- iOS: `UserSettings.fontName`(SwiftData 기본값은 바꾸지 않고 코드 기본값 `AppFontStyle.defaultStyle = .dongle`). 앱 시작 때 첫 화면 전에 한 번 `FontMerge.merge`로 옛 `fontName` + UserDefaults `numberFont`를 합치고, 저장에 성공하면 UserDefaults `fontMergedV1` 표시를 남겨 다시 하지 않는다(`BudgetViewModel.migrateMergedFontIfNeeded`). 저장 값을 읽을 때 모르는 값·빈 값은 웹과 같이 동글로 읽는다(`FontMerge.storedName`, `AppFontStyle(storedValue:)`); 직접 고른 시스템 폰트는 그대로.
 
 | 옛 글자 스타일 | 옛 숫자 글꼴 | 새 글꼴 |
 |---|---|---|
@@ -636,7 +636,7 @@ components:
 
 **The Numeral Scope Rule.** 숫자 글꼴은 따로 없다. 숫자 요소(금액, 달력 날짜·금액, 날짜 머리, 건수, 월 제목)는 문장과 같은 글꼴에 고정폭 숫자만 더한다. 웹은 그런 요소에 `font-family: var(--font-amount)`(= `--font-text`)와 `font-variant-numeric: tabular-nums`를, 숫자와 한글이 섞인 글자("2026년 12월 12일 토요일", "11월 29일 – 12월 5일")는 `components/NumberedText.tsx`로 숫자 묶음만 감싼다(`data/numberRuns.ts` `numberRuns`: 숫자·`, . % + - / :`·U+2212와 그 바로 뒤의 `원 년 월 일 건 만 억`). 그래서 "토요일"의 "일", "문구만"의 "만"은 묶음에 들지 않는다. `--font-amount`·`NumberedText`(iOS `MCNumberedText`)라는 이름은 숫자 요소 규칙을 한곳에서 바꾸려고 남겨 두었다. iOS는 `mcNumberFont` / `MCMoneyText`(숫자 + "원") / `MCNumberedText`(같은 규칙, 직접 만든 글꼴일 때만 단위 포함)가 같다. 입력 화면 금액·계산기·연·월 팝업은 두 플랫폼 모두 숫자 요소(`--font-amount`·`NumberedText` / `mcNumberFont`)를 쓰지 않는다(웹 입력 금액에는 `tabular-nums`만 건다).
 
-**The Unit Rule.** iOS `MCMoneyText`: 금액 뒤 "원"은 직접 만든 글꼴이면 숫자와 같은 글꼴·크기로 그리고(`usesHandmadeFont`), 그 밖의 글꼴이면 숫자보다 한 단계 작은 글자(0.76배, 600)로 붙인다(`MCNumberFont.unitFont`). 웹 `WonAmount`(요약 금액·내역 행 금액·상단 색상 카드)는 글꼴과 상관없이 늘 0.76em / 600인 작은 "원"이다(아래 Plan Deviations). 예산 문구 속 금액("남은 예산 31,750원")은 웹 `Dashboard` `.budgetNumber`가 "원"까지 숫자와 같은 17/600으로 묶고, iOS `DashboardView.budgetAmountText`는 직접 만든 글꼴일 때만 "원"까지 숫자 크기로, 그 밖에는 "원"을 문장 글자(15/700)로 붙인다. 낭독기는 "3,250,000원"을 그대로 읽는다.
+**The Unit Rule.** 금액 뒤 "원"은 글꼴과 상관없이 숫자보다 한 단계 작은 글자(0.76배, 600)로 붙인다: 웹 `WonAmount`(요약 금액·내역 행 금액·상단 색상 카드), iOS `MCMoneyText` / `MCNumberFont.unitFont`(요약 금액·내역 행 금액). 예산 문구 속 금액("남은 예산 31,750원")은 두 플랫폼 모두 "원"까지 숫자와 같은 글꼴·크기로 묶는다(웹 `.budgetNumber`, iOS `DashboardView.budgetAmountText`). 낭독기는 "3,250,000원"을 그대로 읽는다.
 
 **The Tabular Rule.** 금액·날짜·퍼센트·건수는 고정폭 숫자다(직접 만든 글꼴은 원래 고정폭이고, 그 밖의 글꼴은 그 글꼴의 숫자에 `tabular-nums` / `.monospacedDigit()`. 웹은 글꼴과 상관없이 숫자 요소에 `tabular-nums`를 건다). 금액은 오른쪽 정렬하고, 요약 칸은 개수에 따라 왼쪽·가운데·오른쪽으로 정렬한다.
 
@@ -948,8 +948,6 @@ components:
 - **떠 있는 버튼 아래 여백 (일부러 다름):** 웹 26 + 안전 영역, iOS 14. iOS는 안전 영역 안쪽 기준이라 숫자가 다르다.
 - **어둡게 accent 위 글자:** 웹은 accent를 채우지 않고 accent-fill(#2F6BDB) 위 흰 글자, iOS `onAccent`는 #1D2025(글자용 파랑 위 어두운 글자), `onActionFill`이 흰색.
 - **결제수단 칩 글자·꺼짐 고리:** 웹 13.5px, iOS `.label`(13). 꺼짐 고리 색: 웹 글자색, iOS 분류 색.
-- **금액 뒤 "원" (글꼴 합치기 뒤 확인, 2026-12-13):** iOS `MCMoneyText`는 직접 만든 글꼴이면 "원"을 숫자와 같은 크기로 그리지만, 웹 `WonAmount`(요약 금액·내역 행 금액)는 글꼴과 상관없이 늘 0.76em / 600이다. 맞출지는 정하지 않았다.
-- **모르는 글꼴 값 (2026-12-13):** 웹 `parseFontStyle`은 모르는 값을 동글로, iOS `AppFontStyle(storedValue:)`는 시스템 폰트로 읽는다(더 새 앱이 만든 값을 옛 앱이 읽을 때만 생김).
 
 ### 1차 개편 계획(`docs/design-redesign-plan.md` 2장) 대비, 아직 남은 것
 

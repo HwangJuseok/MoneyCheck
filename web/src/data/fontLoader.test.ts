@@ -116,6 +116,31 @@ describe('font style prefs', () => {
     }
   })
 
+  it('serves every downloadable style as WOFF2 sized from the real files, and keeps the iOS TTF / OTF originals', () => {
+    // iOS (FontDownloadManager) downloads these from the same folders: CTFontManager takes TTF / OTF only
+    const iosFiles: Record<string, string[]> = {
+      serif: ['GowunBatang-Regular.ttf', 'GowunBatang-Bold.ttf'],
+      pretendard: ['Pretendard-Regular.otf', 'Pretendard-Bold.otf'],
+      jua: ['Jua-Regular.ttf'],
+      gaegu: ['Gaegu-Regular.ttf', 'Gaegu-Bold.ttf'],
+      gowundodum: ['GowunDodum-Regular.ttf'],
+    }
+    for (const style of DOWNLOADABLE_FONT_STYLES) {
+      const spec = WEB_FONTS[style]
+      const dir = new URL(`../../public${spec.faces[0].url.replace(/[^/]+$/, '')}`, import.meta.url)
+      let total = 0
+      for (const face of spec.faces) {
+        expect(face.format, face.url).toBe('woff2')
+        expect(face.url, face.url).toMatch(/\.woff2$/)
+        const file = new URL(face.url.split('/').pop()!, dir)
+        expect(readFileSync(file).toString('latin1', 0, 4), face.url).toBe('wOF2')
+        total += statSync(file).size
+      }
+      expect(spec.sizeLabel, style).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
+      for (const name of [...iosFiles[style], 'OFL.txt']) expect(existsSync(new URL(name, dir)), `${style} ${name}`).toBe(true)
+    }
+  })
+
   it('downloads 고운바탕 (Regular + Bold) for 명조체, and ships its files with the OFL text', () => {
     const spec = WEB_FONTS.serif
     expect(spec.family).toBe('MC Gowun Batang')
@@ -177,7 +202,7 @@ describe('createFontLoader', () => {
       ['MC Gaegu', '400'],
       ['MC Gaegu', '700'],
     ])
-    expect(created[0].source).toBe("url(/fonts/gaegu/Gaegu-Regular.ttf) format('truetype')")
+    expect(created[0].source).toBe("url(/fonts/gaegu/Gaegu-Regular.woff2) format('woff2')")
     expect(added).toHaveLength(2)
     expect(loader.status('gaegu')).toBe('loaded')
     expect(seen).toEqual(['loading', 'loaded'])

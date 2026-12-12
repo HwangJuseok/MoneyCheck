@@ -184,7 +184,7 @@ public struct DashboardView: View {
                     .foregroundStyle(warnColor)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .accessibilityHidden(true)
-                Text("예산보다 \(budgetAmountText(Int(-status.remaining).formatted()))\(budgetUnitOutside) 더 썼어요")
+                Text("예산보다 \(budgetAmountText(Int(-status.remaining).formatted())) 더 썼어요")
                     .mcFont(.subhead)
                     .fontWeight(.bold)
                     .foregroundStyle(textColor)
@@ -192,7 +192,7 @@ public struct DashboardView: View {
                     .minimumScaleFactor(0.6)
             }
         } else {
-            Text("남은 예산 \(budgetAmountText(budgetRemainingText(status)))\(budgetUnitOutside)")
+            Text("남은 예산 \(budgetAmountText(budgetRemainingText(status)))")
                 .mcFont(.subhead)
                 .fontWeight(.bold)
                 .foregroundStyle(textColor)
@@ -201,15 +201,9 @@ public struct DashboardView: View {
         }
     }
 
-    /// 문장 속 금액. 직접 만든 글꼴이면 "원"까지 숫자 글꼴로 그린다(읽는 문장은 같음).
+    /// 문장 속 금액. 글꼴과 상관없이 "원"까지 숫자 글꼴·크기로 그린다(웹 Dashboard `.budgetNumber`와 같음, 읽는 문장은 같음).
     private func budgetAmountText(_ number: String) -> Text {
-        let unit = themeManager.fontStyle.usesHandmadeFont ? "원" : ""
-        return Text(verbatim: number + unit).font(budgetNumberFont)
-    }
-
-    /// 직접 만든 글꼴이 아니면 문장 글꼴로 붙이는 "원"
-    private var budgetUnitOutside: String {
-        themeManager.fontStyle.usesHandmadeFont ? "" : "원"
+        Text(verbatim: number + "원").font(budgetNumberFont)
     }
 
     /// 문장 속 금액 숫자 글꼴 (설정의 글꼴)

@@ -59,24 +59,26 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
     ],
     sizeLabel: '1.6MB',
   },
+  // 주아, 개구, 고운돋움: WOFF2 converted losslessly from the official TTFs like 고운바탕 (2.1 → 0.4 MB, 3.2 + 3.0 →
+  // 0.3 + 0.5 MB, 7.2 → 0.4 MB); the TTFs stay next to them for iOS (FontDownloadManager).
   jua: {
     family: 'MC Jua',
     // Jua has a single (already heavy) weight: let it serve every weight instead of a synthetic bold.
-    faces: [{ url: '/fonts/jua/Jua-Regular.ttf', format: 'truetype', weight: '100 900' }],
-    sizeLabel: '2.1MB',
+    faces: [{ url: '/fonts/jua/Jua-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    sizeLabel: '0.4MB',
   },
   gaegu: {
     family: 'MC Gaegu',
     faces: [
-      { url: '/fonts/gaegu/Gaegu-Regular.ttf', format: 'truetype', weight: '400' },
-      { url: '/fonts/gaegu/Gaegu-Bold.ttf', format: 'truetype', weight: '700' },
+      { url: '/fonts/gaegu/Gaegu-Regular.woff2', format: 'woff2', weight: '400' },
+      { url: '/fonts/gaegu/Gaegu-Bold.woff2', format: 'woff2', weight: '700' },
     ],
-    sizeLabel: '6.1MB',
+    sizeLabel: '0.8MB',
   },
   gowundodum: {
     family: 'MC Gowun Dodum',
-    faces: [{ url: '/fonts/gowundodum/GowunDodum-Regular.ttf', format: 'truetype', weight: '400' }],
-    sizeLabel: '7.2MB',
+    faces: [{ url: '/fonts/gowundodum/GowunDodum-Regular.woff2', format: 'woff2', weight: '400' }],
+    sizeLabel: '0.4MB',
   },
 }
 

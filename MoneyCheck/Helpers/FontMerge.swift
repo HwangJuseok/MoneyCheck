@@ -49,6 +49,13 @@ nonisolated enum FontMerge {
         Set(handmade.map(\.name)).union(otherNames).union([systemName])
     }
 
+    /// 저장된 '글꼴' 값 읽기 (웹 parseFontStyle과 같다): 아는 이름이면 그대로, 모르는 값·없음이면 기본 동글.
+    /// "시스템 폰트"를 직접 고른 사용자는 그대로 시스템 폰트다. 1회 이전(merge)은 이 규칙을 거치지 않고 원래 문자열로 한다.
+    static func storedName(_ value: String?) -> String {
+        guard let value, knownNames.contains(value) else { return defaultName }
+        return value
+    }
+
     static func isHandmade(_ fontName: String?) -> Bool {
         handmade.contains { $0.name == fontName }
     }

@@ -18,9 +18,10 @@ extension AppFontStyle {
         FontMerge.isHandmade(rawValue)
     }
 
-    /// 저장된 값(UserSettings.fontName)으로 만든다. 모르는 값이면 시스템 폰트(이전 버전과 같은 규칙).
+    /// 저장된 값(UserSettings.fontName)으로 만든다. 모르는 값·없음이면 기본 동글(웹 parseFontStyle과 같은 규칙,
+    /// FontMerge.storedName). 직접 고른 "시스템 폰트"는 그대로 시스템 폰트다.
     init(storedValue: String?) {
-        self = storedValue.flatMap(AppFontStyle.init(rawValue:)) ?? .system
+        self = AppFontStyle(rawValue: FontMerge.storedName(storedValue)) ?? .defaultStyle
     }
 
     /// 화면에 보이는 이름 ("동글(기본)")

@@ -13,7 +13,7 @@ export const PRIVACY: LegalDoc = {
   sections: [
     {
       heading: '1. 처리하는 개인정보 항목과 목적',
-      paragraphs: ['서비스는 아래 목적에 필요한 최소한의 정보만 처리합니다. 로그인하지 않고 기기 안에서만 쓰는 경우(아이폰 앱, 웹 데모)에는 운영자가 개인정보를 받지 않습니다. 다만 웹의 글꼴 설정에서 내려받는 글꼴을 고르면, 글꼴 파일을 받을 때 운영 서버(Vercel)에 접속 기록(IP 주소, 시각, 기기 정보)이 남을 수 있습니다.'],
+      paragraphs: ['서비스는 아래 목적에 필요한 최소한의 정보만 처리합니다. 로그인하지 않고 기기 안에서만 쓰는 경우(아이폰 앱, 웹 데모)에는 운영자가 개인정보를 받지 않습니다. 다만 웹이나 아이폰 앱의 글꼴 설정에서 내려받는 글꼴을 고르면, 글꼴 파일을 받을 때 운영 서버(Vercel)에 접속 기록(IP 주소, 시각, 기기 정보)이 남을 수 있습니다.'],
       table: {
         head: ['구분', '항목', '목적'],
         rows: [
@@ -70,7 +70,7 @@ export const PRIVACY: LegalDoc = {
       bullets: [
         '연락처: 각 업체의 개인정보 처리방침 — Supabase(supabase.com/privacy), Vercel(vercel.com/legal/privacy-policy), Anthropic(anthropic.com/legal/privacy), Apple(apple.com/legal/privacy), Resend(resend.com/legal/privacy-policy).',
         '영수증 AI 인식은 처음 쓸 때 동의를 받으며, 설정에서 언제든 철회할 수 있습니다. 동의하지 않거나 철회하면 사진은 Anthropic으로 보내지 않고 기기 안에서만 읽습니다. 만 14세 미만 아동은 보호자가 동의한 경우에만 보냅니다.',
-        'Supabase·Vercel로의 이전을 원하지 않으면 로그인하지 않고 기기 안에서만 쓸 수 있습니다(아이폰 앱, 웹 데모). 이 경우 동기화와 가족 공유는 쓸 수 없습니다.',
+        'Supabase·Vercel로의 이전을 원하지 않으면 로그인하지 않고 기기 안에서만 쓸 수 있습니다(아이폰 앱, 웹 데모). 이 경우 동기화와 가족 공유는 쓸 수 없고, 내려받는 글꼴을 고르지 않으면 글꼴 파일을 받을 때의 접속 기록도 남지 않습니다.',
       ],
     },
     {
