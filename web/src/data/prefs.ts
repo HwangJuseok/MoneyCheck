@@ -1,7 +1,8 @@
-// Device-local preferences (contract §3: theme, font, calendar start weekday, yearly total,
+// Device-local preferences (contract §3: theme, font, calendar start weekday, yearly total, header color,
 // payment-source filter, selected group tab and last used payment source are never synced).
 
 import { ALL_GROUP_KEY, APP_THEMES, type AppTheme } from '../domain'
+import { DEFAULT_HEADER_COLOR, parseHeaderColor, type HeaderColor } from './headerColors'
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
 export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light'] as const
@@ -30,6 +31,8 @@ export interface Prefs {
   /** 1 = Sunday, 2 = Monday */
   calendarStartWeekday: 1 | 2
   showYearlyTotal: boolean
+  /** 상단 색상: month summary panel colors, independent of the theme (data/headerColors.ts). */
+  headerColor: HeaderColor
   lastPaymentSourceID: string | null
 }
 
@@ -38,6 +41,7 @@ export const DEFAULT_PREFS: Prefs = {
   fontStyle: 'system',
   calendarStartWeekday: 1,
   showYearlyTotal: true,
+  headerColor: DEFAULT_HEADER_COLOR,
   lastPaymentSourceID: null,
 }
 
@@ -46,6 +50,7 @@ export const PREF_KEYS = {
   fontStyle: 'mc.fontStyle',
   calendarStartWeekday: 'mc.calendarStartWeekday',
   showYearlyTotal: 'mc.showYearlyTotal',
+  headerColor: 'mc.headerColor',
   lastPaymentSourceID: 'mc.lastPaymentSourceID',
 } as const satisfies Record<keyof Prefs, string>
 
@@ -65,11 +70,13 @@ export function loadPrefs(storage: KeyValueStorage): Prefs {
   const weekday = storage.getItem(PREF_KEYS.calendarStartWeekday)
   const yearly = storage.getItem(PREF_KEYS.showYearlyTotal)
   const last = storage.getItem(PREF_KEYS.lastPaymentSourceID)
+  const header = storage.getItem(PREF_KEYS.headerColor)
   return {
     theme: (APP_THEMES as readonly string[]).includes(theme ?? '') ? (theme as AppTheme) : DEFAULT_PREFS.theme,
     fontStyle: (FONT_STYLES as readonly string[]).includes(font ?? '') ? (font as FontStyle) : DEFAULT_PREFS.fontStyle,
     calendarStartWeekday: weekday === '2' ? 2 : 1,
     showYearlyTotal: yearly == null ? DEFAULT_PREFS.showYearlyTotal : yearly === 'true',
+    headerColor: parseHeaderColor(header),
     lastPaymentSourceID: last ? last.toLowerCase() : null,
   }
 }

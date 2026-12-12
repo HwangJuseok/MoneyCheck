@@ -96,11 +96,17 @@ export function SettingsRow({
   const showChevron = chevron ?? (!!onClick || !!href)
   const content = (
     <>
-      {leading ?? (Icon && (
-        <span className={styles.rowIcon} aria-hidden="true">
-          <Icon size={20} strokeWidth={2} />
-        </span>
-      ))}
+      {leading ? (
+        <span className={styles.rowLeading}>{leading}</span>
+      ) : (
+        Icon && (
+          <span className={styles.rowLeading}>
+            <span className={styles.rowIcon} aria-hidden="true">
+              <Icon size={18} strokeWidth={2} />
+            </span>
+          </span>
+        )
+      )}
       <span className={styles.rowText}>
         <span className={cx(styles.rowTitle, accent && styles.accentText)}>{title}</span>
         {subtitle && <span className={styles.rowSubtitle}>{subtitle}</span>}
@@ -144,7 +150,7 @@ interface SettingsCheckRowProps {
 export function SettingsCheckRow({ title, selected, onSelect, leading, subtitle }: SettingsCheckRowProps) {
   return (
     <button type="button" role="radio" aria-checked={selected} className={styles.row} onClick={onSelect}>
-      {leading}
+      {leading && <span className={styles.rowLeading}>{leading}</span>}
       <span className={styles.rowText}>
         <span className={styles.rowTitle}>{title}</span>
         {subtitle && <span className={styles.rowSubtitle}>{subtitle}</span>}

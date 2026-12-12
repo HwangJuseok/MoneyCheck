@@ -8,6 +8,9 @@ public struct MainView: View {
     @Environment(SyncService.self) private var sync
     /// iPad처럼 가로가 넓으면(.regular) 2열 배치. 기기 모델이 아니라 크기 등급으로만 고른다.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    /// 상단 색상 (기기 설정, 동기화 안 함). 모르는 값이면 기본.
+    @AppStorage(HeaderColor.storageKey) private var headerColorRaw = HeaderColor.defaultValue.rawValue
 
     @State private var isShowingAddTransaction = false
     @State private var isShowingOCRImport = false
@@ -39,13 +42,15 @@ public struct MainView: View {
                     ScrollView(.vertical) {
                         VStack(spacing: 8) {
                             mainColumnContent
-                            selectedDateTransactions
+                            selectedDateTransactions(inCard: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .top)
-                        // 떠 있는 버튼(높이 56 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
-                        .padding(.bottom, 88)
+                        // 떠 있는 버튼(높이 58 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
+                        .padding(.bottom, 90)
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    // 위 판 바탕이 상태 표시줄 밑까지 보이도록 잘라내지 않는다.
+                    .scrollClipDisabled()
 
                     floatingActions
                 }
@@ -78,15 +83,19 @@ public struct MainView: View {
             }
             // 만 14세 확인 시트(기존 사용자, 닫을 수 없음)와 자녀 첫 안내 (docs/CHILD_CONSENT_PLAN.md §3)
             .ageGatePresentations()
+            // 상태 표시줄 글자색을 위 판에 맞춘다(진한 판 = 흰 글자). 바 바탕은 그리지 않는다.
+            .toolbarBackground(.hidden, for: .navigationBar)
+            // 2열(아이패드)에서는 판이 왼쪽 열에만 있고 상태 표시줄 밑으로 들어가지 않으므로 화면 모드를 그대로 따른다.
+            .toolbarColorScheme(isRegularWidth ? nil : (panelStyle.isDarkPanel ? .dark : .light), for: .navigationBar)
         }
         .id(themeManager.theme)
     }
 
-    /// 왼쪽(또는 한 열) 기둥: 상단 바, 요약, 그룹 탭, 분류 칩, 달력
+    /// 왼쪽(또는 한 열) 기둥: 위 판(상단 바·요약·예산 막대), 그룹 세그먼트, 분류 칩, 달력
     @ViewBuilder
     private var mainColumnContent: some View {
-        topAppBar
-        DashboardView(viewModel: viewModel)
+        headerPanel
+            .padding(.bottom, 6)
         if !viewModel.paymentGroups.isEmpty {
             GroupTabBar(viewModel: viewModel) {
                 isShowingGroupManagement = true
@@ -101,6 +110,42 @@ public struct MainView: View {
     private var isRegularWidth: Bool {
         horizontalSizeClass == .regular
     }
+
+    // MARK: - 위 판 (시안 D: 상단 색상으로 칠한 판 하나)
+
+    private var headerColor: HeaderColor {
+        HeaderColor(storedValue: headerColorRaw)
+    }
+
+    /// 지금 화면 모드(테마가 정함)에 맞는 상단 색상
+    private var panelStyle: HeaderPanelStyle {
+        HeaderPanelStyle(headerColor, scheme: colorScheme)
+    }
+
+    /// 상태 표시줄 아래부터 예산 막대까지 이어지는 색 판. 모서리를 둥글리지 않고 그림자도 없이 색으로만 아래와 나눈다
+    /// (의뢰인 요청, 시안 D의 26pt 둥근 아래 모서리를 뺌).
+    /// 바탕만 위쪽 안전 영역(상태 표시줄) 밑까지 칠한다. 위로 당겨도(바운스) 같은 색이 보이도록 넉넉히 위로 늘린다.
+    /// 2열(아이패드)에서는 왼쪽 열 폭의 네모 판으로, 상태 표시줄 아래에서 시작한다(오른쪽 패널과 위를 맞춤).
+    private var headerPanel: some View {
+        VStack(spacing: 0) {
+            topAppBar
+            DashboardView(viewModel: viewModel)
+                .padding(.horizontal, MCSpace.screen)
+                .padding(.top, 10)
+        }
+        .padding(.bottom, MCSpace.lg)
+        .environment(\.headerPanelStyle, panelStyle)
+        .background(alignment: .bottom) {
+            Rectangle()
+                .fill(panelStyle.background)
+                .padding(.top, isRegularWidth ? 0 : -Self.panelOverscroll)
+                .accessibilityHidden(true)
+        }
+        .padding(.top, isRegularWidth ? 8 : 0)
+    }
+
+    /// 판 바탕을 위로 늘리는 길이 (상태 표시줄 + 당김 여유)
+    private static let panelOverscroll: CGFloat = 800
 
     // MARK: - 2열 배치 (가로 .regular, 웹 데스크톱 배치와 같은 구조)
 
@@ -128,7 +173,7 @@ public struct MainView: View {
                 .padding(.top, 8)
                 .padding(.bottom, MCSpace.md)
         }
-        .padding(.leading, MCSpace.xs)
+        .padding(.leading, MCSpace.md)
         .padding(.trailing, MCSpace.xl)
         .frame(maxWidth: Self.regularMaxWidth)
         .frame(maxWidth: .infinity)
@@ -139,7 +184,7 @@ public struct MainView: View {
     private static let panelMinWidth: CGFloat = 300
     private static let regularMaxWidth: CGFloat = 1320
 
-    /// 오른쪽 패널: paper-fresh + 1pt rule, 반경 20, 그림자 없음. 위에 보기 전환(선택한 날 / 월 목록 / 그래프).
+    /// 오른쪽 패널: surface, 반경 20, 그림자 없음. 위에 보기 전환(선택한 날 / 월 목록 / 그래프).
     private var sidePanel: some View {
         let shape = RoundedRectangle(cornerRadius: MCRadius.lg, style: .continuous)
         return VStack(spacing: 0) {
@@ -153,7 +198,7 @@ public struct MainView: View {
         }
         .background(Theme.surface, in: shape)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.rule, lineWidth: 1))
+        .overlay(shape.strokeBorder(Theme.cardEdge, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("상세 패널")
     }
@@ -163,7 +208,7 @@ public struct MainView: View {
         switch panelTab {
         case .day:
             ScrollView(.vertical) {
-                selectedDateTransactions
+                selectedDateTransactions(inCard: false)
                     // 떠 있는 버튼이 마지막 내역을 가리지 않게 합니다.
                     .padding(.bottom, Self.panelBottomInset)
             }
@@ -177,8 +222,8 @@ public struct MainView: View {
         }
     }
 
-    /// 패널 안 스크롤 끝 여백: 떠 있는 버튼(56 + 아래 14) + 여유
-    private static let panelBottomInset: CGFloat = 88
+    /// 패널 안 스크롤 끝 여백: 떠 있는 버튼(58 + 아래 14) + 여유
+    private static let panelBottomInset: CGFloat = 90
 
     // MARK: - 상단 바
 
@@ -215,12 +260,12 @@ public struct MainView: View {
                 Button {
                     isShowingMonthPicker = true
                 } label: {
-                    HStack(spacing: MCSpace.xxs) {
+                    HStack(spacing: 3) {
                         monthTitleLabel
                         // 누르면 연·월 팝업이 뜬다는 장식 표시 (읽어 주지 않음)
                         Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(panelStyle.text)
                             // 장식이라 큰 글자에서 제목 자리를 뺏지 않게 키우는 한도를 둔다
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .accessibilityHidden(true)
@@ -284,8 +329,8 @@ public struct MainView: View {
     private func monthArrow(systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.textSecondary)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(panelStyle.label)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(width: MCSpace.minTap, height: MCSpace.minTap)
                 .contentShape(Rectangle())
@@ -302,15 +347,15 @@ public struct MainView: View {
                 ProgressView()
                     .controlSize(.mini)
                     .frame(width: 14, height: 14)
-                    .background(Circle().fill(Theme.background))
+                    .background(Circle().fill(panelStyle.background))
                     .accessibilityLabel("동기화 중")
             case .offline, .error:
                 Image(systemName: "exclamationmark.icloud.fill")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(panelStyle.label)
                     .dynamicTypeSize(...DynamicTypeSize.large)
                     .frame(width: 16, height: 16)
-                    .background(Circle().fill(Theme.background))
+                    .background(Circle().fill(panelStyle.background))
                     .accessibilityLabel("동기화 안 됨")
             default:
                 EmptyView()
@@ -318,13 +363,13 @@ public struct MainView: View {
         }
     }
 
-    private var selectedDateTransactions: some View {
-        VStack(alignment: .leading, spacing: MCSpace.xs) {
+    /// 선택한 날 목록. 한 열(아이폰)에서는 바탕 위 흰 묶음(반경 18)으로, 2열에서는 오른쪽 패널 안에 그대로 그린다.
+    private func selectedDateTransactions(inCard: Bool) -> some View {
+        VStack(alignment: .leading, spacing: MCSpace.xxs) {
             // 건수는 날짜 바로 뒤에 둔다(웹과 같음). 오른쪽 끝에 두면 아이폰에서 떠 있는 버튼에 가려진다.
             HStack(alignment: .firstTextBaseline, spacing: MCSpace.xs) {
                 // "선택한 날짜" 머리말은 화면에서 빼고 VoiceOver 이름으로만 남긴다.
-                Text(viewModel.selectedDate.koreanDateAndWeekdayString)
-                    .mcFont(.heading)
+                MCNumberedText(viewModel.selectedDate.koreanDateAndWeekdayString, role: .heading)
                     .foregroundStyle(Theme.text)
                     .accessibilityLabel("선택한 날짜")
                     .accessibilityValue(viewModel.selectedDate.koreanDateAndWeekdayString)
@@ -338,6 +383,8 @@ public struct MainView: View {
 
                 Spacer(minLength: 0)
             }
+            .padding(.horizontal, inCard ? MCSpace.xxs : 0)
+            .padding(.top, inCard ? MCSpace.xs : 0)
 
             if selectedTransactions.isEmpty {
                 emptyState
@@ -364,9 +411,19 @@ public struct MainView: View {
                 }
             }
         }
-        .padding(.horizontal, MCSpace.screen)
-        .padding(.top, MCSpace.sm)
+        .padding(.horizontal, inCard ? 10 : MCSpace.screen)
+        .padding(.top, inCard ? MCSpace.xxs : MCSpace.sm)
+        .padding(.bottom, inCard ? MCSpace.xxs : 0)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background {
+            if inCard {
+                RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
+                    .fill(Theme.surface)
+                RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
+                    .strokeBorder(Theme.cardEdge, lineWidth: 1)
+            }
+        }
+        .padding(.horizontal, inCard ? MCSpace.screen : 0)
     }
 
     /// 선택한 날짜에 내역이 없을 때: 장식 아이콘 + 기존 문구
@@ -384,7 +441,7 @@ public struct MainView: View {
         .frame(maxWidth: .infinity, minHeight: 96)
     }
 
-    /// 떠 있는 버튼: "내역 추가"가 주 동작(강조색 56), "영수증"은 보조(종이 + 1pt 선 48)
+    /// 떠 있는 버튼: "내역 추가"가 주 동작(동작 파랑 58), "영수증"은 보조(흰 면 48, 아이콘은 동작 파랑)
     private var floatingActions: some View {
         HStack(alignment: .center, spacing: MCSpace.sm) {
             Button {
@@ -392,11 +449,11 @@ public struct MainView: View {
             } label: {
                 Image(systemName: "doc.text.viewfinder")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.text)
+                    .foregroundStyle(Theme.accent)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(width: 48, height: 48)
                     .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.rule, lineWidth: 1))
+                    .overlay(Circle().strokeBorder(Theme.cardEdge, lineWidth: 1))
                     .mcShadow(.floating, in: Circle())
                     .contentShape(Circle())
             }
@@ -407,11 +464,11 @@ public struct MainView: View {
             } label: {
                 Image(systemName: "pencil")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.onAccent)
+                    .foregroundStyle(Theme.onActionFill)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.accent, in: Circle())
-                    .mcShadow(.floating, in: Circle())
+                    .frame(width: 58, height: 58)
+                    .background(Theme.actionFill, in: Circle())
+                    .shadow(color: colorScheme == .dark ? .black.opacity(0.45) : Theme.actionFill.opacity(0.35), radius: 8, y: 6)
                     .contentShape(Circle())
             }
             .accessibilityLabel("내역 추가")
@@ -443,17 +500,17 @@ public struct MainView: View {
     }
 
     /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44.
-    /// isActive: 2열 배치에서 오른쪽 패널이 이 버튼의 보기를 보여 주는 중 (강조색 채움 + on-accent 아이콘)
+    /// isActive: 2열 배치에서 오른쪽 패널이 이 버튼의 보기를 보여 주는 중 (판 글자색 채움 + 판 바탕색 아이콘)
     @ViewBuilder
     private func navigationButton(systemImage: String, isActive: Bool = false, action: @escaping () -> Void) -> some View {
         if isActive {
             Button(action: action) {
                 Image(systemName: systemImage)
                     .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(Theme.onAccent)
+                    .foregroundStyle(panelStyle.background)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(width: CircleIconLabel.visibleSize, height: CircleIconLabel.visibleSize)
-                    .background(Theme.accent, in: Circle())
+                    .background(panelStyle.text, in: Circle())
                     .frame(width: MCSpace.minTap, height: MCSpace.minTap)
                     .contentShape(Rectangle())
             }
@@ -476,10 +533,8 @@ public struct MainView: View {
             ViewThatFits(in: .horizontal) {
                 monthTitleText(monthTitle)
                 VStack(spacing: 0) {
-                    Text(verbatim: "\(date.year)년")
-                        .monospacedDigit()
-                        .mcFont(.caption)
-                        .foregroundStyle(Theme.textSecondary)
+                    MCNumberedText("\(date.year)년", role: .caption)
+                        .foregroundStyle(panelStyle.label)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     monthTitleText("\(date.month)월")
@@ -489,10 +544,8 @@ public struct MainView: View {
     }
 
     private func monthTitleText(_ title: String) -> some View {
-        Text(title)
-            .monospacedDigit()
-            .mcFont(.title)
-            .foregroundStyle(Theme.text)
+        MCNumberedText(title, role: .title, numberSize: 22)
+            .foregroundStyle(panelStyle.text)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
     }

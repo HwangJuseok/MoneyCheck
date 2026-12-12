@@ -1,10 +1,11 @@
-/* [목록][그래프]  ‹ 12월 ⌄ ›  [검색][설정]. Circle buttons 40; month arrows draw 28 wide but take a
-   44×44 hit area (::before) so the bar still fits a 375px phone. */
+/* On the header panel: [목록][그래프]  ‹ 12월 ⌄ ›  [검색][설정]. Circle buttons 40 (gap 8); month arrows draw
+   30 wide (--p-sec) and take a 44 hit area (::before) so the bar still fits a 375px phone. Colors are the
+   panel's (--p-*); focus rings use the panel ink so they show on every preset. */
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px var(--sp-4) var(--sp-2);
+  height: 48px;
   gap: var(--sp-2);
 }
 
@@ -19,19 +20,18 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
   min-width: 0;
 }
 
 .chevron {
   position: relative;
   flex-shrink: 0;
-  width: 28px;
-  height: 44px;
+  width: 30px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary);
+  color: var(--p-sec);
   border-radius: var(--r-sm);
   transition: color var(--dur-state) var(--ease-out);
 }
@@ -39,17 +39,17 @@
 .chevron::before {
   content: '';
   position: absolute;
-  inset: 0 -8px;
+  inset: -2px -7px;
 }
 
 @media (hover: hover) {
   .chevron:hover {
-    color: var(--text);
+    color: var(--p-fg);
   }
 }
 
 .chevron:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--p-fg);
   outline-offset: 0;
 }
 
@@ -59,37 +59,47 @@
   gap: 2px;
   min-width: 42px;
   height: 40px;
-  padding: 0 var(--sp-1) 0 6px;
+  padding: 0 var(--sp-1);
   border-radius: var(--r-sm);
-  font-size: var(--fs-title);
+  font-size: 21px;
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--text);
+  color: var(--p-fg);
   transition: background var(--dur-state) var(--ease-out);
+}
+
+.titleNumber {
+  font-size: 1.05em;
+  font-weight: 500;
+}
+
+/* Other font styles keep the whole month title bold and one size. */
+:global([data-font]:not([data-font='system'])) .titleNumber {
+  font-size: 1em;
+  font-weight: inherit;
 }
 
 .titleChevron {
   flex-shrink: 0;
-  color: var(--text-secondary);
+  color: var(--p-fg);
   transition: transform var(--dur-state) var(--ease-out);
 }
 
 @media (hover: hover) {
   .title:hover {
-    background: color-mix(in srgb, var(--text) 6%, transparent);
+    background: color-mix(in srgb, var(--p-fg) 8%, transparent);
   }
 }
 
 .title:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--p-fg);
   outline-offset: 0;
 }
 
 .title[aria-expanded='true'] {
-  background: var(--control);
+  background: var(--p-btn);
 }
 
 .title[aria-expanded='true'] .titleChevron {
@@ -97,7 +107,7 @@
 }
 
 /* "2025년 12월" (another year) on a narrow phone: heading size, no decorative chevron, tighter gaps so
-   the title never runs into the arrows (arrow hit area becomes 40×44 here instead of 44×44). */
+   the title never runs into the arrows. */
 @media (max-width: 419.98px) {
   .title[data-long] {
     font-size: var(--fs-heading);
@@ -116,8 +126,8 @@
     gap: var(--sp-1);
   }
 
-  .bar:has(.title[data-long]) .chevron::before {
-    inset: 0 -6px;
+  .bar:has(.title[data-long]) .chevron {
+    width: 26px;
   }
 }
 
@@ -127,8 +137,7 @@
     font-size: var(--fs-body);
   }
 
-  .bar:has(.title[data-long]) {
-    padding-left: var(--sp-3);
-    padding-right: var(--sp-3);
+  .group {
+    gap: 6px;
   }
 }

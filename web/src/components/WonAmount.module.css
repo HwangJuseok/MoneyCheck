@@ -1,0 +1,6 @@
+/* Smaller 원 after an amount (Korean face, a step down from the numerals). */
+.won {
+  margin-left: 1px;
+  font-size: 0.76em;
+  font-weight: 600;
+}

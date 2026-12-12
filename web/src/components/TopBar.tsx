@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { ChartColumn, ChevronDown, ChevronLeft, ChevronRight, List, Search, Settings } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronDown, ChevronLeft, ChevronRight, List, Search, Settings } from 'lucide-react'
 import { actions, useApp } from '../data/appStore'
 import { CircleButton } from './CircleButton'
 import { MonthPicker } from './MonthPicker'
@@ -30,12 +30,12 @@ export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps
     <header className={styles.bar}>
       <div className={styles.group}>
         <CircleButton icon={List} label="목록" onClick={onList} active={listActive} />
-        <CircleButton icon={ChartColumn} label="그래프" onClick={onGraph} active={graphActive} />
+        <CircleButton icon={ChartNoAxesColumn} label="그래프" onClick={onGraph} active={graphActive} />
       </div>
 
       <div className={styles.month}>
         <button type="button" className={styles.chevron} aria-label="이전 달" onClick={() => actions().moveMonth(-1)}>
-          <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+          <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
         </button>
         <button
           ref={titleRef}
@@ -49,11 +49,22 @@ export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps
           title="연도와 월 선택 (오늘로 이동: T)"
           onClick={() => setPickerOpen((open) => !open)}
         >
-          <span aria-live="polite">{title}</span>
-          <ChevronDown className={styles.titleChevron} size={16} strokeWidth={2} aria-hidden="true" />
+          <span aria-live="polite">
+            {/* Numerals one weight lighter than the Korean (design comp D: Futura Medium beside a bold 월). */}
+            {title.split(/(\d+)/).map((part, i) =>
+              /^\d+$/.test(part) ? (
+                <span key={i} className={styles.titleNumber}>
+                  {part}
+                </span>
+              ) : (
+                part
+              ),
+            )}
+          </span>
+          <ChevronDown className={styles.titleChevron} size={18} strokeWidth={2.6} aria-hidden="true" />
         </button>
         <button type="button" className={styles.chevron} aria-label="다음 달" onClick={() => actions().moveMonth(1)}>
-          <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
+          <ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" />
         </button>
         {pickerOpen && (
           <MonthPicker

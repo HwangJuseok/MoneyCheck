@@ -1,4 +1,4 @@
-import { Settings2 } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { ALL_GROUP_KEY } from '../domain'
 import { actions } from '../data/appStore'
 import { usePaymentGroups, useSelectedGroupKey } from '../data/selectors'
@@ -59,7 +59,7 @@ export function GroupTabs() {
         })}
       </div>
       <button type="button" className={styles.manage} onClick={openGroupSettings}>
-        <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
         그룹 관리
       </button>
     </div>

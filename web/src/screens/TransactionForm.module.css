@@ -70,7 +70,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--on-accent);
+  color: var(--on-ink);
   transition: transform var(--dur-press) var(--ease-out);
 }
 
@@ -321,7 +321,7 @@
   font-weight: 700;
   line-height: var(--lh-tight);
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   transition:
     background var(--dur-state) var(--ease-out),
     opacity var(--dur-state) var(--ease-out),
@@ -330,7 +330,7 @@
 
 @media (hover: hover) {
   .save:not([data-disabled]):hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+    background: color-mix(in srgb, var(--text) 6%, var(--accent-fill));
   }
 }
 

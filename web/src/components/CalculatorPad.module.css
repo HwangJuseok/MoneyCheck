@@ -114,13 +114,13 @@
 }
 
 .key[data-kind='equals'] {
-  color: var(--on-accent);
+  color: var(--on-ink);
   background: var(--fixed);
 }
 
 .key[data-kind='done'] {
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   font-size: var(--fs-body);
   font-weight: 700;
 }
@@ -132,5 +132,5 @@
 
 .key[data-kind='done']:hover,
 .key[data-kind='done']:active {
-  background: color-mix(in srgb, var(--text) 10%, var(--accent));
+  background: color-mix(in srgb, var(--text) 10%, var(--accent-fill));
 }

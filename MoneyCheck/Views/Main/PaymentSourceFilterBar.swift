@@ -52,13 +52,13 @@ public struct PaymentSourceFilterBar: View {
             .padding(.vertical, 5)
     }
 
-    /// "전체": 점 없음. 모두 보일 때 강조색 1.5pt 테두리 + 먹색 글자로 켜짐을 보인다(분류 칩과 모양이 다름).
+    /// "전체": 점 없음. 모두 보일 때 먹색으로 채우고 바탕색 글자로 켜짐을 보인다(분류 칩과 모양이 다름, 시안 D).
     private var allChip: some View {
         chip(
             title: "전체",
             dot: .none,
             isActive: viewModel.isShowingAllSources,
-            showsAccentRing: true
+            fillsWhenActive: true
         ) {
             viewModel.toggleAllSources()
         }
@@ -92,21 +92,23 @@ public struct PaymentSourceFilterBar: View {
         case color(Color)
     }
 
-    /// 칩: 바탕은 늘 paper-pressed, 색은 점에만.
+    /// 칩: 바탕은 surface(흰 면), 색은 점에만.
     /// 켜짐(보임) = 먹색 글자 + 채운 점, 꺼짐(숨김) = 보조 글자 + 속 빈 점(테두리만).
+    /// fillsWhenActive("전체"): 켜지면 먹색 채움 + 바탕색 글자.
     private func chip(
         title: String,
         dot: ChipDot,
         isActive: Bool,
-        showsAccentRing: Bool = false,
+        fillsWhenActive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
-        Button {
+        let isFilled = fillsWhenActive && isActive
+        return Button {
             withMCAnimation(.state) {
                 action()
             }
         } label: {
-            // 보이는 칩 높이 34, 위아래 5씩 더해 눌림 영역 44
+            // 보이는 칩 높이 32, 위아래 6씩 더해 눌림 영역 44
             HStack(spacing: 6) {
                 if case .color(let dotColor) = dot {
                     ZStack {
@@ -125,19 +127,19 @@ public struct PaymentSourceFilterBar: View {
             }
             .padding(.horizontal, MCSpace.sm)
             .padding(.vertical, 6)
-            .frame(minHeight: 34)
-            .foregroundStyle(isActive ? Theme.text : Theme.textSecondary)
+            .frame(minHeight: 32)
+            .foregroundStyle(isFilled ? Theme.background : (isActive ? Theme.text : Theme.textSecondary))
             .background(
                 Capsule()
-                    .fill(Theme.control)
+                    .fill(isFilled ? Theme.text : Theme.surface)
             )
             .overlay {
-                if showsAccentRing && isActive {
+                if !isFilled {
                     Capsule()
-                        .strokeBorder(Theme.accent, lineWidth: 1.5)
+                        .strokeBorder(Theme.cardEdge, lineWidth: 1)
                 }
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

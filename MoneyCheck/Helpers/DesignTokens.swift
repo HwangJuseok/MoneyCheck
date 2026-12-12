@@ -7,26 +7,28 @@ import UIKit
 // MARK: - 색
 
 /// 역할 색 한 벌. 테마마다 하나씩 있고, System 테마는 밝게/어둡게 두 벌을 묶은 동적 색이다.
+/// 2026-12 재개편(시안 D. 혼합): 크림 종이·장부선 대신 무채색 바탕에 색은 데이터와 동작 파랑만 갖는다.
+/// 메인 화면 위 판의 색은 여기가 아니라 HeaderColor(상단 색상)가 정한다.
 nonisolated struct MCPalette: Sendable {
-    /// 바탕 (paper)
+    /// 바탕 (ground)
     let paper: UIColor
-    /// 카드·팝오버·입력칸 (paper-fresh)
+    /// 카드·목록 묶음·팝오버·입력칸·칩 (surface)
     let surface: UIColor
-    /// 칩·원형 버튼·세그먼트 트랙·키패드 (paper-pressed)
+    /// 세그먼트 트랙·키패드·채운 컨트롤 (control)
     let control: UIColor
     /// 본문 글자 (ink)
     let text: UIColor
-    /// 보조 글자 (ink-soft)
+    /// 보조 글자
     let textSecondary: UIColor
-    /// 비활성·다른 달 날짜 전용 (ink-faded). 본문 글자로 쓰지 않는다.
+    /// 비활성·다른 달 날짜 전용 (faint). 본문 글자로 쓰지 않는다.
     let faded: UIColor
     /// 1pt 구분선
     let rule: UIColor
-    /// 합계 겹줄
+    /// 진한 구분선·중립 점 (미지정 분류 점 등)
     let ruleStrong: UIColor
-    /// 주요 버튼·링크·포커스·오늘
+    /// 링크·글자로 쓰는 동작 색 (act-text)
     let accent: UIColor
-    /// 강조색 위 글자
+    /// accent로 채운 면 위 글자
     let onAccent: UIColor
     let income: UIColor
     let expense: UIColor
@@ -36,51 +38,69 @@ nonisolated struct MCPalette: Sendable {
     let danger: UIColor
     let sunday: UIColor
     let saturday: UIColor
+    /// 달력 씀씀이 원 (지출 원). 글자로 쓰지 않는다.
+    let spendMark: UIColor
+    /// 동작 채움 (고른 날 원, 내역 추가 버튼) (act)
+    let actionFill: UIColor
+    /// actionFill 위 글자·아이콘
+    let onActionFill: UIColor
+    /// 카드 테두리. 바탕과 면이 충분히 구분되면 투명.
+    let cardEdge: UIColor
 
-    /// Light 테마, System 테마(밝게)
+    /// Light 테마, System 테마(밝게). 시안 D 밝은 화면 (C의 무채색 바탕)
     static let light = MCPalette(
-        paper: UIColor(mcHex: 0xF7F2E6),
-        surface: UIColor(mcHex: 0xFFFCF5),
-        control: UIColor(mcHex: 0xEDE6D6),
-        text: UIColor(mcHex: 0x2A2520),
-        textSecondary: UIColor(mcHex: 0x6B6257),
-        faded: UIColor(mcHex: 0xA39A8C),
-        rule: UIColor(mcHex: 0xE3DAC7),
-        ruleStrong: UIColor(mcHex: 0x8A7F6E),
-        accent: UIColor(mcHex: 0x2B4FA0),
-        onAccent: UIColor(mcHex: 0xFFFCF5),
-        income: UIColor(mcHex: 0x2B4FA0),
-        expense: UIColor(mcHex: 0xB93A2A),
+        paper: UIColor(mcHex: 0xF1F2F4),
+        surface: UIColor(mcHex: 0xFFFFFF),
+        control: UIColor(mcHex: 0xE1E4E9),
+        text: UIColor(mcHex: 0x1E2229),
+        textSecondary: UIColor(mcHex: 0x5D6472),
+        faded: UIColor(mcHex: 0xA8AEB9),
+        rule: UIColor(mcHex: 0xE6E8EC),
+        ruleStrong: UIColor(mcHex: 0x9AA2AE),
+        accent: UIColor(mcHex: 0x1F62E0),
+        onAccent: UIColor(mcHex: 0xFFFFFF),
+        income: UIColor(mcHex: 0x1F62E0),
+        expense: UIColor(mcHex: 0xB3222C),
         fixed: UIColor(mcHex: 0x8F5A0A),
         recurring: UIColor(mcHex: 0x2A7354),
-        danger: UIColor(mcHex: 0xB93A2A),
-        sunday: UIColor(mcHex: 0xB93A2A),
-        saturday: UIColor(mcHex: 0x2B4FA0)
+        danger: UIColor(mcHex: 0xB3222C),
+        sunday: UIColor(mcHex: 0xB3222C),
+        saturday: UIColor(mcHex: 0x1F62E0),
+        spendMark: UIColor(mcHex: 0xF0525A),
+        actionFill: UIColor(mcHex: 0x1F62E0),
+        onActionFill: UIColor(mcHex: 0xFFFFFF),
+        cardEdge: .clear
     )
 
-    /// Dark 테마, System 테마(어둡게)
+    /// Dark 테마, System 테마(어둡게). 시안 D 어두운 화면.
+    /// 채움 파랑(#2F6BDB, 흰 글자 4.9:1)과 글자 파랑(#76A6FF)을 나눈다.
     static let dark = MCPalette(
-        paper: UIColor(mcHex: 0x211E1A),
-        surface: UIColor(mcHex: 0x2B2722),
-        control: UIColor(mcHex: 0x37322B),
-        text: UIColor(mcHex: 0xF2ECDF),
-        textSecondary: UIColor(mcHex: 0xB3A998),
-        faded: UIColor(mcHex: 0x6F675B),
-        rule: UIColor(mcHex: 0x3A352E),
-        ruleStrong: UIColor(mcHex: 0x8C8273),
-        accent: UIColor(mcHex: 0x8FB0F0),
-        onAccent: UIColor(mcHex: 0x1B1916),
-        income: UIColor(mcHex: 0x8FB0F0),
-        expense: UIColor(mcHex: 0xF08A7C),
+        paper: UIColor(mcHex: 0x1D2025),
+        surface: UIColor(mcHex: 0x282C33),
+        control: UIColor(mcHex: 0x353A42),
+        text: UIColor(mcHex: 0xECEEF2),
+        textSecondary: UIColor(mcHex: 0xA4ABB7),
+        faded: UIColor(mcHex: 0x5A616D),
+        rule: UIColor(mcHex: 0x353A42),
+        ruleStrong: UIColor(mcHex: 0x6E7581),
+        accent: UIColor(mcHex: 0x76A6FF),
+        onAccent: UIColor(mcHex: 0x1D2025),
+        income: UIColor(mcHex: 0x7FB0FF),
+        expense: UIColor(mcHex: 0xFF9DA0),
         fixed: UIColor(mcHex: 0xE2B15B),
         recurring: UIColor(mcHex: 0x7FC8A4),
-        danger: UIColor(mcHex: 0xF08A7C),
-        sunday: UIColor(mcHex: 0xF08A7C),
-        saturday: UIColor(mcHex: 0x8FB0F0)
+        danger: UIColor(mcHex: 0xFF9DA0),
+        sunday: UIColor(mcHex: 0xFF9DA0),
+        saturday: UIColor(mcHex: 0x7FB0FF),
+        spendMark: UIColor(mcHex: 0xFF6B70),
+        actionFill: UIColor(mcHex: 0x2F6BDB),
+        onActionFill: UIColor(mcHex: 0xFFFFFF),
+        cardEdge: .clear
     )
 
     /// Pink 테마. 분홍 계열은 유지하고 글자로 쓰는 색만 4.5:1 이상으로 짙게 했다.
     /// 웹 web/src/styles/themes.css의 Pink 값과 같다. (paper 기준: 보조 글자 5.5, 강조·지출 5.3, 수입 5.8, 고정 지출 5.3)
+    /// 바탕과 흰 면의 차이가 작아 카드에 옅은 테두리를 둔다.
     static let pink = MCPalette(
         paper: UIColor(mcHex: 0xFFF5F7),
         surface: UIColor(mcHex: 0xFFFFFF),
@@ -98,7 +118,11 @@ nonisolated struct MCPalette: Sendable {
         recurring: UIColor(mcHex: 0x2A7354),
         danger: UIColor(mcHex: 0xB8322F),
         sunday: UIColor(mcHex: 0xB8322F),
-        saturday: UIColor(mcHex: 0x3A66C4)
+        saturday: UIColor(mcHex: 0x3A66C4),
+        spendMark: UIColor(mcHex: 0xEC5F86),
+        actionFill: UIColor(mcHex: 0xC2255A),
+        onActionFill: UIColor(mcHex: 0xFFFFFF),
+        cardEdge: UIColor(mcHex: 0xF0DDE3)
     )
 
     /// BlackPink 테마. 검정 바탕 유지, 강조만 분홍. 수입·지출·고정 지출은 예전처럼 청·적·주황 계열.
@@ -106,7 +130,7 @@ nonisolated struct MCPalette: Sendable {
     static let blackPink = MCPalette(
         paper: UIColor(mcHex: 0x000000),
         surface: UIColor(mcHex: 0x18181C),
-        control: UIColor(mcHex: 0x222026),
+        control: UIColor(mcHex: 0x2A272E),
         text: UIColor(mcHex: 0xFFFFFF),
         textSecondary: UIColor(mcHex: 0x9E8C99),
         faded: UIColor(mcHex: 0x6B5E67),
@@ -120,7 +144,11 @@ nonisolated struct MCPalette: Sendable {
         recurring: UIColor(mcHex: 0x10B981),
         danger: UIColor(mcHex: 0xFF453A),
         sunday: UIColor(mcHex: 0xFF5C5C),
-        saturday: UIColor(mcHex: 0x5C8FF0)
+        saturday: UIColor(mcHex: 0x5C8FF0),
+        spendMark: UIColor(mcHex: 0xFF5C5C),
+        actionFill: UIColor(mcHex: 0xFF2A85),
+        onActionFill: UIColor(mcHex: 0x000000),
+        cardEdge: UIColor(mcHex: 0x2C282E)
     )
 
     /// System 테마: 칸마다 기기 화면 모드(trait)에 따라 light/dark 값을 고르는 동적 색.
@@ -153,7 +181,11 @@ nonisolated struct MCPalette: Sendable {
             recurring: pick(\.recurring),
             danger: pick(\.danger),
             sunday: pick(\.sunday),
-            saturday: pick(\.saturday)
+            saturday: pick(\.saturday),
+            spendMark: pick(\.spendMark),
+            actionFill: pick(\.actionFill),
+            onActionFill: pick(\.onActionFill),
+            cardEdge: pick(\.cardEdge)
         )
     }
 }
@@ -232,8 +264,10 @@ public enum MCRadius {
     public static let sm: CGFloat = 8
     /// 카드·버튼·입력칸·키패드
     public static let md: CGFloat = 12
-    /// 시트·대화상자
+    /// 시트·대화상자·설정 묶음
     public static let lg: CGFloat = 20
+    /// 메인 화면 선택한 날 목록 묶음 (시안 D 18)
+    public static let list: CGFloat = 18
 }
 
 // MARK: - 글자
@@ -358,6 +392,161 @@ public extension View {
     }
 }
 
+// MARK: - 숫자 글자
+
+/// 숫자 글꼴 (시안 D: 숫자는 Futura, 한글은 시스템 글꼴 = Apple SD Gothic Neo).
+/// "시스템 폰트" 글자 스타일에서만 Futura를 쓰고, 다른 네 스타일은 그 스타일의 글꼴을 그대로 쓴다.
+/// size를 주면 그 크기를 기준으로 role의 텍스트 스타일에 맞춰 Dynamic Type으로 커진다.
+public enum MCNumberFont {
+    /// iOS 기본 글꼴 (Futura-Medium, Futura-Bold)
+    static let family = "Futura"
+
+    static var isAvailable: Bool {
+        UIFont.familyNames.contains(family)
+    }
+
+    public static func font(_ role: MCTextRole, style: AppFontStyle, size: CGFloat? = nil, weight: Font.Weight? = nil) -> Font {
+        let baseSize = size ?? role.baseSize
+        if style == .system, isAvailable {
+            // Futura는 Medium(500)과 Bold(700)만 있다. semibold 이상은 Bold, 그 아래는 Medium.
+            let heavyWeights: [Font.Weight] = [.semibold, .bold, .heavy, .black]
+            let face = heavyWeights.contains(weight ?? .medium) ? "Futura-Bold" : "Futura-Medium"
+            return .custom(face, size: baseSize, relativeTo: role.textStyle)
+        }
+        let resolvedWeight = weight ?? role.weight(for: style)
+        if let family = style.registeredFamily {
+            return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(resolvedWeight).monospacedDigit()
+        }
+        if size == nil {
+            return Font.system(role.textStyle, design: style.systemDesign, weight: resolvedWeight).monospacedDigit()
+        }
+        // 크기를 정한 시스템 글꼴도 Dynamic Type을 따르도록 같은 이름의 시스템 글꼴 대신 비율로 키운다.
+        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize)
+        return Font.system(size: scaled, weight: resolvedWeight, design: style.systemDesign).monospacedDigit()
+    }
+
+    /// 금액 뒤 "원" 글자: 숫자의 0.76배, 시스템 글꼴(한글) 600
+    public static func unitFont(_ role: MCTextRole, style: AppFontStyle, size: CGFloat? = nil) -> Font {
+        let baseSize = (size ?? role.baseSize) * 0.76
+        if let family = style.registeredFamily {
+            return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(.semibold)
+        }
+        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize)
+        return Font.system(size: scaled, weight: .semibold, design: style.systemDesign)
+    }
+}
+
+extension MCTextRole {
+    /// UIFontMetrics용 텍스트 스타일
+    var uiTextStyle: UIFont.TextStyle {
+        switch textStyle {
+        case .largeTitle: return .largeTitle
+        case .title: return .title1
+        case .title2: return .title2
+        case .title3: return .title3
+        case .headline: return .headline
+        case .subheadline: return .subheadline
+        case .callout: return .callout
+        case .footnote: return .footnote
+        case .caption: return .caption1
+        case .caption2: return .caption2
+        default: return .body
+        }
+    }
+}
+
+private struct MCNumberFontModifier: ViewModifier {
+    @EnvironmentObject private var themeManager: ThemeManager
+    let role: MCTextRole
+    let size: CGFloat?
+    let weight: Font.Weight?
+
+    func body(content: Content) -> some View {
+        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
+        content.font(MCNumberFont.font(role, style: style, size: size, weight: weight))
+    }
+}
+
+public extension View {
+    /// 숫자(금액·날짜) 글꼴. 시스템 폰트 스타일이면 Futura, 그 밖에는 고른 글자 스타일.
+    func mcNumberFont(_ role: MCTextRole, size: CGFloat? = nil, weight: Font.Weight? = nil) -> some View {
+        modifier(MCNumberFontModifier(role: role, size: size, weight: weight))
+    }
+}
+
+/// 금액 글자: 숫자는 숫자 글꼴, 뒤 "원"은 0.76배 한글 글꼴 (시안의 .won).
+/// VoiceOver는 "3,250,000원" 그대로 읽는다.
+public struct MCMoneyText: View {
+    @EnvironmentObject private var themeManager: ThemeManager
+    private let number: String
+    private let unit: String
+    private let role: MCTextRole
+    private let size: CGFloat?
+    private let weight: Font.Weight?
+
+    public init(_ number: String, unit: String = "원", role: MCTextRole, size: CGFloat? = nil, weight: Font.Weight? = nil) {
+        self.number = number
+        self.unit = unit
+        self.role = role
+        self.size = size
+        self.weight = weight
+    }
+
+    public var body: some View {
+        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
+        let numberText = Text(verbatim: number).font(MCNumberFont.font(role, style: style, size: size, weight: weight))
+        let unitText = Text(verbatim: unit).font(MCNumberFont.unitFont(role, style: style, size: size))
+        Text("\(numberText)\(unitText)")
+            .accessibilityLabel(Text(verbatim: number + unit))
+    }
+}
+
+/// 숫자와 한글이 섞인 글자 ("12월", "2026년 12월 02일 수요일"): 숫자 묶음만 숫자 글꼴로 그린다.
+/// 한글은 role의 글꼴(mcFont와 같은 굵기). VoiceOver는 원래 문자열 그대로 읽는다.
+public struct MCNumberedText: View {
+    @EnvironmentObject private var themeManager: ThemeManager
+    private let text: String
+    private let role: MCTextRole
+    private let numberSize: CGFloat?
+    private let numberWeight: Font.Weight?
+
+    public init(_ text: String, role: MCTextRole, numberSize: CGFloat? = nil, numberWeight: Font.Weight? = nil) {
+        self.text = text
+        self.role = role
+        self.numberSize = numberSize
+        self.numberWeight = numberWeight
+    }
+
+    public var body: some View {
+        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
+        let numberFont = MCNumberFont.font(role, style: style, size: numberSize, weight: numberWeight)
+        var result = Text(verbatim: "")
+        for run in Self.runs(of: text) {
+            let piece = Text(verbatim: run.text)
+            let styled = run.isNumber ? piece.font(numberFont) : piece
+            result = Text("\(result)\(styled)")
+        }
+        return result
+            .font(role.font(style: style))
+            .tracking(role.tracking)
+            .accessibilityLabel(Text(verbatim: text))
+    }
+
+    /// 숫자 묶음(숫자·쉼표·마침표·%·+·-)과 나머지로 나눈다
+    static func runs(of text: String) -> [(text: String, isNumber: Bool)] {
+        var runs: [(text: String, isNumber: Bool)] = []
+        for character in text {
+            let isNumber = character.isASCII && (character.isNumber || ",.%+-/:".contains(character))
+            if let last = runs.last, last.isNumber == isNumber {
+                runs[runs.count - 1].text.append(character)
+            } else {
+                runs.append((String(character), isNumber))
+            }
+        }
+        return runs
+    }
+}
+
 // MARK: - 합계 겹줄
 
 /// 장부 합계 행 위의 겹줄: 1pt 선 두 개, 사이 2pt, rule-strong.
@@ -407,27 +596,28 @@ public struct MCEmptyState: View {
 // MARK: - 카드
 
 public extension View {
-    /// 평평한 종이 카드: paper-fresh 바탕 + 1pt rule 테두리, 반경 12. 그림자 없음. 카드 안에 카드를 넣지 않는다.
+    /// 평평한 면 카드: surface 바탕, 반경 12, 그림자 없음. 바탕과 구분이 약한 테마(Pink·BlackPink)만 1pt 테두리.
+    /// 카드 안에 카드를 넣지 않는다.
     func mcCard(radius: CGFloat = MCRadius.md) -> some View {
         background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Theme.rule, lineWidth: 1)
+                    .strokeBorder(Theme.cardEdge, lineWidth: 1)
             )
     }
 }
 
 // MARK: - 그림자
 
-/// 떠 있는 것에만 쓰는 그림자 (카드에는 쓰지 않는다: 카드는 surface + 1pt rule).
-/// 밝게: 따뜻한 갈색 그림자 두 겹 (웹 --shadow-1/2/3과 같은 값. CSS blur의 절반이 SwiftUI radius).
-/// 어둡게: 검정 40% 한 겹 + 1pt rule 테두리 (어두운 바탕에서는 그림자만으로 윤곽이 안 보여서).
+/// 떠 있는 것에만 쓰는 그림자 (카드에는 쓰지 않는다).
+/// 밝게: 먹색(#1E2229) 그림자 두 겹 (CSS blur의 절반이 SwiftUI radius).
+/// 어둡게: 검정 45% 한 겹. 팝오버·시트는 어두운 바탕에서 윤곽이 안 보여 1pt rule 테두리를 더한다.
 public enum MCShadow: Sendable {
-    /// 팝오버·토스트: 0 2px 6px rgba(58,44,20,.10), 0 8px 24px rgba(58,44,20,.12)
+    /// 팝오버·토스트
     case popover
-    /// 떠 있는 버튼: 0 2px 4px rgba(58,44,20,.14), 0 6px 16px rgba(58,44,20,.18)
+    /// 떠 있는 버튼: 0 4px 12px rgba(30,34,41,.16)
     case floating
-    /// 시트·대화상자: 0 16px 48px rgba(40,30,12,.24)
+    /// 시트·대화상자
     case sheet
 
     struct Layer {
@@ -436,11 +626,13 @@ public enum MCShadow: Sendable {
         let y: CGFloat
     }
 
+    private static let ink: UInt32 = 0x1E2229
+
     /// 밝게: 가까운 그림자 (없으면 nil)
     var lightNear: Layer? {
         switch self {
-        case .popover: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.10), radius: 3, y: 2)
-        case .floating: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.14), radius: 2, y: 2)
+        case .popover: return Layer(color: UIColor(mcHex: Self.ink, alpha: 0.08), radius: 3, y: 2)
+        case .floating: return Layer(color: UIColor(mcHex: Self.ink, alpha: 0.06), radius: 1.5, y: 1)
         case .sheet: return nil
         }
     }
@@ -448,15 +640,20 @@ public enum MCShadow: Sendable {
     /// 밝게: 먼 그림자
     var lightFar: Layer {
         switch self {
-        case .popover: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.12), radius: 12, y: 8)
-        case .floating: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.18), radius: 8, y: 6)
-        case .sheet: return Layer(color: UIColor(mcHex: 0x281E0C, alpha: 0.24), radius: 24, y: 16)
+        case .popover: return Layer(color: UIColor(mcHex: Self.ink, alpha: 0.12), radius: 12, y: 8)
+        case .floating: return Layer(color: UIColor(mcHex: Self.ink, alpha: 0.16), radius: 6, y: 4)
+        case .sheet: return Layer(color: UIColor(mcHex: Self.ink, alpha: 0.22), radius: 24, y: 16)
         }
     }
 
-    /// 어둡게: 검정 40%, 먼 그림자와 같은 거리
+    /// 어둡게: 검정 45%, 먼 그림자와 같은 거리
     var dark: Layer {
-        Layer(color: UIColor(white: 0, alpha: 0.40), radius: lightFar.radius, y: lightFar.y)
+        Layer(color: UIColor(white: 0, alpha: 0.45), radius: lightFar.radius, y: lightFar.y)
+    }
+
+    /// 어둡게에서 1pt 테두리를 더하는지
+    var outlinesInDark: Bool {
+        self != .floating
     }
 }
 
@@ -471,7 +668,7 @@ private struct MCShadowModifier<S: InsettableShape>: ViewModifier {
         let far = isDark ? level.dark : level.lightFar
         content
             .overlay {
-                if isDark {
+                if isDark && level.outlinesInDark {
                     shape.strokeBorder(Theme.rule, lineWidth: 1)
                 }
             }

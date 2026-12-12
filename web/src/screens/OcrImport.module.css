@@ -110,7 +110,7 @@
   border-radius: var(--r-sm);
   font-size: var(--fs-label);
   font-weight: 600;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 
@@ -164,7 +164,7 @@
   height: 48px;
   padding: 0 var(--sp-6);
   border-radius: var(--r-md);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   font-size: var(--fs-input);
   font-weight: 700;
@@ -224,7 +224,7 @@
   display: block;
   height: 100%;
   border-radius: var(--r-full);
-  background: var(--accent);
+  background: var(--accent-fill);
   transition: width var(--dur-sheet) var(--ease-out);
 }
 
@@ -317,7 +317,7 @@
 }
 
 .check[data-checked] {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
 }
 
@@ -395,7 +395,7 @@
   width: 100%;
   height: 48px;
   border-radius: var(--r-md);
-  background: var(--accent);
+  background: var(--accent-fill);
   font-size: var(--fs-input);
   font-weight: 700;
   color: var(--on-accent);
@@ -506,7 +506,7 @@
 }
 
 .primaryButton {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 
@@ -519,7 +519,7 @@
   .pickButton:hover,
   .saveButton:not(:disabled):hover,
   .primaryButton:not(:disabled):hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+    background: color-mix(in srgb, var(--text) 6%, var(--accent-fill));
   }
 
   .secondaryButton:hover {

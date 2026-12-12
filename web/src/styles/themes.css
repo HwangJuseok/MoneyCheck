@@ -1,7 +1,8 @@
-/* Design tokens (docs/design-redesign-plan.md 2-1). Set via <html data-theme="…" data-font="…">.
-   Colors are defined per theme here only — no runtime overrides. Component css should use the role tokens
-   (--bg --surface --control --text --text-secondary --faded --rule --rule-strong --accent --on-accent
-   --income --expense --fixed --danger --recurring --shadow-1/2/3). The old names at the bottom of each block
+/* Design tokens (design comp D, docs/design-comps/README.md). Set via <html data-theme="…" data-font="…">.
+   Colors are defined per theme here only. Component css should use the role tokens
+   (--bg --surface --control --text --text-secondary --faded --rule --rule-strong --accent (text) --accent-fill
+   (fill) --on-accent --income --expense --spend --fixed --danger --recurring --shadow-1/2/3 --shadow-accent).
+   The month summary panel uses --p-* (header color pref), set inline on the panel. The old names at the bottom of each block
    (--divider --track --emerald --shadow --accent-2 --sunday --saturday) are aliases kept until W2–W5. */
 
 /* ---------- Scales shared by every theme ---------- */
@@ -50,35 +51,42 @@
   }
 }
 
-/* ---------- Light (also System in light appearance): paper + ink ---------- */
+/* ---------- Light (also System in light appearance): design comp D, neutral grounds (docs/design-comps) ----------
+   The grounds carry no color: color belongs to data (spending circles, source / group / category colors) and to
+   actions (accent). The month summary panel above the calendar takes its colors from the header color pref
+   (--p-* variables set on the panel, data/headerColors.ts), never from the theme. */
 :root,
 [data-theme='Light'],
 [data-theme='System'] {
   color-scheme: light;
-  --bg: #f7f2e6; /* paper */
-  --surface: #fffcf5; /* paper-fresh: cards, popovers, inputs */
-  --control: #ede6d6; /* paper-pressed: chips, circle buttons, segment tracks, keypad */
-  --text: #2a2520; /* ink */
-  --text-secondary: #6b6257; /* ink-soft */
-  --faded: #a39a8c; /* ink-faded: disabled / other-month dates only */
-  --rule: #e3dac7;
-  --rule-strong: #8a7f6e; /* ledger total double rule */
-  --accent: #2b4fa0; /* pen-blue */
-  --on-accent: #fffcf5;
-  --income: #2b4fa0;
-  --expense: #b93a2a; /* red-ink */
-  --danger: #b93a2a;
-  --fixed: #8f5a0a; /* ochre-ink */
-  --recurring: #2a7354; /* green-ink */
-  --sunday: #b93a2a;
-  --saturday: #2b4fa0;
-  --shadow-1: 0 2px 6px rgba(58, 44, 20, 0.1), 0 8px 24px rgba(58, 44, 20, 0.12); /* popover, toast */
-  --shadow-2: 0 2px 4px rgba(58, 44, 20, 0.14), 0 6px 16px rgba(58, 44, 20, 0.18); /* floating button */
-  --shadow-3: 0 16px 48px rgba(40, 30, 12, 0.24); /* sheet, dialog */
-  --backdrop: rgba(33, 30, 26, 0.4);
+  --bg: #f1f2f4; /* ground */
+  --surface: #ffffff; /* cards, lists, chips, popovers, inputs */
+  --control: #e1e4e9; /* segment tracks, keypad, pressed controls */
+  --text: #1e2229; /* ink */
+  --text-secondary: #5d6472;
+  --faded: #a8aeb9; /* disabled / other-month only */
+  --rule: #e6e8ec;
+  --rule-strong: #8a919d; /* >=3:1 edges (switch off, unassigned dot) */
+  --accent: #1f62e0; /* action blue as text */
+  --accent-fill: #1f62e0; /* action blue as a fill (selected day, primary buttons) */
+  --on-accent: #ffffff;
+  --on-ink: #ffffff; /* glyphs on income / expense / fixed / danger fills */
+  --income: #1f62e0;
+  --expense: #b3222c; /* expense text (darker than the circle for contrast) */
+  --spend: #f0525a; /* spending circle, non-text */
+  --danger: #b3222c;
+  --fixed: #8f5a0a;
+  --recurring: #1f7a55;
+  --sunday: #b3222c;
+  --saturday: #1f62e0;
+  --shadow-1: 0 2px 6px rgba(30, 34, 41, 0.08), 0 8px 24px rgba(30, 34, 41, 0.12); /* popover, toast */
+  --shadow-2: 0 4px 12px rgba(30, 34, 41, 0.16); /* floating button */
+  --shadow-3: 0 16px 48px rgba(20, 22, 26, 0.24); /* sheet, dialog */
+  --shadow-accent: 0 6px 16px rgba(31, 98, 224, 0.35); /* primary floating button */
+  --backdrop: rgba(20, 22, 26, 0.4);
 
   /* aliases */
-  --accent-2: rgba(43, 79, 160, 0.7);
+  --accent-2: rgba(31, 98, 224, 0.7);
   --divider: var(--rule);
   --track: var(--control);
   --emerald: var(--recurring);
@@ -89,32 +97,36 @@
   color-scheme: light dark;
 }
 
-/* ---------- Dark (also System in dark appearance): night paper ---------- */
+/* ---------- Dark (also System in dark appearance) ---------- */
 [data-theme='Dark'] {
   color-scheme: dark;
-  --bg: #211e1a;
-  --surface: #2b2722;
-  --control: #37322b;
-  --text: #f2ecdf;
-  --text-secondary: #b3a998;
-  --faded: #6f675b;
-  --rule: #3a352e;
-  --rule-strong: #8c8273;
-  --accent: #8fb0f0;
-  --on-accent: #1b1916;
-  --income: #8fb0f0;
-  --expense: #f08a7c;
-  --danger: #f08a7c;
+  --bg: #1d2025;
+  --surface: #282c33;
+  --control: #353a42;
+  --text: #eceef2;
+  --text-secondary: #a4abb7;
+  --faded: #5a616d;
+  --rule: #353a42;
+  --rule-strong: #7a828f;
+  --accent: #76a6ff; /* text (5.9:1 on ground) */
+  --accent-fill: #2f6bdb; /* fill under white (4.9:1) */
+  --on-accent: #ffffff;
+  --on-ink: #1d2025; /* glyphs on income / expense / fixed / danger fills */
+  --income: #7fb0ff;
+  --expense: #ff9da0;
+  --spend: #ff6b70;
+  --danger: #ff9da0;
   --fixed: #e2b15b;
   --recurring: #7fc8a4;
-  --sunday: #f08a7c;
-  --saturday: #8fb0f0;
+  --sunday: #ff9da0;
+  --saturday: #7fb0ff;
   --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.4);
-  --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.45);
+  --shadow-accent: 0 6px 16px rgba(0, 0, 0, 0.45);
   --backdrop: rgba(0, 0, 0, 0.55);
 
-  --accent-2: rgba(143, 176, 240, 0.7);
+  --accent-2: rgba(118, 166, 255, 0.7);
   --divider: var(--rule);
   --track: var(--control);
   --emerald: var(--recurring);
@@ -124,29 +136,33 @@
 /* Same values as [data-theme='Dark'] — keep the two blocks in sync. */
 @media (prefers-color-scheme: dark) {
   [data-theme='System'] {
-    --bg: #211e1a;
-    --surface: #2b2722;
-    --control: #37322b;
-    --text: #f2ecdf;
-    --text-secondary: #b3a998;
-    --faded: #6f675b;
-    --rule: #3a352e;
-    --rule-strong: #8c8273;
-    --accent: #8fb0f0;
-    --on-accent: #1b1916;
-    --income: #8fb0f0;
-    --expense: #f08a7c;
-    --danger: #f08a7c;
+    --bg: #1d2025;
+    --surface: #282c33;
+    --control: #353a42;
+    --text: #eceef2;
+    --text-secondary: #a4abb7;
+    --faded: #5a616d;
+    --rule: #353a42;
+    --rule-strong: #7a828f;
+    --accent: #76a6ff;
+    --accent-fill: #2f6bdb;
+    --on-accent: #ffffff;
+    --on-ink: #1d2025; /* glyphs on income / expense / fixed / danger fills */
+    --income: #7fb0ff;
+    --expense: #ff9da0;
+    --spend: #ff6b70;
+    --danger: #ff9da0;
     --fixed: #e2b15b;
     --recurring: #7fc8a4;
-    --sunday: #f08a7c;
-    --saturday: #8fb0f0;
+    --sunday: #ff9da0;
+    --saturday: #7fb0ff;
     --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.4);
-    --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.45);
+    --shadow-accent: 0 6px 16px rgba(0, 0, 0, 0.45);
     --backdrop: rgba(0, 0, 0, 0.55);
 
-    --accent-2: rgba(143, 176, 240, 0.7);
+    --accent-2: rgba(118, 166, 255, 0.7);
     --divider: var(--rule);
     --track: var(--control);
     --emerald: var(--recurring);
@@ -154,29 +170,33 @@
   }
 }
 
-/* ---------- Pink: pastel paper, rose inks darkened to reach 4.5:1 as text ---------- */
+/* ---------- Pink: the same structure on a pink ground, rose action color, text >=4.5:1 ---------- */
 [data-theme='Pink'] {
   color-scheme: light;
-  --bg: #fff5f7;
+  --bg: #fcedf2;
   --surface: #ffffff;
-  --control: #fce8ee;
+  --control: #f6dde6;
   --text: #2c1a2c;
   --text-secondary: #6f5f71;
   --faded: #b09caa;
   --rule: #f0dde3;
   --rule-strong: #9e8a98;
   --accent: #c2255a;
+  --accent-fill: #c2255a;
   --on-accent: #ffffff;
-  --income: #9e3c7a; /* berry */
-  --expense: #c2255a; /* rose (= accent, as before) */
+  --on-ink: #ffffff; /* glyphs on income / expense / fixed / danger fills */
+  --income: #8e3570; /* berry */
+  --expense: #b8322f;
+  --spend: #f0587e;
   --danger: #b8322f;
   --fixed: #a34a63; /* dusty rose */
   --recurring: #2a7354;
   --sunday: #b8322f;
   --saturday: #3a66c4;
   --shadow-1: 0 2px 6px rgba(44, 26, 44, 0.08), 0 8px 24px rgba(44, 26, 44, 0.1);
-  --shadow-2: 0 2px 4px rgba(44, 26, 44, 0.12), 0 6px 16px rgba(44, 26, 44, 0.16);
+  --shadow-2: 0 4px 12px rgba(44, 26, 44, 0.16);
   --shadow-3: 0 16px 48px rgba(44, 26, 44, 0.22);
+  --shadow-accent: 0 6px 16px rgba(194, 37, 90, 0.32);
   --backdrop: rgba(44, 26, 44, 0.35);
 
   --accent-2: #ffb7c5; /* pastel pink, decoration only (never text) */
@@ -186,29 +206,33 @@
   --shadow: var(--shadow-2);
 }
 
-/* ---------- BlackPink: black + hot pink, inks lightened to reach 4.5:1 on surfaces ---------- */
+/* ---------- BlackPink: black ground + hot pink action color, text >=4.5:1 on surfaces ---------- */
 [data-theme='BlackPink'] {
   color-scheme: dark;
   --bg: #000000;
   --surface: #18181c;
-  --control: #222026;
+  --control: #27242b;
   --text: #ffffff;
-  --text-secondary: #9e8c99;
+  --text-secondary: #a8979f;
   --faded: #6b5e67;
   --rule: #2c282e;
   --rule-strong: #8a7a86;
   --accent: #ff2a85;
+  --accent-fill: #ff2a85;
   --on-accent: #000000; /* white on hot pink is only 3.7:1 */
-  --income: #4c9aff;
-  --expense: #ff453a;
-  --danger: #ff453a;
+  --on-ink: #000000; /* glyphs on income / expense / fixed / danger fills */
+  --income: #5ca4ff;
+  --expense: #ff7a72;
+  --spend: #ff453a;
+  --danger: #ff7a72;
   --fixed: #ff9500;
   --recurring: #10b981;
-  --sunday: #ff5c5c;
-  --saturday: #5c8ff0;
+  --sunday: #ff7a72;
+  --saturday: #5ca4ff;
   --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.6);
   --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.6);
   --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.6);
+  --shadow-accent: 0 6px 16px rgba(255, 42, 133, 0.3);
   --backdrop: rgba(0, 0, 0, 0.6);
 
   --accent-2: #ff85b3;
@@ -218,10 +242,12 @@
   --shadow: var(--shadow-2);
 }
 
-/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. No web fonts. */
+/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. No web fonts. Numerals follow the chosen style. */
 :root {
-  --font-base: system-ui, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR',
-    'Malgun Gothic', sans-serif;
+  /* 시스템 폰트 (default): Futura for numerals and Latin, Apple SD Gothic Neo for Korean (design comp D).
+     Both ship with macOS / iOS; elsewhere the stack falls through to Pretendard / Noto Sans KR / Malgun Gothic. */
+  --font-base: Futura, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system,
+    sans-serif;
   --font: var(--font-base);
   --font-weight-base: 400;
 }

@@ -1,57 +1,77 @@
-import { useMemo } from 'react'
-import { ALL_GROUP_KEY, budgetStatus, groupBudgetFor, totals, won, yearMonth } from '../domain'
+import { CircleAlert } from 'lucide-react'
+import { formatNumber } from '../domain'
 import { useApp } from '../data/appStore'
-import { useBudgetBasis, usePaymentGroups, useScopedTransactions, useSelectedGroupKey } from '../data/selectors'
 import styles from './Dashboard.module.css'
 import { openGroupSettings } from './groupSettings'
-import { budgetRemainingText, budgetUsageText } from './uiText'
+import { useMonthSummary } from './useMonthSummary'
+import { WonAmount } from './WonAmount'
+import { budgetOverText, budgetUsageText } from './uiText'
 
-/** One ledger line: label on the left, amount right-aligned. */
-function Line({ title, amount, kind }: { title: string; amount: number; kind?: 'total' | 'yearly' }) {
+function Figure({ title, value, align }: { title: string; value: number; align?: 'end' }) {
   return (
-    <div className={styles.line} data-kind={kind}>
-      <dt className={styles.lineTitle}>{title}</dt>
-      <dd className={styles.lineAmount}>{won(amount)}</dd>
+    <div className={styles.figure} data-align={align}>
+      <dt className={styles.figureTitle}>{title}</dt>
+      <dd className={styles.figureAmount}>
+        <WonAmount value={value} />
+      </dd>
     </div>
   )
 }
 
 /**
- * Month summary + budget bar (iOS DashboardView) over the current tab's filtered scope. The budget period
- * follows the household basis; the amount is the month budget on the "전체" tab, the group's budget of the
- * month on a group tab (GROUPS_PLAN §4).
+ * Month summary inside the header panel (design comp D): 수입 / 월간 합계 / 지출 / 연간 합계 as four equal
+ * figures, then the budget line and bar. Over budget the bar fills to 100%, leaves a 2px gap and continues
+ * hatched for the overflow; the line turns into "예산보다 N원 더 썼어요" with a warning icon, so the state never
+ * rests on color alone. Colors come from the panel (--p-*).
  */
 export function Dashboard() {
-  const currentDate = useApp((s) => s.currentDate)
-  const monthlyConfigs = useApp((s) => s.monthlyConfigs)
-  const groupBudgets = useApp((s) => s.groupBudgets)
   const showYearlyTotal = useApp((s) => s.prefs.showYearlyTotal)
-  const scoped = useScopedTransactions()
-  const basis = useBudgetBasis()
-  const groupKey = useSelectedGroupKey()
-  const groups = usePaymentGroups()
-  const group = groupKey === ALL_GROUP_KEY ? undefined : groups.find((g) => g.id.toLowerCase() === groupKey)
-
-  const sum = useMemo(() => totals(scoped, currentDate), [scoped, currentDate])
-  const status = useMemo(() => {
-    const budget = group ? groupBudgetFor(group.id, yearMonth(currentDate), groups, groupBudgets) : undefined
-    return budgetStatus(currentDate, monthlyConfigs, scoped, { basis, budget })
-  }, [currentDate, monthlyConfigs, scoped, basis, group, groups, groupBudgets])
-  const over = status.progress > 1
+  const { sum, status, group } = useMonthSummary()
+  const over = status.budget > 0 && status.remaining < 0
   const unsetGroupBudget = group != null && status.budget <= 0
-  const width = `${Math.min(Math.max(status.progress, 0), 1) * 100}%`
+  const progress = Math.max(status.progress, 0)
+  // Over budget: the in-budget part takes budget ÷ spent of the bar, the hatched rest is the overflow.
+  const fillWidth = over ? `${(1 / progress) * 100}%` : `${Math.min(progress, 1) * 100}%`
+  const overText = budgetOverText(status)
 
   return (
     <section className={styles.dashboard} aria-label="이번 달 요약">
-      {/* Ledger: 수입, 지출, then the total under a double rule (the one signature mark). */}
-      <dl className={styles.ledger}>
-        <Line title="수입" amount={sum.income} />
-        <Line title="지출" amount={sum.expense} />
-        <Line title="월간 합계" amount={sum.monthlyNet} kind="total" />
-        {showYearlyTotal && <Line title="연간 합계" amount={sum.yearlyNet} kind="yearly" />}
+      <dl className={styles.figures} data-yearly={showYearlyTotal || undefined}>
+        <Figure title="수입" value={sum.income} />
+        <Figure title="월간 합계" value={sum.monthlyNet} align="end" />
+        <Figure title="지출" value={sum.expense} />
+        {showYearlyTotal && <Figure title="연간 합계" value={sum.yearlyNet} align="end" />}
       </dl>
 
-      <div className={styles.budget}>
+      <div className={styles.budget} data-over={over || undefined}>
+        <div className={styles.budgetLine}>
+          {unsetGroupBudget ? (
+            <span className={styles.budgetCaption}>
+              예산이 설정되지 않았어요 ·{' '}
+              <button type="button" className={styles.captionLink} onClick={openGroupSettings}>
+                설정
+              </button>
+            </span>
+          ) : status.budget > 0 ? (
+            <>
+              <strong className={styles.budgetLead}>
+                {overText ? (
+                  <>
+                    <CircleAlert className={styles.warnIcon} size={16} strokeWidth={2.4} aria-hidden="true" />
+                    예산보다 <span className={styles.budgetNumber}>{formatNumber(-status.remaining)}</span>원 더 썼어요
+                  </>
+                ) : (
+                  <>
+                    남은 예산 <span className={styles.budgetNumber}>{formatNumber(status.remaining)}</span>원
+                  </>
+                )}
+              </strong>
+              <span className={styles.budgetCaption}>{budgetUsageText(status, group?.name)}</span>
+            </>
+          ) : (
+            <span className={styles.budgetCaption}>{budgetUsageText(status, group?.name)}</span>
+          )}
+        </div>
         <div
           className={styles.track}
           role="progressbar"
@@ -59,30 +79,11 @@ export function Dashboard() {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(status.progress * 100)}
+          aria-valuetext={overText ?? budgetUsageText(status, group?.name)}
         >
-          <div className={styles.fill} data-over={over || undefined} style={{ width }} />
+          <div className={styles.fill} style={{ width: fillWidth }} />
+          {over && <div className={styles.overflow} />}
         </div>
-        {unsetGroupBudget ? (
-          <span className={styles.caption}>
-            예산이 설정되지 않았어요 ·{' '}
-            <button type="button" className={styles.captionLink} onClick={openGroupSettings}>
-              설정
-            </button>
-          </span>
-        ) : (
-          <>
-            {/* Ledger line under the bar: what is left (or "N원 초과", red-ink, over budget). */}
-            {status.budget > 0 && (
-              <dl className={styles.remaining}>
-                <div className={styles.line} data-over={over || undefined}>
-                  <dt className={styles.lineTitle}>남은 예산</dt>
-                  <dd className={styles.lineAmount}>{budgetRemainingText(status)}</dd>
-                </div>
-              </dl>
-            )}
-            <span className={styles.caption}>{budgetUsageText(status, group?.name)}</span>
-          </>
-        )}
       </div>
     </section>
   )

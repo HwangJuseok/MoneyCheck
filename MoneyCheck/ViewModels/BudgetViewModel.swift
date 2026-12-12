@@ -71,6 +71,9 @@ private struct BackupSettings: Codable {
     let fontName: String
     let calendarStartWeekday: Int
     let showYearlyTotal: Bool
+    /// 상단 색상 (기기 설정). 이전 백업에는 없을 수 있어 Optional. 웹 백업도 같은 키·값을 쓴다.
+    /// 모르는 값은 복원할 때 basic으로 되돌린다.
+    var headerColor: String? = nil
 }
 
 private struct BackupMonthlyConfig: Codable {
@@ -1401,7 +1404,7 @@ public final class BudgetViewModel {
                 BackupSavingsAccount(name: $0.name, kind: $0.kind.rawValue, amount: $0.amount, id: $0.id)
             },
             settings: userSettings.map {
-                BackupSettings(theme: $0.theme.rawValue, notificationsEnabled: $0.notificationsEnabled, notificationTime: $0.notificationTime, fontName: $0.fontName, calendarStartWeekday: $0.calendarStartWeekday, showYearlyTotal: $0.showYearlyTotal)
+                BackupSettings(theme: $0.theme.rawValue, notificationsEnabled: $0.notificationsEnabled, notificationTime: $0.notificationTime, fontName: $0.fontName, calendarStartWeekday: $0.calendarStartWeekday, showYearlyTotal: $0.showYearlyTotal, headerColor: HeaderColor(storedValue: UserDefaults.standard.string(forKey: HeaderColor.storageKey)).rawValue)
             },
             monthlyConfigs: monthlyConfigs.map {
                 BackupMonthlyConfig(yearMonth: $0.yearMonth, salaryDay: $0.salaryDay, budget: $0.budget)
@@ -1453,6 +1456,10 @@ public final class BudgetViewModel {
             modelContext.rollback()
             fetchData()
             return false
+        }
+        // 상단 색상은 SwiftData가 아니라 기기 설정(UserDefaults)에 둔다. 백업에 없으면 지금 값을 그대로 둔다.
+        if let headerColor = payload.settings?.headerColor {
+            UserDefaults.standard.set(HeaderColor(storedValue: headerColor).rawValue, forKey: HeaderColor.storageKey)
         }
         // 가계부에 연결된 기기에서 전체 교체가 일어났으면(로그아웃 상태 등) 기존 가계부 내역을 기기에서 지운 셈이므로
         // 다음 동기화가 처음부터(pull(null)) 다시 받도록 cursor를 지웁니다.

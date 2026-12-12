@@ -175,13 +175,13 @@
   position: relative;
 }
 
-/* Separator starts where the row title starts (row padding 12 + icon 44 + gap 12). */
+/* Separator starts where the row title starts (row padding 12 + icon 38 + gap 12). */
 .item + .item::before {
   content: '';
   position: absolute;
   z-index: 1;
   top: 0;
-  left: 68px;
+  left: 62px;
   right: var(--sp-3);
   height: 1px;
   background: var(--rule);
@@ -207,7 +207,7 @@
   justify-content: center;
   gap: var(--sp-2);
   border-radius: var(--r-md);
-  background: var(--accent);
+  background: var(--accent-fill);
   font-size: var(--fs-input);
   font-weight: 700;
   line-height: var(--lh-tight);
@@ -219,7 +219,7 @@
 
 @media (hover: hover) {
   .searchButton:hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+    background: color-mix(in srgb, var(--text) 6%, var(--accent-fill));
   }
 }
 

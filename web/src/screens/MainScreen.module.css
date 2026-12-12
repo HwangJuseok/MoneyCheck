@@ -1,6 +1,11 @@
 /* Phone (<768px): full-width single column like the iPhone app.
    Tablet (768–1023px): same column, centered at 560px.
-   Desktop (>=1024px): left column (top bar, dashboard, chips, calendar) + right panel.
+   Desktop (>=1024px): left column (header panel, group tabs, chips, calendar) + right panel.
+
+   The header panel (top bar + month summary, design comp D) starts at the very top — behind the status bar
+   on a phone (safe-area inset inside the panel). Square bottom edge, no shadow (client change on top of D):
+   it is set apart from the ground below by color only (basic: white on #F1F2F4, dark #282C33 on #1D2025).
+   Its colors are the 상단 색상 pref (--p-*).
 
    Single column: the whole page scrolls (no fixed 100dvh box). A fixed-height box squeezed the
    selected-day list to ~0px on short phone viewports (Safari with its address bar), hiding the rows.
@@ -10,7 +15,6 @@
   min-height: 100dvh;
   width: 100%;
   margin: 0 auto;
-  padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   position: relative;
@@ -20,15 +24,22 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
-  /* FAB height (56) + its bottom offset (14) + 18px air */
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  /* FAB height (58) + its bottom offset (26) + 16px air */
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
   .screen[data-layout='single'] {
     max-width: 560px;
   }
+}
+
+.panel {
+  position: relative;
+  z-index: 2; /* the month picker popover opens over the tabs and calendar below */
+  padding: calc(env(safe-area-inset-top) + 6px) var(--sp-4) 20px;
+  background: var(--p-bg);
+  color: var(--p-fg);
 }
 
 .screen[data-layout='desktop'] {
@@ -38,7 +49,7 @@
   grid-template-columns: minmax(440px, 560px) minmax(380px, 1fr);
   gap: 28px;
   max-width: 1320px;
-  padding: var(--sp-4) 28px var(--sp-6);
+  padding: 0 28px var(--sp-6);
 }
 
 .screen[data-layout='desktop'] .main {
@@ -51,10 +62,11 @@
 .side {
   position: relative;
   min-height: 0;
+  padding-top: var(--sp-4);
 }
 
 .banner {
-  margin: 0 var(--sp-4);
+  margin: var(--sp-3) var(--sp-4) 0;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
   border: 1px solid var(--rule);
@@ -99,11 +111,11 @@
   outline-offset: 0;
 }
 
-/* Demo notice: a small pill in the flow under the top bar (status banner spot). It used to float at the
+/* Demo notice: a small pill in the flow under the header panel (status banner spot). It used to float at the
    bottom-left, over the selected-day heading on phones. */
 .demoBadge {
   align-self: flex-start;
-  margin: 0 var(--sp-4);
+  margin: 10px var(--sp-4) 0;
   padding: 2px 10px;
   border-radius: var(--r-full);
   font-size: var(--fs-micro);

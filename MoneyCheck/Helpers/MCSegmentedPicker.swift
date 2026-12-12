@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// 따뜻한 세그먼트(pill). 시스템 세그먼트의 선택 칸이 어둡게에서 차가운 회색이라
-/// 웹 SegmentedControl과 같은 모양으로 그린다: 트랙 paper-pressed(Theme.control, 반경 12),
-/// 선택 칸 paper-fresh(Theme.surface) + 1pt rule(반경 8), 글자 label 역할, 눌림 높이 44.
+/// 세그먼트 (시안 D·C의 그룹 세그먼트와 같은 모양). 웹 SegmentedControl과 같은 모양으로 그린다:
+/// 트랙 Theme.control(반경 11), 선택 칸 Theme.surface(반경 9, 그림자·테두리 없음), 글자 label 역할, 눌림 높이 44.
 /// 접근성: 묶음 이름 = title(기존 Picker 제목), 고른 칸에 .isSelected.
 struct MCSegmentedPicker<Option: Hashable>: View {
     private let title: String
@@ -29,15 +28,20 @@ struct MCSegmentedPicker<Option: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Theme.control, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: Self.trackRadius, style: .continuous))
         .mcAnimation(.state, value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
     }
 
+    /// 트랙 반경 (시안 11)
+    static var trackRadius: CGFloat { 11 }
+    /// 선택 칸 반경 (시안 9)
+    static var segmentRadius: CGFloat { 9 }
+
     private func segment(_ option: Option) -> some View {
         let isSelected = selection == option
-        let shape = RoundedRectangle(cornerRadius: MCRadius.sm, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.segmentRadius, style: .continuous)
         return Button {
             selection = option
         } label: {
@@ -52,7 +56,7 @@ struct MCSegmentedPicker<Option: Hashable>: View {
                 .background {
                     if isSelected {
                         shape.fill(Theme.surface)
-                        shape.strokeBorder(Theme.rule, lineWidth: 1)
+                        shape.strokeBorder(Theme.cardEdge, lineWidth: 1)
                     }
                 }
                 .contentShape(shape)

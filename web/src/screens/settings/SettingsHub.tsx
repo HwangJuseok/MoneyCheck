@@ -19,6 +19,7 @@ import { FONT_STYLE_LABELS, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
+import { SettingsHeaderColorCard } from './SettingsHeaderColorCard'
 import { SettingsPlanRow } from './SettingsPlanPage'
 import { SettingsPrivacyGroup } from './SettingsPrivacyGroup'
 import { SettingsGroup, SettingsRow } from './SettingsUI'
@@ -54,6 +55,11 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
       <SettingsGroup title="일반">
         <SettingsRow icon={Palette} title="테마 설정" value={THEME_LABELS[theme]} onClick={() => onOpen('theme')} />
         <SettingsRow icon={Type} title="글자 스타일" value={FONT_STYLE_LABELS[fontStyle]} onClick={() => onOpen('font')} />
+      </SettingsGroup>
+
+      <SettingsHeaderColorCard />
+
+      <SettingsGroup label="달력과 알림">
         <SettingsRow
           icon={CalendarDays}
           title="캘린더 설정"

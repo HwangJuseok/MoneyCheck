@@ -14,8 +14,8 @@ public struct CustomCalendarView: View {
             weekdayHeader
             calendarGrid
         }
-        .padding(.vertical, 2)
-        .padding(.horizontal, MCSpace.sm)
+        .padding(.top, MCSpace.xxs)
+        .padding(.horizontal, MCSpace.screen)
         // 칸 폭이 정해져 있어 아주 큰 글자에서는 달력만 이 크기에서 멈춘다.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .mcAnimation(.state, value: viewModel.currentDate)
@@ -30,12 +30,12 @@ public struct CustomCalendarView: View {
             ForEach(weekdays, id: \.self) { day in
                 Text(day)
                     .mcFont(.caption)
+                    .fontWeight(.semibold)
                     .foregroundStyle(headerColor(for: day))
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, MCSpace.xxs)
-        .padding(.bottom, MCSpace.xs)
+        .padding(.bottom, MCSpace.xxs)
     }
 
     private var calendarGrid: some View {
@@ -45,19 +45,14 @@ public struct CustomCalendarView: View {
         let weeks = stride(from: 0, to: dates.count, by: 7).map { start in
             Array(dates[start..<min(start + 7, dates.count)])
         }
+        let dailyBudget = spendingScaleBase(dates: dates, totals: totals)
 
-        // 주(행) 사이에 1pt 선
+        // 칸 사이에 선을 긋지 않는다(시안 D). 칸 높이는 모두 같다.
         return VStack(spacing: 0) {
             ForEach(weeks.indices, id: \.self) { index in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Theme.rule)
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                }
                 HStack(spacing: 0) {
                     ForEach(weeks[index], id: \.self) { date in
-                        calendarCell(for: date, total: totals[date.startOfDay])
+                        calendarCell(for: date, total: totals[date.startOfDay], dailyBudget: dailyBudget)
                             .frame(maxWidth: .infinity)
                             .onTapGesture {
                                 select(date)
@@ -69,6 +64,26 @@ public struct CustomCalendarView: View {
         .id(viewModel.currentDate.yearMonthString)
         .transition(.opacity)
         .gesture(monthSwipeGesture)
+    }
+
+    /// 씀씀이 원의 기준 = 하루 예산 (월 예산 ÷ 그 달 일수). 예산이 없으면 그 달 지출이 있는 날들의 지출 중앙값.
+    /// 월 예산은 대시보드와 같은 budgetStatus(.filtered)라 그룹 탭이면 그 그룹 예산이다(읽기 전용).
+    private func spendingScaleBase(dates: [Date], totals: [Date: DailyTotal]) -> Double {
+        let month = viewModel.currentDate
+        let budget = viewModel.budgetStatus(for: month, scope: .filtered).budget
+        let daysInMonth = Calendar.current.range(of: .day, in: .month, for: month)?.count ?? 30
+        if budget > 0 {
+            return budget / Double(daysInMonth)
+        }
+        let calendar = Calendar.current
+        let spends = dates
+            .filter { calendar.isDate($0, equalTo: month, toGranularity: .month) }
+            .compactMap { totals[$0.startOfDay]?.expense }
+            .filter { $0 > 0 }
+            .sorted()
+        guard !spends.isEmpty else { return 0 }
+        let middle = spends.count / 2
+        return spends.count.isMultiple(of: 2) ? (spends[middle - 1] + spends[middle]) / 2 : spends[middle]
     }
 
     private var monthSwipeGesture: some Gesture {
@@ -116,9 +131,8 @@ public struct CustomCalendarView: View {
         }
     }
 
-    private func dayNumberColor(for date: Date, isCurrentMonth: Bool, isSelected: Bool) -> Color {
-        if isSelected { return Theme.background }
-        guard isCurrentMonth else { return Theme.faded }
+    private func dayNumberColor(for date: Date, isSelected: Bool) -> Color {
+        if isSelected { return Theme.onActionFill }
         switch Calendar.current.component(.weekday, from: date) {
         case 1: return Theme.sunday
         case 7: return Theme.saturday
@@ -126,8 +140,16 @@ public struct CustomCalendarView: View {
         }
     }
 
+    /// 칸 높이 (시안 68 + 테 두른 원이 아래 칸 날짜에 닿지 않을 여유 4). 글자 크기를 키우면 같이 커지고,
+    /// 달력 전체가 xxLarge에서 멈춘다.
+    @ScaledMetric(relativeTo: .caption2) private var cellHeight: CGFloat = 72
+    /// 날짜 원 지름 (시안 24, 고른 날·오늘 표시가 붙는 자리)
+    @ScaledMetric(relativeTo: .body) private var dateDiameter: CGFloat = 25
+
+    /// 칸 하나: 날짜(고른 날 = 파란 원, 오늘 = 테두리) → 금액 글자(수입 파랑, 지출 빨강) → 씀씀이 원.
+    /// 원은 글자 아래 남은 자리에만 그려 금액을 덮지 않는다. 다른 달 날짜는 칸 전체를 흐리게.
     @ViewBuilder
-    private func calendarCell(for date: Date, total: DailyTotal?) -> some View {
+    private func calendarCell(for date: Date, total: DailyTotal?, dailyBudget: Double) -> some View {
         let calendar = Calendar.current
         let isToday = calendar.isDateInToday(date)
         let isSelected = calendar.isDate(date, inSameDayAs: viewModel.selectedDate)
@@ -137,63 +159,62 @@ public struct CustomCalendarView: View {
 
         VStack(spacing: 1) {
             Text("\(date.day)")
-                .fontWeight(isSelected || isToday ? .semibold : nil)
-                .monospacedDigit()
-                .mcFont(.body)
-                .foregroundStyle(dayNumberColor(for: date, isCurrentMonth: isCurrentMonth, isSelected: isSelected))
-                .frame(minWidth: 36, minHeight: 32)
+                .mcNumberFont(.body, size: 15, weight: isSelected || isToday ? .bold : .medium)
+                .foregroundStyle(dayNumberColor(for: date, isSelected: isSelected))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: dateDiameter, height: dateDiameter)
                 .background {
-                    // 선택 = 먹색 채움 + 종이색 글자, 오늘 = 강조색 1.5pt 테두리
+                    // 고른 날 = 동작 파랑 채움 + 흰 글자, 오늘 = 먹색 1.5pt 테두리
                     if isSelected {
-                        RoundedRectangle(cornerRadius: MCRadius.sm)
-                            .fill(Theme.text)
+                        Circle().fill(Theme.actionFill)
                     } else if isToday {
-                        RoundedRectangle(cornerRadius: MCRadius.sm)
-                            .strokeBorder(Theme.accent, lineWidth: 1.5)
+                        Circle().strokeBorder(Theme.text, lineWidth: 1.5)
                     }
                 }
+                .layoutPriority(2)
 
-            // 금액은 날짜 바로 아래부터 위로 붙여 쌓고, 빈 줄은 아래에 둔다(웹과 같음).
-            // 지출만 있는 날 금액이 칸 아래쪽에 떨어져 다음 주 것처럼 읽히던 문제를 막는다.
-            let lines = amountLines(
-                income: incomeSum,
-                expense: expenseSum,
-                isCurrentMonth: isCurrentMonth
-            )
-            ForEach(0..<2, id: \.self) { index in
-                if index < lines.count {
+            // 금액은 날짜 바로 아래부터 위로 붙여 쌓는다(웹과 같음).
+            let lines = amountLines(income: incomeSum, expense: expenseSum)
+            VStack(spacing: 0) {
+                ForEach(lines.indices, id: \.self) { index in
                     amountLine(lines[index].text, color: lines[index].color)
-                } else {
-                    amountLine(nil, color: .clear)
                 }
             }
+            // 금액 글자가 원보다 먼저 자리를 갖는다(원은 남은 높이에 맞춰 줄어든다).
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
+
+            SpendingDisc(expense: expenseSum, dailyBudget: dailyBudget)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 3)
         .frame(maxWidth: .infinity)
+        .frame(height: cellHeight, alignment: .top)
+        .opacity(isCurrentMonth ? 1 : 0.45)
         .contentShape(Rectangle())
     }
 
     /// 칸에 보일 금액 줄(수입 → 지출 순, 있는 것만)
-    private func amountLines(income: Double, expense: Double, isCurrentMonth: Bool) -> [(text: String, color: Color)] {
+    private func amountLines(income: Double, expense: Double) -> [(text: String, color: Color)] {
         var lines: [(text: String, color: Color)] = []
         if income > 0 {
-            lines.append(("+\(formatCompact(income))", isCurrentMonth ? Theme.income : Theme.faded))
+            lines.append(("+\(formatCompact(income))", Theme.income))
         }
         if expense > 0 {
-            lines.append(("-\(formatCompact(expense))", isCurrentMonth ? Theme.expense : Theme.faded))
+            lines.append(("-\(formatCompact(expense))", Theme.expense))
         }
         return lines
     }
 
-    /// 달력 칸 금액 한 줄. 금액이 없어도 같은 높이의 빈 줄을 두어 칸 높이가 고르게 한다.
-    private func amountLine(_ text: String?, color: Color) -> some View {
-        Text(text ?? " ")
-            .mcFont(.micro)
+    /// 달력 칸 금액 한 줄 (숫자 글꼴, 칸이 좁으면 줄여서 한 줄에)
+    private func amountLine(_ text: String, color: Color) -> some View {
+        Text(text)
+            .mcNumberFont(.micro, size: 11, weight: .medium)
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .opacity(text == nil ? 0 : 1)
-            .accessibilityHidden(text == nil)
     }
 
     // MARK: - Compact number formatting
@@ -228,6 +249,49 @@ public struct CustomCalendarView: View {
             return Self.thousandFormatter.string(from: NSNumber(value: value / 1_000)) ?? "0"
         } else {
             return Self.plainFormatter.string(from: NSNumber(value: value)) ?? "0"
+        }
+    }
+}
+
+/// 씀씀이 원 (시안 D): 지름 = 6 + 9·√(그날 지출 ÷ 하루 예산), 최대 24.
+/// 24에서 멈춘 날(하루 예산의 4배 초과)은 바깥에 1.5pt 테를 한 겹 두른다.
+/// 칸에 남은 높이보다 크면 그 높이에 맞춰 줄여 아래 칸 날짜에 닿지 않게 한다. 수입은 원을 그리지 않는다.
+struct SpendingDisc: View {
+    let expense: Double
+    let dailyBudget: Double
+
+    static let minDiameter: CGFloat = 6
+    static let scale: CGFloat = 9
+    static let maxDiameter: CGFloat = 24
+    /// 테 두께와 원과 테 사이 틈
+    static let ringWidth: CGFloat = 1.5
+    static let ringGap: CGFloat = 1.5
+
+    /// (지름, 테를 두르는지). 지출이 없거나 기준이 없으면 nil
+    static func size(expense: Double, dailyBudget: Double) -> (diameter: CGFloat, capped: Bool)? {
+        guard expense > 0, dailyBudget > 0 else { return nil }
+        let raw = minDiameter + scale * CGFloat((expense / dailyBudget).squareRoot())
+        return (min(raw, maxDiameter), raw > maxDiameter)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let size = Self.size(expense: expense, dailyBudget: dailyBudget) {
+                let ringExtra = size.capped ? (Self.ringWidth + Self.ringGap) * 2 : 0
+                let available = max(geometry.size.height - ringExtra, 0)
+                let diameter = min(size.diameter, max(available, Self.minDiameter))
+                Circle()
+                    .fill(Theme.spendMark)
+                    .frame(width: diameter, height: diameter)
+                    .overlay {
+                        if size.capped {
+                            Circle()
+                                .stroke(Theme.spendMark, lineWidth: Self.ringWidth)
+                                .padding(-(Self.ringGap + Self.ringWidth / 2))
+                        }
+                    }
+                    .frame(width: geometry.size.width, height: diameter + ringExtra, alignment: .center)
+            }
         }
     }
 }

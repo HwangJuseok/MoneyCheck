@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetCaption, budgetRemainingText, budgetUsageText, monthTitle, signedAmount } from './uiText'
+import { budgetCaption, budgetOverText, budgetRemainingText, budgetUsageText, monthTitle, signedAmount } from './uiText'
 
 describe('uiText', () => {
   it('formats the month title like iOS', () => {
@@ -42,6 +42,16 @@ describe('uiText', () => {
     expect(budgetUsageText(over)).toBe('예산 120% 사용')
     expect(budgetRemainingText(over)).toBe('20,000원 초과')
     expect(budgetUsageText({ ...base, budget: 0, spent: 0, progress: 0, remaining: 0 })).toBe('예산이 설정되지 않았어요')
+  })
+
+  it('says how far over the budget it went', () => {
+    const base = { startKey: '', endKey: '' }
+    expect(budgetOverText({ ...base, budget: 1_000_000, spent: 1_150_000, progress: 1.15, remaining: -150_000 })).toBe(
+      '예산보다 150,000원 더 썼어요',
+    )
+    expect(budgetOverText({ ...base, budget: 1_000_000, spent: 968_250, progress: 0.96825, remaining: 31_750 })).toBeNull()
+    expect(budgetOverText({ ...base, budget: 1_000, spent: 1_000, progress: 1, remaining: 0 })).toBeNull()
+    expect(budgetOverText({ ...base, budget: 0, spent: 5_000, progress: 0, remaining: -5_000 })).toBeNull()
   })
 
   it('signs amounts by type', () => {

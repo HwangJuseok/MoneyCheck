@@ -15,32 +15,28 @@ public struct GroupTabBar: View {
     }
 
     public var body: some View {
-        HStack(spacing: MCSpace.xs) {
+        HStack(spacing: MCSpace.sm) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: MCSpace.xxs) {
+                // 세그먼트 트랙 (시안 D·C): control 바탕 반경 11, 고른 칸은 surface 반경 9
+                HStack(spacing: 0) {
                     allTab
                     ForEach(viewModel.paymentGroups) { group in
                         groupTab(group)
                     }
                 }
-                .padding(.leading, MCSpace.screen - tabPadding)
+                .padding(3)
+                .background(
+                    Theme.control,
+                    in: RoundedRectangle(cornerRadius: MCSegmentedPicker<Int>.trackRadius, style: .continuous)
+                )
+                .padding(.leading, MCSpace.screen)
                 .padding(.trailing, MCSpace.xxs)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             manageButton
                 .padding(.trailing, MCSpace.screen)
         }
-        // 탭 줄 아래 1pt 선. 선택한 탭의 2pt 밑줄이 이 선 위에 겹쳐 그려진다.
-        .background(alignment: .bottom) {
-            Rectangle()
-                .fill(Theme.rule)
-                .frame(height: 1)
-                .padding(.horizontal, MCSpace.screen)
-                .accessibilityHidden(true)
-        }
     }
-
-    /// 탭 글자 좌우 여백 (밑줄은 글자 폭만큼)
-    private let tabPadding: CGFloat = 10
 
     private var allTab: some View {
         let key = BudgetViewModel.allGroupKey
@@ -64,16 +60,17 @@ public struct GroupTabBar: View {
         }
     }
 
+    /// "그룹 관리": 동작 파랑 글자 + 조절 아이콘 (시안 D)
     private var manageButton: some View {
         Button(action: onManageGroups) {
-            HStack(spacing: 3) {
+            HStack(spacing: 5) {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                 Text("그룹 관리")
                     .mcFont(.label)
                     .lineLimit(1)
             }
-            .foregroundStyle(Theme.textSecondary)
+            .foregroundStyle(Theme.accent)
             .frame(minHeight: MCSpace.minTap)
             .contentShape(Rectangle())
         }
@@ -81,38 +78,42 @@ public struct GroupTabBar: View {
         .accessibilityLabel("그룹 관리")
     }
 
-    /// 글자 탭: 그룹 색 점 + 이름, 선택한 탭은 진한 글자 + 2pt 먹색 밑줄
+    /// 세그먼트 칸: 그룹 색 점 + 이름. 고른 칸은 surface 바탕 + 먹색 굵은 글자, 나머지는 보조 글자.
+    /// 칸 38 + 트랙 위아래 3씩 = 눌림 영역 44
     private func tab(
         title: String,
         dotColor: Color?,
         isSelected: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button {
+        let shape = RoundedRectangle(cornerRadius: MCSegmentedPicker<Int>.segmentRadius, style: .continuous)
+        return Button {
             withMCAnimation(.state) {
                 action()
             }
         } label: {
-            VStack(spacing: 0) {
-                HStack(spacing: 6) {
-                    if let dotColor {
-                        Circle()
-                            .fill(dotColor)
-                            .frame(width: 7, height: 7)
-                    }
-                    Text(title)
-                        .mcFont(.label)
-                        .lineLimit(1)
+            HStack(spacing: 6) {
+                if let dotColor {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 8, height: 8)
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(isSelected ? Theme.text : Theme.textSecondary)
-                .frame(minHeight: MCSpace.minTap - 2)
-
-                Rectangle()
-                    .fill(isSelected ? Theme.text : Color.clear)
-                    .frame(height: 2)
+                Text(title)
+                    .mcFont(.label)
+                    .fontWeight(isSelected ? .bold : .semibold)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, tabPadding)
-            .contentShape(Rectangle())
+            .foregroundStyle(isSelected ? Theme.text : Theme.textSecondary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: MCSpace.minTap - 6)
+            .background {
+                if isSelected {
+                    shape.fill(Theme.surface)
+                    shape.strokeBorder(Theme.cardEdge, lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

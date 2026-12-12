@@ -30,7 +30,7 @@ function OcrProgressRing({ percent }: { percent: number }) {
   )
 }
 
-/** Floating action buttons (iOS MainView.floatingActions): 영수증 (secondary, 48) + 내역 추가 (primary, 56). */
+/** Floating action buttons (iOS MainView.floatingActions): 영수증 (secondary, 48) + 내역 추가 (primary, 58). */
 export function Fabs() {
   // Progress ring while the OCR recognition data downloads in the background (src/ocr/preload.ts).
   const ocrDownloading = useOcrStatus((st) => st.phase === 'downloading')
@@ -45,7 +45,7 @@ export function Fabs() {
           title={ocrDownloading ? `영수증 OCR 가져오기 (인식 데이터 내려받는 중 ${ocrPercent}%)` : '영수증 OCR 가져오기'}
           onClick={() => actions().openSheet({ kind: 'ocr' })}
         >
-          <ScanText size={22} strokeWidth={1.75} aria-hidden="true" />
+          <ScanText size={22} strokeWidth={2} aria-hidden="true" />
           {ocrDownloading && <OcrProgressRing percent={ocrPercent} />}
         </button>
       )}
@@ -56,7 +56,7 @@ export function Fabs() {
         title="내역 추가"
         onClick={() => actions().openSheet({ kind: 'form', date: dayKey(actions().selectedDate) })}
       >
-        <Pencil size={24} strokeWidth={2} aria-hidden="true" />
+        <Pencil size={24} strokeWidth={2.2} aria-hidden="true" />
       </button>
     </div>
   )

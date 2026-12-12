@@ -16,6 +16,7 @@ import {
   type Transaction,
 } from '../../domain'
 import { paymentsEnabled } from '../../data/payments'
+import { isHeaderColor } from '../../data/headerColors'
 import { fontStyleFromIOS, type Prefs } from '../../data/prefs'
 
 export const SETTINGS_PAGES = [
@@ -148,6 +149,8 @@ export function prefsFromBackupSettings(settings: BackupSettings | null): Partia
     showYearlyTotal: settings.showYearlyTotal,
   }
   if ((APP_THEMES as readonly string[]).includes(settings.theme)) prefs.theme = settings.theme as AppTheme
+  // 상단 색상 (optional): an unknown value leaves this device's choice alone.
+  if (isHeaderColor(settings.headerColor)) prefs.headerColor = settings.headerColor
   return prefs
 }
 

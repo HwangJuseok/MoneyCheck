@@ -7,7 +7,7 @@
   font-size: var(--fs-input);
   font-weight: 700;
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   transition:
     background var(--dur-state) var(--ease-out),
     transform var(--dur-press) var(--ease-out);
@@ -15,7 +15,7 @@
 
 @media (hover: hover) {
   .button:not(:disabled):hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+    background: color-mix(in srgb, var(--text) 6%, var(--accent-fill));
   }
 }
 

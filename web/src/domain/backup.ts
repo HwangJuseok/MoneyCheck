@@ -26,6 +26,8 @@ export interface BackupSettings {
   fontName: string
   calendarStartWeekday: number
   showYearlyTotal: boolean
+  /** Optional 상단 색상 key ('basic' | 'sky' | 'cobalt' | 'navy' | 'green' | 'pink'); older files have none. */
+  headerColor?: string
 }
 
 export interface BackupState {
@@ -302,7 +304,7 @@ function parseSettings(value: unknown): BackupSettings | null {
   ) {
     return null
   }
-  return {
+  const settings: BackupSettings = {
     theme: value.theme,
     notificationsEnabled: value.notificationsEnabled,
     notificationTime: toIsoSeconds(time),
@@ -310,6 +312,9 @@ function parseSettings(value: unknown): BackupSettings | null {
     calendarStartWeekday: value.calendarStartWeekday,
     showYearlyTotal: value.showYearlyTotal,
   }
+  // Optional and passed through as text; prefsFromBackupSettings ignores values it does not know.
+  if (typeof value.headerColor === 'string') settings.headerColor = value.headerColor
+  return settings
 }
 
 export interface FromBackupOptions {

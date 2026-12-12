@@ -19,7 +19,7 @@ function emptyText(emptyGroup: boolean, allHidden: boolean): string {
   return '등록된 내역이 없어요.'
 }
 
-/** Selected-day transactions (iOS MainView.selectedDateTransactions), payment-source filtered. */
+/** Selected-day transactions (iOS MainView.selectedDateTransactions), payment-source filtered, on one surface card. */
 export function DayList({ showHeader = true }: { showHeader?: boolean }) {
   const selectedDate = useApp((s) => s.selectedDate)
   const scoped = useScopedTransactions()
@@ -34,39 +34,41 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
 
   return (
     <section className={styles.dayList} aria-label="선택한 날짜의 내역">
-      {showHeader && (
-        <div className={styles.header}>
-          {/* Count sits right after the date (not at the far right, where the phone's floating buttons are).
-              "선택한 날짜" stays in the heading for screen readers only (no small label above a heading). */}
-          <div className={styles.titleRow}>
-            <h2 className={styles.date}>
-              <span className="visually-hidden">선택한 날짜 </span>
-              {koreanDateAndWeekday(selectedDate)}
-            </h2>
-            <span className={styles.count}>{items.length}건</span>
+      <div className={styles.card}>
+        {showHeader && (
+          <div className={styles.header}>
+            {/* Count sits right after the date (not at the far right, where the phone's floating buttons are).
+                "선택한 날짜" stays in the heading for screen readers only (no small label above a heading). */}
+            <div className={styles.titleRow}>
+              <h2 className={styles.date}>
+                <span className="visually-hidden">선택한 날짜 </span>
+                {koreanDateAndWeekday(selectedDate)}
+              </h2>
+              <span className={styles.count}>{items.length}건</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {items.length === 0 ? (
-        <div className={styles.empty}>
-          <CalendarDays className={styles.emptyIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
-          <p className={styles.emptyText}>{emptyText(emptyGroup, allHidden)}</p>
-        </div>
-      ) : (
-        <ul className={styles.list}>
-          {items.map((tx) => (
-            <li key={tx.id} className={styles.item}>
-              <TransactionRow
-                transaction={tx}
-                category={resolve(tx.category)}
-                source={tx.paymentSourceId ? sources.get(tx.paymentSourceId.toLowerCase()) : null}
-                onClick={() => actions().openSheet({ kind: 'form', txId: tx.id })}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+        {items.length === 0 ? (
+          <div className={styles.empty}>
+            <CalendarDays className={styles.emptyIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
+            <p className={styles.emptyText}>{emptyText(emptyGroup, allHidden)}</p>
+          </div>
+        ) : (
+          <ul className={styles.list}>
+            {items.map((tx) => (
+              <li key={tx.id} className={styles.item}>
+                <TransactionRow
+                  transaction={tx}
+                  category={resolve(tx.category)}
+                  source={tx.paymentSourceId ? sources.get(tx.paymentSourceId.toLowerCase()) : null}
+                  onClick={() => actions().openSheet({ kind: 'form', txId: tx.id })}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,21 +1,23 @@
-/* Group tabs: plain text tabs; the selected one is ink with a 2px ink underline, the row sits on a 1px
-   rule. The group color is a dot before the name. Scrolls sideways when there are many groups; a small
-   "그룹 관리" button sits at the end. (Payment-source chips below are capsules, so the two read apart.) */
+/* Group tabs as a segmented control (design comp D / C): a track (--control, radius 11, 3px inset) holding
+   32px segments (radius 9); the selected one is the surface with ink 700, the others ink-soft 600. The group
+   color is a dot before the name. The track scrolls sideways when there are many groups; "그룹 관리" (action
+   blue) sits at the end of the row. */
 
 .row {
   display: flex;
-  align-items: stretch;
-  gap: var(--sp-2);
-  margin: 0 var(--sp-4);
-  border-bottom: 1px solid var(--rule);
+  align-items: center;
+  gap: 10px;
+  margin: 14px var(--sp-4) 0;
   flex-shrink: 0;
 }
 
 .tabs {
-  flex: 1;
   min-width: 0;
   display: flex;
-  gap: var(--sp-1);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--control);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -27,52 +29,38 @@
 .tab {
   position: relative;
   flex-shrink: 0;
-  height: 44px;
-  padding: 0 var(--sp-3);
+  height: 32px;
+  padding: 0 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: var(--fs-body);
-  font-weight: 500;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
   line-height: var(--lh-tight);
   white-space: nowrap;
   color: var(--text-secondary);
-  transition: color var(--dur-state) var(--ease-out);
+  transition:
+    color var(--dur-state) var(--ease-out),
+    background var(--dur-state) var(--ease-out);
 }
 
-.tab:first-child {
-  padding-left: 0;
-}
-
-.tab::after {
+/* 44px touch target over the 32px segment. */
+.tab::before {
   content: '';
   position: absolute;
-  left: var(--sp-3);
-  right: var(--sp-3);
-  bottom: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--text);
-  transform: scaleX(0);
-  transition: transform var(--dur-state) var(--ease-out);
-}
-
-.tab:first-child::after {
-  left: 0;
+  inset: -6px 0;
 }
 
 .tab[aria-selected='true'] {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
-}
-
-.tab[aria-selected='true']::after {
-  transform: scaleX(1);
+  background: var(--surface);
 }
 
 @media (hover: hover) {
-  .tab:hover {
+  .tab:not([aria-selected='true']):hover {
     color: var(--text);
   }
 }
@@ -80,7 +68,6 @@
 .tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-  border-radius: var(--r-sm);
 }
 
 .dot {
@@ -92,26 +79,27 @@
 
 .manage {
   flex-shrink: 0;
-  height: 44px;
-  padding: 0 var(--sp-1);
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 2px;
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--fs-label);
+  gap: 5px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--accent);
   border-radius: var(--r-sm);
-  transition: color var(--dur-state) var(--ease-out);
 }
 
 @media (hover: hover) {
   .manage:hover {
-    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 }
 
 .manage:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 0;
 }

@@ -3,6 +3,7 @@ import {
   calendarGrid42,
   dailyTotals,
   dayKey,
+  daysInMonth,
   formatCompact,
   formatNumber,
   isSameDay,
@@ -15,6 +16,8 @@ import {
 import { actions, useApp } from '../data/appStore'
 import { useScopedTransactions } from '../data/selectors'
 import styles from './Calendar.module.css'
+import { dailySpendBasis, spendDotSize } from './spendDot'
+import { useMonthSummary } from './useMonthSummary'
 
 const SWIPE_THRESHOLD = 30
 const WHEEL_THRESHOLD = 60
@@ -27,15 +30,29 @@ function cellLabel(date: Date, total: DailyTotal | undefined): string {
   return parts.join(', ')
 }
 
-/** Month calendar (iOS CustomCalendarView), payment-source filtered. */
+/**
+ * Month calendar (iOS CustomCalendarView), payment-source filtered — the 씀씀이 지도 of design comp D. Each day
+ * stacks date → amounts → a spending circle sized against the daily budget (spendDot.ts). A trailing week made
+ * only of next-month days is left out.
+ */
 export function Calendar() {
   const currentDate = useApp((s) => s.currentDate)
   const selectedDate = useApp((s) => s.selectedDate)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
   const scoped = useScopedTransactions()
 
-  const dates = useMemo(() => calendarGrid42(currentDate, startWeekday), [currentDate, startWeekday])
+  const { status } = useMonthSummary()
+  const dates = useMemo(() => {
+    const grid = calendarGrid42(currentDate, startWeekday)
+    // Drop trailing weeks that hold no day of this month (a 4- or 5-week month).
+    while (grid.length > 28 && grid.slice(-7).every((d) => !isSameMonth(d, currentDate))) grid.splice(-7)
+    return grid
+  }, [currentDate, startWeekday])
   const totals = useMemo(() => dailyTotals(scoped, dates), [scoped, dates])
+  const dailyBasis = useMemo(() => {
+    const monthExpenses = dates.filter((d) => isSameMonth(d, currentDate)).map((d) => totals.get(dayKey(d))?.expense ?? 0)
+    return dailySpendBasis(status.budget, daysInMonth(currentDate.getFullYear(), currentDate.getMonth() + 1), monthExpenses)
+  }, [dates, totals, currentDate, status.budget])
   const headers = weekdayHeaders(startWeekday)
   const today = new Date()
 
@@ -106,6 +123,7 @@ export function Calendar() {
           const selected = isSameDay(date, selectedDate)
           const isToday = isSameDay(date, today)
           const weekday = date.getDay()
+          const dot = spendDotSize(total?.expense ?? 0, dailyBasis)
           return (
             <button
               key={key}
@@ -122,10 +140,17 @@ export function Calendar() {
             >
               <span className={styles.day}>{date.getDate()}</span>
               <span className={styles.amounts} aria-hidden="true">
-                <span className={styles.income}>{total && total.income > 0 ? `+${formatCompact(total.income)}` : ''}</span>
-                <span className={styles.expense}>
-                  {total && total.expense > 0 ? `-${formatCompact(total.expense)}` : ''}
-                </span>
+                {total && total.income > 0 && <span className={styles.income}>+{formatCompact(total.income)}</span>}
+                {total && total.expense > 0 && <span className={styles.expense}>-{formatCompact(total.expense)}</span>}
+              </span>
+              <span className={styles.pit} aria-hidden="true">
+                {dot && (
+                  <span
+                    className={styles.dot}
+                    data-capped={dot.capped || undefined}
+                    style={{ width: dot.diameter, height: dot.diameter }}
+                  />
+                )}
               </span>
             </button>
           )

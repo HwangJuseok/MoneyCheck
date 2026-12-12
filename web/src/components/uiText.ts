@@ -34,6 +34,12 @@ export function budgetRemainingText(status: BudgetStatus): string {
   return `${formatNumber(-status.remaining)}원 초과`
 }
 
+/** Over budget (remaining < 0): "예산보다 150,000원 더 썼어요"; null while within the budget. */
+export function budgetOverText(status: BudgetStatus): string | null {
+  if (status.budget <= 0 || status.remaining >= 0) return null
+  return `예산보다 ${formatNumber(-status.remaining)}원 더 썼어요`
+}
+
 /** "+12,000원" / "-12,000원" (iOS TransactionListRow.amountText). */
 export function signedAmount(type: string, amount: number): string {
   return `${type === '수입' ? '+' : '-'}${formatNumber(amount)}원`

@@ -1,4 +1,5 @@
-/* 40px round control (paper-pressed), 20px icon. Active (panel open) = accent fill. */
+/* 40px round button on the header panel: panel button ground (--p-btn) and ink (--p-fg), 20px icon.
+   Active (desktop side panel open) = panel ink fill with the panel color as the icon. */
 .button {
   width: 40px;
   height: 40px;
@@ -6,8 +7,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--control);
-  color: var(--text);
+  background: var(--p-btn, var(--control));
+  color: var(--p-fg, var(--text));
   flex-shrink: 0;
   transition:
     transform var(--dur-press) var(--ease-out),
@@ -17,7 +18,7 @@
 
 @media (hover: hover) {
   .button:hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--control));
+    background: color-mix(in srgb, var(--p-fg, var(--text)) 10%, var(--p-btn, var(--control)));
   }
 }
 
@@ -26,11 +27,11 @@
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--p-fg, var(--accent));
   outline-offset: 2px;
 }
 
 .button[data-active] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--p-fg, var(--accent-fill));
+  color: var(--p-bg, var(--on-accent));
 }

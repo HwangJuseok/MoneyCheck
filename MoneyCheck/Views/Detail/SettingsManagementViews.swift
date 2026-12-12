@@ -17,12 +17,12 @@ private enum SettingsTheme {
     static var accent: Color { Theme.accent }
     /// 카드 테두리·행 사이 1pt 선
     static var rule: Color { Theme.rule }
-    /// 행 왼쪽 아이콘 칸 너비
-    static let iconColumn: CGFloat = 24
+    /// 행 왼쪽 아이콘 칸 너비 (모든 설정 행에서 같은 크기·같은 시작선)
+    static let iconColumn: CGFloat = 28
     /// 행 좌우 안쪽 여백
-    static let rowPadding: CGFloat = MCSpace.sm
-    /// 행 최소 높이
-    static let rowMinHeight: CGFloat = 52
+    static let rowPadding: CGFloat = MCSpace.md
+    /// 행 최소 높이 (의뢰인 요청: 56 이상)
+    static let rowMinHeight: CGFloat = 56
 }
 
 /// 테마 표시 이름 (웹 THEME_LABELS와 같음). 저장값(rawValue)은 그대로 두고 화면에만 쓴다.
@@ -53,6 +53,8 @@ struct SettingsHubView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MCSpace.xl) {
                 generalSection
+                // 상단 색상: 테마·글자 스타일 아래 (docs/design-comps/S.html). 기기 설정, 동기화 안 함.
+                HeaderColorSettingsSection()
                 managementSection
                 budgetSection
                 securitySection
@@ -91,8 +93,12 @@ struct SettingsHubView: View {
         SettingsGroupStack {
             ToggleRow(title: "알림", icon: "bell.fill", isOn: $notificationsEnabled)
             DatePickerRow(title: "알림 시간", icon: "clock.fill", date: $notificationTime)
-            NavigationLink { ThemeSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "테마 설정", icon: "circle.lefthalf.filled") }
-            NavigationLink { FontSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "글자 스타일", icon: "textformat") }
+            NavigationLink { ThemeSettingsView(viewModel: viewModel) } label: {
+                SettingsRow(title: "테마 설정", icon: "circle.lefthalf.filled", value: (viewModel.userSettings?.theme ?? .system).displayName)
+            }
+            NavigationLink { FontSettingsView(viewModel: viewModel) } label: {
+                SettingsRow(title: "글자 스타일", icon: "textformat", value: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
+            }
         }
     }
 
@@ -293,24 +299,25 @@ struct SettingsHubView: View {
             settingsSectionTitle("약관 및 정책")
             SettingsGroupStack {
                 if let terms = AppConfig.termsURL {
-                    Link(destination: terms) { SettingsRow(title: "이용약관", icon: "doc.text.fill") }
+                    Link(destination: terms) { SettingsRow(title: "이용약관", icon: "doc.text.fill", accessory: .external) }
                 }
                 if let privacy = AppConfig.privacyURL {
-                    Link(destination: privacy) { SettingsRow(title: "개인정보처리방침", icon: "hand.raised.fill") }
+                    Link(destination: privacy) { SettingsRow(title: "개인정보처리방침", icon: "hand.raised.fill", accessory: .external) }
                 }
                 if let support = AppConfig.supportURL {
-                    Link(destination: support) { SettingsRow(title: "도움말 및 문의", icon: "questionmark.circle.fill") }
+                    Link(destination: support) { SettingsRow(title: "도움말 및 문의", icon: "questionmark.circle.fill", accessory: .external) }
                 }
             }
         }
     }
 
-    /// 묶음 위 제목 (label, ink-soft). 카드 안 글자 시작선에 맞춘다.
+    /// 묶음 위 제목 (heading, 먹색). 카드 안 글자 시작선에 맞춘다.
     private func settingsSectionTitle(_ title: String) -> some View {
         Text(title)
-            .mcFont(.label)
-            .foregroundStyle(SettingsTheme.secondary)
+            .mcFont(.heading)
+            .foregroundStyle(SettingsTheme.text)
             .padding(.leading, SettingsTheme.rowPadding)
+            .padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -333,18 +340,63 @@ struct SettingsHubView: View {
     }
 }
 
+/// 설정 행 오른쪽 끝 표시
+enum SettingsRowAccessory {
+    /// 다음 화면으로 들어감 (›)
+    case chevron
+    /// 바깥 링크 (↗)
+    case external
+    case none
+}
+
+/// 설정 행: [아이콘] 제목 ········ 값 ›
+/// 제목은 본문 먹색, 값은 보조 글자로 오른쪽 정렬, 끝 표시는 옅은 색(장식, 읽어 주지 않음).
 struct SettingsRow: View {
     let title: String
     let icon: String
+    var value: String? = nil
+    var accessory: SettingsRowAccessory = .chevron
+
     var body: some View {
         HStack(spacing: MCSpace.sm) {
             SettingsRowIcon(systemName: icon)
             Text(title)
                 .mcFont(.body)
                 .foregroundStyle(SettingsTheme.text)
-            Spacer()
+                .layoutPriority(1)
+            Spacer(minLength: MCSpace.xs)
+            if let value {
+                Text(value)
+                    .mcFont(.subhead)
+                    .foregroundStyle(SettingsTheme.secondary)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.trailing)
+            }
+            SettingsRowAccessoryView(accessory: accessory)
         }
         .settingsRowLayout()
+    }
+}
+
+/// 행 끝 표시 (›, ↗). 장식이라 읽어 주지 않는다.
+struct SettingsRowAccessoryView: View {
+    let accessory: SettingsRowAccessory
+
+    var body: some View {
+        switch accessory {
+        case .chevron:
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.faded)
+                .accessibilityHidden(true)
+        case .external:
+            Image(systemName: "arrow.up.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.faded)
+                .accessibilityHidden(true)
+        case .none:
+            EmptyView()
+        }
     }
 }
 
@@ -382,13 +434,17 @@ struct DatePickerRow: View {
     }
 }
 
-/// 설정 행 왼쪽 아이콘 (ink-soft, 장식)
-private struct SettingsRowIcon: View {
+/// 설정 행 왼쪽 아이콘 (동작 파랑, 장식). 모든 행에서 같은 크기·같은 칸 너비로 글자 시작선을 맞춘다.
+struct SettingsRowIcon: View {
     let systemName: String
     var body: some View {
         Image(systemName: systemName)
-            .foregroundStyle(SettingsTheme.secondary)
+            .font(.body.weight(.medium))
+            .imageScale(.medium)
+            .foregroundStyle(SettingsTheme.accent)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .frame(width: SettingsTheme.iconColumn)
+            .accessibilityHidden(true)
     }
 }
 
@@ -1255,7 +1311,7 @@ struct ScreenLockSettingsView: View {
                 SettingsRowIcon(systemName: icon)
                 Text(title).mcFont(.body).foregroundStyle(SettingsTheme.text)
                 Spacer()
-                Text("준비 중").mcFont(.caption).foregroundStyle(SettingsTheme.secondary)
+                Text("준비 중").mcFont(.subhead).foregroundStyle(SettingsTheme.secondary)
             }
         }
         .listRowBackground(SettingsTheme.surface)
@@ -1282,14 +1338,14 @@ struct BackupRestoreView: View {
             Button {
                 exportDocument = BackupDocument(data: viewModel.makeBackupData())
                 showingExporter = true
-            } label: { SettingsRow(title: "데이터 백업", icon: "arrow.up.circle.fill") }.listRowBackground(SettingsTheme.surface)
-            Button { showingRestoreConfirm = true } label: { SettingsRow(title: "데이터 복원", icon: "arrow.down.circle.fill") }.listRowBackground(SettingsTheme.surface)
+            } label: { SettingsRow(title: "데이터 백업", icon: "arrow.up.circle.fill", accessory: .none) }.listRowBackground(SettingsTheme.surface)
+            Button { showingRestoreConfirm = true } label: { SettingsRow(title: "데이터 복원", icon: "arrow.down.circle.fill", accessory: .none) }.listRowBackground(SettingsTheme.surface)
             Button { showingUnavailable = true } label: {
                 HStack(spacing: MCSpace.sm) {
                     SettingsRowIcon(systemName: "externaldrive.fill")
                     Text("Google Drive 연동").mcFont(.body).foregroundStyle(SettingsTheme.text)
                     Spacer()
-                    Text("준비 중").mcFont(.caption).foregroundStyle(SettingsTheme.secondary)
+                    Text("준비 중").mcFont(.subhead).foregroundStyle(SettingsTheme.secondary)
                 }
             }.listRowBackground(SettingsTheme.surface)
         }
@@ -1367,9 +1423,9 @@ struct BackupDocument: FileDocument {
 }
 
 extension View {
-    /// 설정 묶음 카드: paper-fresh + 1pt rule, 반경 12 (행이 좌우 여백을 가진다)
+    /// 설정 묶음 카드: surface, 반경 16 (시안 S.html). 행이 좌우 여백을 가진다.
     func settingsGroupCard() -> some View {
-        self.mcCard()
+        self.mcCard(radius: 16)
     }
 
     /// 설정 행 공통 모양: 좌우 12, 최소 높이 52, 행 전체를 누를 수 있게
@@ -1381,13 +1437,29 @@ extension View {
             .contentShape(Rectangle())
     }
 
-    /// 설정 편집 시트(Form): 바탕 paper, 강조색 틴트. 행 바탕은 Form 안에서 .listRowBackground(Theme.surface)
+    /// 설정 편집 시트(Form): 바탕 ground, 강조색 틴트, 행 높이 56 이상. 행 바탕은 Form 안에서 .listRowBackground(Theme.surface)
     func settingsFormStyle() -> some View {
         self.scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea()).tint(Theme.accent).toolbarBackground(Theme.background, for: .navigationBar)
+            .settingsListMetrics()
     }
 
-    /// 설정 목록 화면: .insetGrouped 목록, 바탕 paper, 강조색 틴트
+    /// 설정 목록 화면: .insetGrouped 목록, 바탕 ground, 강조색 틴트, 행 높이 56 이상, 묶음 제목을 크게
     func screenSettingsStyle(title: String) -> some View {
         self.scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea()).listStyle(.insetGrouped).tint(Theme.accent).navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbarBackground(Theme.background, for: .navigationBar)
+            .settingsListMetrics()
+            .settingsListHeaders()
+    }
+
+    /// 설정 목록·편집 폼 공통 치수 (의뢰인 요청: 읽기 쉬운 설정 목록).
+    /// 행 최소 높이 56, 묶음 사이 24. 행 전체를 누를 수 있게 하는 것은 목록 행(Button·NavigationLink) 기본 동작.
+    func settingsListMetrics() -> some View {
+        self
+            .environment(\.defaultMinListRowHeight, SettingsTheme.rowMinHeight)
+            .listSectionSpacing(.custom(MCSpace.xl))
+    }
+
+    /// 설정 목록 화면의 묶음 제목을 먹색·굵게 (headerProminence .increased)
+    func settingsListHeaders() -> some View {
+        self.headerProminence(.increased)
     }
 }

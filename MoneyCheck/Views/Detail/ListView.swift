@@ -289,15 +289,12 @@ public struct TransactionListRow: View {
 
     private var amountColumn: some View {
         VStack(alignment: .trailing, spacing: MCSpace.xxs) {
-            Text(amountText)
-                .monospacedDigit()
-                .mcFont(.bodyStrong)
+            // 숫자는 숫자 글꼴(시스템 폰트 스타일이면 Futura), "원"은 한글 글꼴
+            MCNumberedText(amountText, role: .bodyStrong, numberSize: 16)
                 .foregroundStyle(transaction.type.color)
                 .lineLimit(1)
 
-            Text(transaction.date.shortMonthDayString)
-                .monospacedDigit()
-                .mcFont(.micro)
+            MCNumberedText(transaction.date.shortMonthDayString, role: .micro, numberSize: 12)
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
         }

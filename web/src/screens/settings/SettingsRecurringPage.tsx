@@ -59,7 +59,7 @@ export function SettingsRecurringPage({ onBack }: { onBack: () => void }) {
                     </button>
                   </div>
                   <div className={styles.recurringMain}>
-                    <CategoryIcon iconName={category.iconName} color={category.color} size={36} />
+                    <CategoryIcon iconName={category.iconName} color={category.color} size={32} />
                     <span className={styles.rowText}>
                       <span className={styles.rowTitle}>{category.name}</span>
                       <span className={styles.rowSubtitle}>

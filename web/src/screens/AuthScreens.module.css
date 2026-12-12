@@ -231,7 +231,7 @@
 
 .primary {
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .secondary {
@@ -242,7 +242,7 @@
 
 @media (hover: hover) {
   .primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--text) 6%, var(--accent));
+    background: color-mix(in srgb, var(--text) 6%, var(--accent-fill));
   }
 
   .secondary:not(:disabled):hover {

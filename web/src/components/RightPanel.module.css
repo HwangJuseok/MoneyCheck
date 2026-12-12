@@ -1,4 +1,4 @@
-/* Desktop right panel: paper-fresh + 1px rule (flat, no shadow), radius 20. View switcher on top. */
+/* Desktop right panel: the surface on the neutral ground (flat, no border or shadow), radius 20. View switcher on top. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -6,7 +6,6 @@
   height: 100%;
   border-radius: var(--r-lg);
   background: var(--surface);
-  border: 1px solid var(--rule);
   overflow: hidden;
 }
 

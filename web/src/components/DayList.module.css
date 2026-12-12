@@ -1,16 +1,28 @@
+/* Selected day (design comp D): one surface card (radius 18) under the calendar — the date heading (15/700)
+   with the count right after it (the far right is where the phone's floating buttons sit), then the rows. */
 .dayList {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-4) var(--sp-4) 0;
+  padding: 2px var(--sp-4) 0;
   min-height: 0;
   flex: 1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  padding: var(--sp-1) 14px 6px;
+  border-radius: 18px;
+  background: var(--surface);
 }
 
 .header {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding: 10px 0 2px;
 }
 
 .titleRow {
@@ -23,19 +35,17 @@
 
 .date {
   margin: 0;
-  font-size: var(--fs-heading);
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: -0.01em;
   color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 .count {
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
@@ -61,6 +71,7 @@
   text-align: center;
 }
 
+/* Rows run edge to edge of the card's text column (the row's own 12px padding is pulled back). */
 .list {
   list-style: none;
   margin: 0 calc(-1 * var(--sp-3));
@@ -72,15 +83,4 @@
 
 .item {
   position: relative;
-}
-
-/* Separator starts where the row title starts (row padding 12 + icon 44 + gap 12). */
-.item + .item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 68px;
-  right: var(--sp-3);
-  height: 1px;
-  background: var(--rule);
 }

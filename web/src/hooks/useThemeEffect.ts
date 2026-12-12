@@ -1,31 +1,26 @@
 import { useEffect } from 'react'
 import { useApp } from '../data/appStore'
+import { headerPalette } from '../data/headerColors'
+import { useIsDarkScheme } from './useColorScheme'
 
-const META_COLORS: Record<string, string> = {
-  Light: '#F7F2E6',
-  Pink: '#FFF5F7',
-  Dark: '#211E1A',
-  BlackPink: '#000000',
-}
-
-/** Applies the theme / font prefs to <html> (data attributes; all colors come from styles/themes.css). */
+/**
+ * Applies the theme / font prefs to <html> (data attributes; all colors come from styles/themes.css).
+ * The browser UI / status bar color is the month summary panel color (header color pref, light or dark
+ * variant), since the panel starts at the very top of the main screen.
+ */
 export function useThemeEffect(): void {
   const theme = useApp((s) => s.prefs.theme)
   const font = useApp((s) => s.prefs.fontStyle)
+  const headerColor = useApp((s) => s.prefs.headerColor)
+  const dark = useIsDarkScheme()
 
   useEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme
     root.dataset.font = font
-
-    // Browser UI / status bar color follows the theme; 'System' also follows the OS dark mode live.
-    const query = window.matchMedia('(prefers-color-scheme: dark)')
-    const applyMeta = () => {
-      const meta = document.querySelector('meta[name="theme-color"]')
-      meta?.setAttribute('content', META_COLORS[theme] ?? (query.matches ? '#211E1A' : '#F7F2E6'))
-    }
-    applyMeta()
-    query.addEventListener('change', applyMeta)
-    return () => query.removeEventListener('change', applyMeta)
   }, [theme, font])
+
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', headerPalette(headerColor, dark).bg)
+  }, [headerColor, dark])
 }

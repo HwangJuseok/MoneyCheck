@@ -74,7 +74,7 @@ export function SettingsCategoriesPage({ onBack }: { onBack: () => void }) {
               <li key={category.id} className={styles.itemRow}>
                 <SettingsRow
                   leading={
-<CategoryIcon iconName={category.iconName} color={resolveCustom(category, theme).color} size={34} />
+<CategoryIcon iconName={category.iconName} color={resolveCustom(category, theme).color} size={32} />
                   }
                   title={category.name}
                   trailing={<Pencil size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} aria-hidden="true" />}

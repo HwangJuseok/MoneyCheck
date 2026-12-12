@@ -9,6 +9,8 @@ import { GroupTabs } from '../components/GroupTabs'
 import { PaymentSourceChips } from '../components/PaymentSourceChips'
 import { RightPanel } from '../components/RightPanel'
 import { TopBar } from '../components/TopBar'
+import { headerPanelVars } from '../data/headerColors'
+import { useIsDarkScheme } from '../hooks/useColorScheme'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useOnline } from '../hooks/useOnline'
 import { GraphContent } from './GraphSheet'
@@ -68,7 +70,7 @@ function StatusBanner() {
   return null
 }
 
-/** Demo notice, in the page flow under the top bar (where the status banner goes), so it covers nothing. */
+/** Demo notice, in the page flow under the header panel (where the status banner goes), so it covers nothing. */
 function DemoBadge() {
   const mode = useApp((s) => s.mode)
   if (mode !== 'demo') return null
@@ -82,6 +84,8 @@ function DemoBadge() {
 export function MainScreen() {
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const rightTab = useApp((s) => s.rightTab)
+  const headerColor = useApp((s) => s.prefs.headerColor)
+  const dark = useIsDarkScheme()
   useMainKeyboard()
 
   const onList = desktop ? () => actions().setRightTab('month') : () => actions().openSheet({ kind: 'list' })
@@ -90,15 +94,18 @@ export function MainScreen() {
   return (
     <div className={styles.screen} data-layout={desktop ? 'desktop' : 'single'}>
       <main className={styles.main}>
-        <TopBar
-          onList={onList}
-          onGraph={onGraph}
-          listActive={desktop && rightTab === 'month'}
-          graphActive={desktop && rightTab === 'graph'}
-        />
+        {/* Header panel (design comp D): top bar + month summary on the 상단 색상 colors, from the very top. */}
+        <div className={styles.panel} style={headerPanelVars(headerColor, dark) as React.CSSProperties}>
+          <TopBar
+            onList={onList}
+            onGraph={onGraph}
+            listActive={desktop && rightTab === 'month'}
+            graphActive={desktop && rightTab === 'graph'}
+          />
+          <Dashboard />
+        </div>
         <StatusBanner />
         <DemoBadge />
-        <Dashboard />
         <GroupTabs />
         <PaymentSourceChips />
         <Calendar />

@@ -1,127 +1,149 @@
-/* Month summary as a ledger: label (ink-soft) left, amount (tabular, ink) right. The 월간 합계 line sits
-   under a 3px double rule-strong rule at heading weight; 연간 합계 follows at caption size.
-   Below: a 6px budget bar (track paper-pressed, fill ink, over budget red-ink), a "남은 예산" ledger line
-   (amount red-ink with "N원 초과" over budget) and the usage caption ("예산 97% 사용"). */
+/* Month summary on the header panel (design comp D). Four equal figures in a 2×2 grid — 수입 | 월간 합계 /
+   지출 | 연간 합계 — label 13 (--p-sec) over amount 21 (--p-fg), the right column right-aligned. Without
+   연간 합계, 월간 합계 spans both rows, centered between 수입 and 지출.
+   Budget: "남은 예산 N원" (15/700, number 17) left, "예산 97% 사용" (13, --p-sec) right, then an 8px bar
+   (--p-track / --p-fill). Over budget: fill to 100%, 2px gap, hatched overflow in --p-warn, warning icon. */
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  gap: 18px;
+  padding-top: 14px;
 }
 
-.ledger {
+.figures {
   margin: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-3);
 }
 
-.line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-3);
+.figure {
   min-width: 0;
-  padding: 3px 0;
 }
 
-.lineTitle {
-  flex-shrink: 0;
-  font-size: var(--fs-body);
-  font-weight: 400;
-  line-height: var(--lh-label);
-  color: var(--text-secondary);
-}
-
-.lineAmount {
-  margin: 0;
-  min-width: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  line-height: var(--lh-label);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.figure[data-align='end'] {
   text-align: right;
-  white-space: nowrap;
-  overflow-wrap: normal;
 }
 
-.line[data-kind='total'] {
-  margin-top: 6px;
-  padding-top: var(--sp-2);
-  border-top: 3px double var(--rule-strong);
+/* No 연간 합계: 월간 합계 takes the right column of both rows. */
+.figures:not([data-yearly]) .figure[data-align='end'] {
+  grid-row: span 2;
+  align-self: center;
 }
 
-.line[data-kind='total'] .lineTitle {
-  font-size: var(--fs-heading);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.line[data-kind='total'] .lineAmount {
-  font-size: var(--fs-heading);
-  letter-spacing: -0.01em;
-}
-
-.line[data-kind='yearly'] {
-  padding-top: 0;
-}
-
-.line[data-kind='yearly'] .lineTitle,
-.line[data-kind='yearly'] .lineAmount {
-  font-size: var(--fs-caption);
+.figureTitle {
+  margin-bottom: 1px;
+  font-size: var(--fs-label);
   font-weight: 500;
-  color: var(--text-secondary);
+  line-height: 1.3;
+  color: var(--p-sec);
+}
+
+.figureAmount {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--p-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 360px-class phones: the longest amounts still fit two columns. */
+@media (max-width: 369.98px) {
+  .figureAmount {
+    font-size: 19px;
+  }
 }
 
 .budget {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
+}
+
+.budgetLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  flex-wrap: wrap;
+  min-height: 22px;
+}
+
+.budgetLead {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--p-fg);
+}
+
+.budgetNumber {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.warnIcon {
+  margin-right: var(--sp-1);
+  vertical-align: -3px;
+  color: var(--p-warn);
+}
+
+.budgetCaption {
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--p-sec);
+  font-variant-numeric: tabular-nums;
 }
 
 .track {
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--control);
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-track);
   overflow: hidden;
 }
 
 .fill {
+  flex-shrink: 0;
   height: 100%;
-  border-radius: var(--r-full);
-  background: var(--text);
+  border-radius: 4px;
+  background: var(--p-fill);
   transition: width var(--dur-sheet) var(--ease-out);
 }
 
-.fill[data-over] {
-  background: var(--expense);
+.budget[data-over] .fill {
+  border-radius: 4px 0 0 4px;
 }
 
-.caption {
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  line-height: var(--lh-label);
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* "남은 예산" line: same ledger line as 수입/지출, set just under the bar. */
-.remaining {
-  margin: 2px 0 0;
-}
-
-.line[data-over] .lineAmount {
-  color: var(--expense);
+.overflow {
+  flex: 1;
+  height: 100%;
+  margin-left: 2px;
+  border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--p-warn) 0 4px,
+    color-mix(in srgb, var(--p-warn) 70%, transparent) 4px 7px
+  );
 }
 
 .captionLink {
   font: inherit;
-  font-weight: 600;
-  color: var(--accent);
+  font-weight: 700;
+  color: var(--p-fg);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   border-radius: var(--r-xs);
 }
 
 .captionLink:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--p-fg);
   outline-offset: 2px;
 }

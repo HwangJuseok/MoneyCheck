@@ -110,7 +110,7 @@
 
 .month[data-selected] {
   font-weight: 600;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: none;
 }
