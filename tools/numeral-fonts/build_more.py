@@ -352,27 +352,25 @@ def standard_glyphs(spec, W, FT, add):
         add("uni%04X" % code, W["HADV"], fn(HF), [code], "han", r=W["RH"])
 
 
-def build(key, style, outdir):
+def basic_glyphs(key, style, hangul=True, overrides=None):
+    """숫자·기호(와 손그림 한글 7자). (glyphs, metrics, cmap). build_font 전역값(FIG_TOP 등)을 이 가족 값으로 바꾼다.
+    overrides: 굵기 값 일부를 바꿔 그린다(한글 전체판의 숫자 펜 등). 기본은 그대로."""
     spec = FONTS[key]
-    W = spec["weights"][style]
+    W = dict(spec["weights"][style], **overrides) if overrides else spec["weights"][style]
     B.FIG_TOP = spec["fig_top"]
     B.HAN_BOTTOM, B.HAN_TOP = spec.get("han", (-60, 812))
     B.BALL = W["BALL"]
     R, ADV = W["R"], W["ADV"]
     FT = spec["fig_top"]
     glyphs, metrics, cmap = {}, {}, {}
+    pending = []
 
     def add(name, adv, strokes, codes, kind="digit", r=R):
+        glyphs[name] = None
+        metrics[name] = adv
         if strokes:
             st, k = spec["process"](strokes, r, dict(name=name, kind=kind, adv=adv))
-            g = B.to_glyph(B.outline_from_strokes(st, r, k))
-            g.recalcBounds(None)
-            lsb = g.xMin
-        else:
-            g = TTGlyphPen(None).glyph()
-            lsb = 0
-        glyphs[name] = g
-        metrics[name] = (adv, lsb)
+            pending.append((name, (st, r, k)))
         for c in codes:
             cmap[c] = name
 
@@ -383,6 +381,31 @@ def build(key, style, outdir):
         add("space", int(ADV * 0.42), [], [0x20])
     else:
         standard_glyphs(spec, W, FT, add)
+
+    done = dict(zip([n for n, _ in pending], B.render_many([j for _, j in pending])))
+    for name in glyphs:
+        adv = metrics[name]
+        if name in done:
+            g = B.glyph_from_contours(done[name])
+            g.recalcBounds(None)
+            metrics[name] = (adv, g.xMin)
+        else:
+            g = TTGlyphPen(None).glyph()
+            metrics[name] = (adv, 0)
+        glyphs[name] = g
+    if not hangul:
+        for name in [n for n in glyphs if n.startswith("uni") and 0xAC00 <= int(n[3:], 16) <= 0xD7A3]:
+            del glyphs[name], metrics[name]
+            for c in [c for c, n in cmap.items() if n == name]:
+                del cmap[c]
+    return glyphs, metrics, cmap
+
+
+def build(key, style, outdir):
+    spec = FONTS[key]
+    W = spec["weights"][style]
+    glyphs, metrics, cmap = basic_glyphs(key, style)
+    FT = spec["fig_top"]
 
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(list(glyphs.keys()))

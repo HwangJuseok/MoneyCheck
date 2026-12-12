@@ -29,15 +29,7 @@ const read = (path: string) => readFileSync(new URL(path, root), 'utf8')
  * Handmade WOFF2 files not built / copied into public/fonts/handmade yet (tools/numeral-fonts/out). Empty this as
  * they arrive: the test below fails both when a listed file exists and when an unlisted one is missing.
  */
-const PENDING_HANDMADE_FILES: readonly string[] = [
-  '/fonts/handmade/MoneyCheckTtunggle-Bold.woff2',
-  '/fonts/handmade/MoneyCheckMalang-Regular.woff2',
-  '/fonts/handmade/MoneyCheckMalang-Bold.woff2',
-  '/fonts/handmade/MoneyCheckSseukssak-Regular.woff2',
-  '/fonts/handmade/MoneyCheckSseukssak-Bold.woff2',
-  '/fonts/handmade/MoneyCheckKongal-Regular.woff2',
-  '/fonts/handmade/MoneyCheckKongal-Bold.woff2',
-]
+const PENDING_HANDMADE_FILES: readonly string[] = []
 
 function storageWith(entries: Record<string, string>) {
   const storage = createMemoryStorage()

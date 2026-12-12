@@ -291,9 +291,10 @@ def inside(pt, poly):
     return c
 
 
-def to_glyph(loops):
-    pen = TTGlyphPen(None)
+def contours_from_loops(loops):
+    """윤곽 다각형 → 정수 좌표 B-spline 점 목록(방향 정리 끝난 것)."""
     polys = [simplify_closed(l) for l in loops]
+    out = []
     for n, poly in enumerate(polys):
         depth = sum(1 for m, other in enumerate(polys) if m != n and inside(poly[0], other))
         want_cw = depth % 2 == 0          # TrueType: 바깥 윤곽은 시계 방향
@@ -301,9 +302,84 @@ def to_glyph(loops):
             poly = poly[::-1]
         ipts = [(round(x), round(y)) for x, y in poly]
         dedup = [p for i, p in enumerate(ipts) if p != ipts[i - 1]]
-        pen.qCurveTo(*dedup, None)
+        out.append(dedup)
+    return out
+
+
+def glyph_from_contours(contours):
+    pen = TTGlyphPen(None)
+    for dedup in contours:
+        pen.qCurveTo(*[tuple(p) for p in dedup], None)
         pen.closePath()
     return pen.glyph()
+
+
+def to_glyph(loops):
+    return glyph_from_contours(contours_from_loops(loops))
+
+
+# ---------------------------------------------------------------- 병렬 + 디스크 캐시
+# 같은 (뼈대, 펜 반지름, 살 k, 엔진 설정)이면 같은 윤곽이 나오므로 결과를 파일로 저장해 둔다.
+ENGINE_TAG = "sdf-v1"
+CACHE_DIR = os.environ.get("MC_FONT_CACHE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "out", "cache")
+STATS = {"jobs": 0, "hits": 0, "computed": 0, "compute_s": 0.0}
+
+
+def _job_key(strokes, R, k):
+    import hashlib
+    import json
+    blob = json.dumps([ENGINE_TAG, STEP, SAMPLE, BIG, R, k, strokes], separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def _render_job(job):
+    import time
+    strokes, R, k = job
+    t0 = time.perf_counter()
+    contours = contours_from_loops(outline_from_strokes(strokes, R, k))
+    return contours, time.perf_counter() - t0
+
+
+def render_many(jobs, workers=None, cache=True):
+    """[(획 목록, R, k)] → [윤곽 점 목록]. 캐시에 없는 것만 여러 프로세스로 계산한다."""
+    import json
+    jobs = [([[tuple(p) for p in s] for s in strokes], R, k) for strokes, R, k in jobs]
+    keys = [_job_key(*j) for j in jobs]
+    results = [None] * len(jobs)
+    todo = {}
+    for i, key in enumerate(keys):
+        path = os.path.join(CACHE_DIR, key[:2], key + ".json")
+        if cache and os.path.exists(path):
+            with open(path) as f:
+                results[i] = json.load(f)
+            STATS["hits"] += 1
+        else:
+            todo.setdefault(key, []).append(i)
+    STATS["jobs"] += len(jobs)
+    if todo:
+        order = list(todo)
+        work = [jobs[todo[key][0]] for key in order]
+        n = workers if workers is not None else min(len(work), os.cpu_count() or 1)
+        if n > 1 and len(work) > 1:
+            import multiprocessing as mp
+            with mp.get_context("spawn").Pool(n) as pool:
+                done = pool.map(_render_job, work, chunksize=1)
+        else:
+            done = [_render_job(w) for w in work]
+        for key, (contours, secs) in zip(order, done):
+            STATS["computed"] += 1
+            STATS["compute_s"] += secs
+            for i in todo[key]:
+                results[i] = contours
+            if cache:
+                d = os.path.join(CACHE_DIR, key[:2])
+                os.makedirs(d, exist_ok=True)
+                tmp = os.path.join(d, key + ".tmp%d" % os.getpid())
+                with open(tmp, "w") as f:
+                    json.dump(contours, f, separators=(",", ":"))
+                os.replace(tmp, os.path.join(d, key + ".json"))
+    return [[[tuple(p) for p in c] for c in r] for r in results]
 
 
 # ---------------------------------------------------------------- 글자 뼈대
@@ -552,25 +628,22 @@ HANGUL = {0xC6D0: h_won, 0xB144: h_nyeon, 0xC6D4: h_wol, 0xC77C: h_il,
           0xAC74: h_geon, 0xB9CC: h_man, 0xC5B5: h_eok}
 
 
-def build(style, outdir):
+def basic_glyphs(style, hangul=True, overrides=None):
+    """숫자·기호(와 손그림 한글 7자) 글리프. (glyphs, metrics, cmap) — 넣은 순서 유지.
+    overrides: WEIGHTS 값 일부를 바꿔 그린다(예: 한글 전체판의 더 가는 숫자 펜 R). 기본은 그대로."""
     global BALL
-    W = WEIGHTS[style]
+    W = dict(WEIGHTS[style], **overrides) if overrides else WEIGHTS[style]
     BALL = W['BALL']
     R, ADV = W["R"], W["ADV"]
     k = R * 0.55
     glyphs, metrics, cmap = {}, {}, {}
+    pending = []
 
     def add(name, adv, strokes, codes, r=R, kk=k):
+        glyphs[name] = None
+        metrics[name] = adv
         if strokes:
-            loops = outline_from_strokes(strokes, r, kk)
-            g = to_glyph(loops)
-        else:
-            g = TTGlyphPen(None).glyph()
-        glyphs[name] = g
-        if strokes:
-            g.recalcBounds(None)
-        lsb = getattr(g, "xMin", 0) if strokes else 0
-        metrics[name] = (adv, lsb)
+            pending.append((name, (strokes, r, kk)))
         for c in codes:
             cmap[c] = name
 
@@ -592,9 +665,29 @@ def build(style, outdir):
     mw = int(ADV * 1.32)
     add("M", mw, g_M(Frame(W["SB"] + R, R, mw - W["SB"] - R, FIG_TOP - R, R)), [0x4D])
     HF = han_frame(W)
-    for code, fn in HANGUL.items():
+    for code, fn in (HANGUL.items() if hangul else ()):
         add("uni%04X" % code, W["HADV"], fn(HF), [code], r=W["RH"], kk=W["RH"] * 0.35)
 
+    done = dict(zip([n for n, _ in pending], render_many([j for _, j in pending])))
+    for name in glyphs:
+        adv = metrics[name]
+        if name in done:
+            g = glyph_from_contours(done[name])
+            g.recalcBounds(None)
+            metrics[name] = (adv, g.xMin)
+        else:
+            g = TTGlyphPen(None).glyph()
+            metrics[name] = (adv, 0)
+        glyphs[name] = g
+    return glyphs, metrics, cmap
+
+
+def make_font(style, glyphs, metrics, cmap, version=VERSION,
+              description="Cute rounded tabular numerals for the MoneyCheck budgeting app.",
+              keep_names=True, family=None, family_ko=None, ps_prefix=None):
+    W = WEIGHTS[style]
+    FAM = family or FAMILY
+    FAM_KO = family_ko or FAMILY_KO
     order = list(glyphs.keys())
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(order)
@@ -602,19 +695,19 @@ def build(style, outdir):
     fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=900, descent=-300, lineGap=0)
-    ps = "MoneyCheckDongle-" + style
+    ps = (ps_prefix or "MoneyCheckDongle") + "-" + style
     lic = ("This Font Software is licensed under the SIL Open Font License, Version 1.1. "
            "Original design; no outlines were copied from other fonts.")
     names = {
         "copyright": "Copyright 2026 MoneyCheck",
-        "familyName": {"en": FAMILY, "ko": FAMILY_KO},
+        "familyName": {"en": FAM, "ko": FAM_KO},
         "styleName": {"en": style, "ko": "보통" if style == "Regular" else "굵게"},
-        "uniqueFontIdentifier": f"{VERSION};MNCK;{ps}",
-        "fullName": {"en": f"{FAMILY} {style}", "ko": f"{FAMILY_KO} {'보통' if style == 'Regular' else '굵게'}"},
-        "version": f"Version {VERSION}",
+        "uniqueFontIdentifier": f"{version};MNCK;{ps}",
+        "fullName": {"en": f"{FAM} {style}", "ko": f"{FAM_KO} {'보통' if style == 'Regular' else '굵게'}"},
+        "version": f"Version {version}",
         "psName": ps,
         "designer": "MoneyCheck",
-        "description": "Cute rounded tabular numerals for the MoneyCheck budgeting app.",
+        "description": description,
         "licenseDescription": lic,
         "licenseInfoURL": "https://openfontlicense.org",
     }
@@ -629,10 +722,10 @@ def build(style, outdir):
         fsSelection=(0x20 if bold else 0x40) | 0x80,   # BOLD|REGULAR + USE_TYPO_METRICS
         achVendID="MNCK",
     )
-    fb.setupPost(isFixedPitch=0)
+    fb.setupPost(isFixedPitch=0, keepGlyphNames=keep_names)
     from fontTools.misc.timeTools import timestampFromString
     ts = timestampFromString("Sat Dec 12 12:00:00 2026")
-    fb.setupHead(unitsPerEm=UPM, fontRevision=float(VERSION), macStyle=1 if bold else 0,
+    fb.setupHead(unitsPerEm=UPM, fontRevision=float(version), macStyle=1 if bold else 0,
                  created=ts, modified=ts)
     from fontTools.ttLib import newTable
     gasp = newTable("gasp")
@@ -644,6 +737,13 @@ def build(style, outdir):
     os2.recalcUnicodeRanges(font)
     os2.recalcCodePageRanges(font)
     os2.updateFirstAndLastCharIndex(font)
+    return font
+
+
+def build(style, outdir):
+    glyphs, metrics, cmap = basic_glyphs(style)
+    font = make_font(style, glyphs, metrics, cmap)
+    ps = "MoneyCheckDongle-" + style
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, ps + ".ttf")
     font.save(path)
