@@ -222,7 +222,7 @@ cloud sync and family sharing of one ledger between invited members.
 | 6 | 문의 이메일(`contactEmail`) 채우고 배포 → 지원 URL `https://mnck.vercel.app/support`에 이메일이 보이는지 확인(시행일은 2026-12-09로 채워짐) | 사용자 | `SETUP.md` 13-4, 3-2 |
 | 7 | 서버 준비: DB 0004·0005 적용과 배포(계정 삭제·연령 확인 RPC가 없으면 앱 기능 실패) | 사용자 | `SETUP.md` 13-1, `docs/CHILD_CONSENT_PLAN.md` |
 | 8 | iPad 지원 유지 [확정 2026-12-09] → iPad 13형 스크린샷·iPad 화면 점검 (대안: iPhone 전용) | 사용자 | 3-1 |
-| 9 | 스크린샷(iOS 시뮬레이터에서 데모 데이터로)·메타데이터 작성(아동 표현 금지) | 사용자 | 3-1, 3-2, `docs/store-screenshots.md` |
+| 9 | 스크린샷(iOS 시뮬레이터에서 데모 데이터로)·메타데이터 작성(아동 표현 금지). 1~5번은 iPhone·iPad 촬영 끝(2026-12-12), 6번 가족 공유는 데모 계정 필요 | 사용자 | 3-1, 3-2, `docs/store-screenshots.md` |
 | 10 | 수출 규정 키 넣기 또는 업로드 때 답하기 | 사용자 | 3-4 |
 | 11 | 실기기에서 서명 빌드로 로그인·동기화·AI 인식·계정 삭제 한 번씩 확인 | 사용자 | |
 | 12 | EU DSA 거래자 상태 신고, 배포 국가 대한민국만 [확정 2026-12-09] | 사용자 | 3-5 |

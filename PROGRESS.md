@@ -3,7 +3,7 @@
 ## ▶ 이어서 할 때 여기부터 (2026-12-12 기준)
 
 ### 지금 상태
-- **진행 중인 작업 없음.** 모든 작업이 main(c9dfa77, 0008까지)에 병합·배포됐습니다. 작업 트리는 깨끗하고, feature 브랜치는 모두 main에 들어갔습니다.
+- **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
 - 테스트 기준: 웹 642, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
@@ -26,7 +26,20 @@
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
 - [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023 성공(Swift 경고 0, 2026-12-12 확인)
 
+### ✅ 시뮬레이터 최종 스크린샷 (2026-12-12)
+사용자 선택(DECISIONS.md 2026-12-12): 다음 작업 = 시뮬레이터 최종 스크린샷, 문의 이메일 = 아직 없음(유지). 이미 물었으니 다시 묻지 않습니다.
+- [x] S0 Mac 환경 점검(2026-12-12): npm ci(웹·DB), 웹 642·lint·tsc·빌드 통과, DB 119 통과, 로컬 iOS 시뮬레이터 빌드 성공(Swift 경고 0, 나온 경고 2개는 ONLY_ACTIVE_ARCH·AppIntents 메타데이터 안내뿐). 명령: `xcodebuild -project MoneyCheck.xcodeproj -target MoneyCheck -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SYMROOT=<임시> OBJROOT=<임시> build`
+- [x] S1 데모 자료(2026-12-12): `npx playwright install chromium` 후 shots:store 성공 → 임시 폴더 `ios-inputs/MoneyCheck-Demo-Backup.json`(거래 25건). 가상 상호 영수증 `receipt-fictional.jpg`(하루베이커리 카페 14,500원, 사업자번호 000-00-00000) 별도 생성(스크립트는 저장소 밖 임시 폴더).
+- [x] S2·S3·S4(iPhone) 2026-12-12: 백업 복원 성공(로그인 안 함, 전체 교체), 1~5번 촬영 → 임시 폴더 `final/iphone-6.9-0N-*.jpg`(1320×2868, 알파 없음). 메모: Simulator 창이 전체 화면 앱 Space 밖에 있으면 끌기 불가 → 사용자가 일반 데스크톱으로 전환. 영수증 한 장 사진은 기기 안 인식이 줄마다 잡아 부적합 → 가상 상호 "카드 이용내역" 화면 이미지(합계 줄 없음)로 3번 촬영. 2번은 맨 위(금액·식비·신용카드, 메모는 화면 아래라 안 보임). 4번은 월세가 '기타'라 회색 67%.
+- [x] S4(iPad) 2026-12-12: 같은 순서로 1~5번(2064×2752, 알파 없음). iPad는 시뮬레이터 설정 → 멀티태스킹 및 제스처 → 전체 화면 앱으로 바꿔 창 크기 조절 표시를 없앰.
+- [x] 결과물: `~/Desktop/MoneyCheck-App-Store-스크린샷-2026-12/`(jpg 10장 + ios-inputs/ 백업 JSON·card-list-store.png). 재현용으로 `shots:store`가 가상 상호 카드 내역 이미지(`STORE_IMAGES`)를 만들도록 바꿈(평가용 `IMAGES`에는 안 넣음: ocr-eval·model-benchmark가 전부 돎). docs/store-screenshots.md 3장에 맥에서 확인한 방법 반영.
+- [ ] S3 백업 넣기: 파일 앱 로컬 저장소(`xcrun simctl get_app_container booted com.apple.DocumentsApp groups`의 `group.com.apple.FileProvider.LocalStorage/File Provider Storage/`)에 JSON 복사 → 앱 설정 → 보안 및 백업 → 데이터 복원(로그인 안 한 상태). 화면 조작은 computer-use 스킬(Simulator 앱 승인 필요). 복원 화면은 `MoneyCheck/Views/Detail/SettingsManagementViews.swift`.
+- [ ] S4 1~5번 화면을 `xcrun simctl io <기기> screenshot`으로 찍고 크기·알파 확인(iPhone 1320×2868, iPad 2064×2752, 알파 있으면 JPEG 변환). 화면 목록·주의점은 docs/store-screenshots.md 2장·4장.
+- [ ] S5 6번 가족 공유: 데모 계정 로그인 필요 → 사용자 몫(실제 가족 계정 금지). 다음 할 일 0번 참고.
+- DB 변경 없음 예상 → 코드 변경이 생기면 테스트 후 main 병합 가능.
+
 ### 다음 할 일 (우선순위 순)
+0. **[사용자]** 스크린샷 6번(가족 공유): 심사용 데모 계정을 만든 뒤 시뮬레이터에서 로그인해 설정 → 계정 및 가족 공유 화면을 찍기(docs/store-screenshots.md 2장·3-2 4번). 데모 계정이 준비되면 Claude가 시뮬레이터 촬영을 이어서 할 수 있음(비밀번호 입력은 사용자가).
 1. **[사용자 확인]** 테스트 계정으로 오클릭 흐름: 가계부 만들기 → 나이 확인 "만 14세 미만" → "코드가 없어요" → "확인했어요" → 정지 화면 → "잘못 눌렀어요, 만 14세 이상이에요" → 가계부 복구. 본인 계정으로 AI 동의·영수증 1장 → Supabase `ai_usage`에 success 행 확인.
 2. **[사용자 결정 → 바로 구현 가능]** 문의 이메일 정하기. 받으면 `web/src/legal/operator.ts`의 `contactEmail`만 바꾸고 `web/src/legal/legal.test.tsx` 기대값 확인 → 테스트 → 배포(DB 변경 없음). App Store 지원 URL(/support)과 처리방침 보호책임자 연락처 요건이 이것으로 채워집니다. SETUP 13-4, docs/app-store-submission.md의 해당 줄도 갱신.
 3. **(완료 2026-12-11)** 공개 웹 데모 이름 정리: `web/src/data/demo.ts`의 실명처럼 보이는 그룹 이름(주석·예주), '아빠', 학원비·용돈·실제 상호 메모를 중립 문구로(스크린샷 시안 스크립트 `web/scripts/shots-store.mjs`의 이름 바꾸기와 맞추면 그 치환 코드를 지울 수 있음). 데모 관련 테스트 같이 확인.

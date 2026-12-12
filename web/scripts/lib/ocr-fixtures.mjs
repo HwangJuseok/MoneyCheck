@@ -197,6 +197,28 @@ export const IMAGES = [
 ]
 
 /** Renders every fixture to outDir/<file> with Playwright (PNG, or JPEG when img.jpeg is set). */
+// App Store screenshot input (docs/store-screenshots.md 3-2): made-up store names, generic card labels, and no
+// monthly-total line (on-device OCR would read it as one more entry). Kept out of IMAGES on purpose: ocr-eval and
+// model-benchmark run every entry of IMAGES.
+const STORE_CARD_LIST_BODY = `
+  <div class="title">카드 이용내역</div>
+  <div class="head">12월 10일 목요일</div>
+  ${row('하루베이커리 카페', '12:41 · 신용카드', '-14,500원', '#c8a27a')}
+  ${row('모퉁이 편의점', '08:52 · 체크카드', '-3,800원', '#5ac8fa')}
+  <div class="head">12월 9일 수요일</div>
+  ${row('초록마트 중앙점', '19:20 · 신용카드', '-46,200원', '#9be15d')}
+  ${row('한빛서점', '15:05 · 체크카드', '-18,000원', '#ffcd00')}`
+
+export const STORE_IMAGES = [
+  {
+    name: 'card-list-store',
+    file: 'card-list-store.png',
+    html: phoneShell(STORE_CARD_LIST_BODY),
+    viewport: { width: 390, height: 844 },
+    dpr: 3,
+  },
+]
+
 export async function renderImages(browser, outDir, images = IMAGES) {
   for (const img of images) {
     const ctx = await browser.newContext({ viewport: img.viewport, deviceScaleFactor: img.dpr })

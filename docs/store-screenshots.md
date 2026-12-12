@@ -1,6 +1,6 @@
 # App Store 스크린샷 — 화면, 문구, 찍는 법
 
-> 2026-12-09 작성. 제출 체크리스트는 `docs/app-store-submission.md` 3-1, 아동 표현 기준은 같은 문서 2-1.
+> 2026-12-09 작성, 2026-12-12 맥에서 실제로 찍으며 3장 갱신. 제출 체크리스트는 `docs/app-store-submission.md` 3-1, 아동 표현 기준은 같은 문서 2-1.
 > 규격 출처: [Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications). 제출 직전에 App Store Connect 업로드 화면의 필수 크기 표시를 다시 확인하세요.
 
 ## 1. 크기와 형식
@@ -28,7 +28,7 @@
 | 6 | 가족 공유 | 초대 코드로 가족과 같은 가계부를 함께 | 설정 → 계정 및 가족 공유 | 가계부 이름, 구성원 2명, 가족 초대 코드 |
 
 화면별 주의:
-- **3 영수증 인식**: 문구에 "AI"를 크게 쓰지 않습니다. AI 인식은 사용자가 동의했을 때만 쓰고, 동의하지 않으면 기기 안에서 읽습니다(설명 문구와 맞추기, 지침 2.3.1). 영수증 사진은 가상의 가게 이름으로 만든 것을 씁니다(3-2의 표본 이미지는 실제 상호가 들어 있으니 최종 이미지에는 쓰지 않거나 상호를 지운 것으로 바꿈).
+- **3 영수증 인식**: 문구에 "AI"를 크게 쓰지 않습니다. AI 인식은 사용자가 동의했을 때만 쓰고, 동의하지 않으면 기기 안에서 읽습니다(설명 문구와 맞추기, 지침 2.3.1). 사진은 가상의 가게 이름으로 만든 카드 이용내역 화면(`card-list-store.png`, 3-1)을 씁니다.
 - **6 가족 공유**: 구성원 이름은 "나", "가족"처럼 일반적으로, 이메일은 데모 계정 주소만 보이게 합니다. **자녀 계정 메뉴, 자녀 첫 안내, 로그인 화면의 "만 14세 미만" 안내, 나이 확인·정지 화면은 찍지 않습니다.**
 - 모든 화면: 밝은 테마(시스템), 데모 데이터만. 실제 이메일·이름·실제 가계부 금액이 보이면 안 됩니다.
 
@@ -45,7 +45,8 @@ SHOTS_DIR=<저장할 폴더> npm run shots:store
 
 - `SHOTS_DIR`이 없으면 안내 문구를 내고 끝납니다.
 - 결과: `iphone-6.9-01-calendar.jpg` … `iphone-6.9-06-family-sharing.jpg`(1320×2868), `ipad-13-01-…jpg` … `ipad-13-06-…jpg`(2064×2752). JPEG라 알파 채널이 없습니다. 스크립트가 크기를 확인하고, 다르면 끝에 문제로 알립니다.
-- `ios-inputs/` 폴더에 아이폰 앱에 넣을 자료도 함께 만듭니다: `MoneyCheck-Demo-Backup.json`(같은 데모 데이터의 백업 파일), `receipt-cafe.png`·`card-list-light.png`(영수증 인식용 합성 이미지).
+- `ios-inputs/` 폴더에 아이폰 앱에 넣을 자료도 함께 만듭니다: `MoneyCheck-Demo-Backup.json`(같은 데모 데이터의 백업 파일), `card-list-store.png`(영수증 인식용 카드 이용내역 화면. 가상 상호·일반 카드 이름, `scripts/lib/ocr-fixtures.mjs`의 `STORE_IMAGES`).
+- 맥에서 처음 실행하면 `npx playwright install chromium`이 필요합니다.
 - 데모 데이터(`web/src/data/demo.ts`) 자체가 중립 이름을 씁니다: 그룹 "생활비"·"개인", 구성원 "나"·"가족", 실명·아동·상호로 보이지 않는 메모. 스크립트는 화면에서 "데모 모드" 표시와 계정 화면 안내만 숨깁니다.
 - 첫 실행은 기기 안 인식 데이터를 내려받느라 몇 분 걸릴 수 있습니다(인터넷 필요).
 - 데모 데이터는 오늘 날짜 기준으로 만들어집니다. 매달 1일 근처에 찍으면 이번 달 내역이 적게 보입니다.
@@ -58,8 +59,12 @@ SHOTS_DIR=<저장할 폴더> npm run shots:store
 
 앱의 **설정 → 보안 및 백업 → 수동 백업/복원 → 데이터 복원**은 웹과 같은 형식의 JSON 백업 파일을 읽습니다.
 1. 3-1의 스크립트로 `ios-inputs/MoneyCheck-Demo-Backup.json`을 만듭니다. 백업 속 날짜는 만든 날 기준이므로 **찍는 달에 만듭니다**.
-2. 파일을 시뮬레이터 안 "파일" 앱으로 옮깁니다. 파일을 시뮬레이터 창으로 끌어다 놓으면 저장 위치를 고르는 창이 뜹니다("나의 iPhone"에 저장). 뜨지 않으면 시뮬레이터의 Safari나 iCloud Drive 등으로 옮기고, 그래도 어려우면 방법 B를 씁니다. (이 단계는 맥에서 아직 직접 확인하지 않았습니다.)
-3. 앱에서 **데이터 복원 → 파일 선택** → 파일을 고릅니다.
+2. 파일을 시뮬레이터 안 "파일" 앱의 "나의 iPhone"(iPad는 "나의 iPad")에 넣습니다. 맥에서 확인한 방법(2026-12-12):
+   ```bash
+   G=$(xcrun simctl get_app_container booted com.apple.DocumentsApp groups | grep LocalStorage | awk '{print $2}')
+   mkdir -p "$G/File Provider Storage" && cp MoneyCheck-Demo-Backup.json "$G/File Provider Storage/"
+   ```
+3. 앱에서 **데이터 복원 → 파일 선택** → ("최근 항목"이 비어 있으면) **둘러보기** 또는 **나의 iPhone/iPad** → 파일을 고릅니다. "성공: 백업 파일로 데이터를 복원했습니다"가 뜨면 됩니다.
    - 로그인하지 않은 상태: 기기 데이터가 백업 내용으로 **모두 바뀝니다**(새로 설치한 시뮬레이터 앱이면 문제없음).
    - 로그인한 상태(데모 계정): 백업 내역을 데모 계정 가계부에 **합칩니다**(서버에 올라감). 실제 가족 계정으로는 하지 마세요.
 4. 가족 공유 화면(6번)은 로그인해야 보이므로 데모 계정으로 찍습니다. 구성원이 2명 보이게 하려면 두 번째 데모 계정을 같은 가계부에 초대 코드로 참여시키고, 표시 이름을 "가족"처럼 일반적으로 둡니다.
@@ -74,15 +79,25 @@ SHOTS_DIR=<저장할 폴더> npm run shots:store
 - 저축 관리: 적금 2,400,000원, 비상금 800,000원.
 
 **영수증 인식 화면(3번)용 사진**
-- 사진을 시뮬레이터 창으로 끌어다 놓거나 `xcrun simctl addmedia booted <이미지 파일>`로 사진 앱에 넣습니다.
-- `ios-inputs/`의 합성 이미지에는 실제 상호(스타벅스, GS25, 올리브영 등)가 들어 있어 **최종 스크린샷에는 맞지 않습니다.** 가상의 가게 이름으로 만든 영수증 사진을 따로 준비하거나, 인식 결과의 이름을 고친 뒤(수정 버튼) 찍습니다.
-- 로그인하지 않았거나 AI 인식에 동의하지 않으면 기기 안 인식(Apple Vision)을 씁니다. 결과가 잘 나오는 사진을 고릅니다.
+- `xcrun simctl addmedia booted ios-inputs/card-list-store.png`로 사진 앱에 넣습니다.
+- 로그인하지 않았거나 AI 인식에 동의하지 않으면 기기 안 인식(Apple Vision)을 씁니다. 맥에서 해 보니(2026-12-12) **카드 이용내역 화면은 가게별로 깔끔하게 4건이 잡히지만, 종이 영수증 한 장 사진은 줄마다(금액·합계·부가세·"감사합니다" 등) 따로 잡혀** 스크린샷에 맞지 않았습니다. 화면 위쪽 "이번 달 이용금액" 같은 합계 줄도 한 건으로 잡히므로 넣지 않습니다.
+- 인식 결과의 날짜는 달력에서 고른 날짜로 나옵니다. 내역은 **추가하지 않고 닫습니다**(데모 합계가 바뀌지 않게).
 
 ### 3-3. 시뮬레이터에서 찍기 (맥)
 
-1. Xcode → 실행 대상 **iPhone 17 Pro Max**(6.9형)로 앱을 실행합니다. iPad는 **iPad Pro 13형**.
+1. Xcode → 실행 대상 **iPhone 17 Pro Max**(6.9형)로 앱을 실행합니다. iPad는 **iPad Pro 13형**. 터미널로 하려면:
+   ```bash
+   xcodebuild -project MoneyCheck.xcodeproj -target MoneyCheck -configuration Debug -sdk iphonesimulator \
+     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SYMROOT=<임시 폴더> build
+   xcrun simctl boot <기기 UDID> && open -a Simulator
+   xcrun simctl ui booted appearance light
+   xcrun simctl install booted <임시 폴더>/Debug-iphonesimulator/MoneyCheck.app
+   xcrun simctl launch booted com.juseok.Money-Check
+   ```
+   - **iPad**: iPadOS 26은 기본이 "윈도우형 앱"이라 화면 오른쪽 아래에 창 크기 조절 표시(곡선)가 찍힙니다. 시뮬레이터 안 **설정 → 멀티태스킹 및 제스처 → 전체 화면 앱**으로 바꾸고, 설정에서 앱으로 넘어오면 상태 막대에 "◀ 설정"이 남으니 `xcrun simctl terminate booted com.juseok.Money-Check` 후 다시 실행합니다.
+   - iPad 상태 막대에는 날짜(예: "12월 12일 토요일")도 함께 나옵니다.
 2. (선택) 상태 막대를 깔끔하게: `xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`. 끝나면 `xcrun simctl status_bar booted clear`.
-3. 2장의 화면을 하나씩 띄우고 **File → Save Screen**(⌘S). 바탕화면에 기기 원래 해상도(1320×2868 / 2064×2752) PNG로 저장됩니다. 창 크기(⌘1·⌘2)를 바꿔도 저장 해상도는 같습니다.
+3. 2장의 화면을 하나씩 띄우고 **File → Save Screen**(⌘S) 또는 `xcrun simctl io booted screenshot 파일.png`. 기기 원래 해상도(1320×2868 / 2064×2752) PNG로 저장되고, **알파 채널이 있으므로** 4번의 JPEG 변환을 꼭 합니다.
 4. 확인과 변환:
    ```bash
    sips -g pixelWidth -g pixelHeight -g hasAlpha 파일.png

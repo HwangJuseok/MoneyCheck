@@ -8,19 +8,19 @@
 // Screens (same order as docs/store-screenshots.md): 01 달력 메인, 02 내역 추가, 03 영수증 인식, 04 그래프,
 // 05 그룹 예산, 06 가족 공유. Sizes: iPhone 6.9" 440×956 @3x = 1320×2868, iPad 13" 1032×1376 @2x = 2064×2752.
 // Also writes ios-inputs/: a backup JSON made from the same demo data (import it in the iOS app:
-// 설정 → 수동 백업/복원 → 데이터 복원) and the synthetic receipt images used for the receipt screen.
+// 설정 → 수동 백업/복원 → 데이터 복원) and the card-list image used for the receipt screen.
 //
 // The demo data itself (src/data/demo.ts) uses neutral group names, member names and memos, so no
 // child-targeted wording, real names or brand names appear in the app data; the page only hides the demo
-// badge and the account-screen note. The synthetic receipt images (scripts/lib/ocr-fixtures.mjs) still show
-// store brand names — see docs/store-screenshots.md.
+// badge and the account-screen note. The card-list image (STORE_IMAGES in scripts/lib/ocr-fixtures.mjs) uses
+// made-up store names, so it can go into the final iOS screenshots too.
 
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
-import { IMAGES, renderImages } from './lib/ocr-fixtures.mjs'
+import { STORE_IMAGES, renderImages } from './lib/ocr-fixtures.mjs'
 
 const OUT_DIR = process.env.SHOTS_DIR
 if (!OUT_DIR) {
@@ -34,7 +34,6 @@ const DEVICES = [
   { name: 'iphone-6.9', width: 440, height: 956, scale: 3, expect: [1320, 2868] },
   { name: 'ipad-13', width: 1032, height: 1376, scale: 2, expect: [2064, 2752] },
 ]
-const OCR_IMAGES = ['receipt-cafe', 'card-list-light']
 
 /** Width × height of a JPEG (first SOF marker). */
 function jpegSize(buf) {
@@ -146,7 +145,7 @@ async function captureDevice(device) {
     await openDemo(page)
     await page.click('button[aria-label^="영수증 OCR 가져오기"]')
     await page.waitForSelector('text=영수증 또는 카드 내역 사진을 최대 5장 선택해 주세요')
-    const files = OCR_IMAGES.map((name) => join(INPUT_DIR, IMAGES.find((img) => img.name === name).file))
+    const files = STORE_IMAGES.map((img) => join(INPUT_DIR, img.file))
     await page.setInputFiles('input[type="file"]', files)
     try {
       await page.waitForSelector('text=인식된 내역', { timeout: 300_000 })
@@ -210,11 +209,11 @@ async function exportBackup() {
 try {
   const browser = await chromium.launch()
   try {
-    await renderImages(browser, INPUT_DIR, IMAGES.filter((img) => OCR_IMAGES.includes(img.name)))
+    await renderImages(browser, INPUT_DIR, STORE_IMAGES)
   } finally {
     await browser.close()
   }
-  for (const name of OCR_IMAGES) written.push(`${join(INPUT_DIR, IMAGES.find((img) => img.name === name).file)}  (receipt input)`)
+  for (const img of STORE_IMAGES) written.push(`${join(INPUT_DIR, img.file)}  (receipt input)`)
   for (const device of DEVICES) await captureDevice(device)
   await exportBackup()
 } finally {
