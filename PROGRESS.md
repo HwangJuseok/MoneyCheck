@@ -26,7 +26,12 @@
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
 - [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023 성공(Swift 경고 0, 2026-12-12 확인)
 
-### ▶ 진행 중: 전체 디자인 개편 (2026-12-12 요청)
+### ▶ 진행 중: 디자인 재개편 (2026-12-12, 사용자 "더 구려진 것 같다")
+- frontend-design 플러그인 설치(user scope). SKILL.md 직접 따름. 진단: 현재 디자인이 AI 군집 1(크림 바탕)·3(가는 선 신문 지면)에 해당.
+- [~] 방향 시안 3개(메인 화면, 밝게·어둡게) 제작 중 → `~/Desktop/MoneyCheck-디자인-시안/` → 사용자 선택 → 웹·iOS 재적용 → 검증 → 스토어 스크린샷 재촬영 → 배포
+- 운영(main 34cf3dc)은 첫 개편 디자인 상태 그대로.
+
+### ✅ 첫 디자인 개편 (2026-12-12, 배포됨, 사용자 불만족 → 재개편)
 - 사용자 결정: 웹+iOS 둘 다, '따뜻한 종이·장부 느낌 다듬기'. Impeccable 스킬은 이 세션에 안 켜져 있어 문서를 직접 따름(실행기 미사용).
 - [x] planner 계획 → `docs/design-redesign-plan.md`(토큰·규칙·진단·단계 W1~W6, I1~I7). PRODUCT.md 저장. 사용자 답: 강조색 #2B4FA0, Pink 유지+글자색 보정, iPad 2열 포함.
 - 브랜치: feature/redesign (feature/month-picker 위. main 병합은 사용자 승인 대기 중인 cron·picker 커밋 포함)
