@@ -394,26 +394,25 @@ public extension View {
 
 // MARK: - 숫자 글자
 
-/// 숫자 글꼴 (시안 D: 숫자는 Futura, 한글은 시스템 글꼴 = Apple SD Gothic Neo).
-/// "시스템 폰트" 글자 스타일에서만 Futura를 쓰고, 다른 네 스타일은 그 스타일의 글꼴을 그대로 쓴다.
+/// 숫자 글꼴. 설정 "숫자 글꼴"(ThemeManager.numberFont, 기본 동글)을 모든 글자 스타일 앞에 둔다.
+/// 앱 전용 글꼴·Futura는 숫자 글꼴을 맨 앞에 두고 없는 글자를 글자 스타일의 글꼴로 이어 그린다(NumberFontCascade).
+/// "글자 스타일 따라가기"면 고른 글자 스타일의 글꼴에 고정폭 숫자.
 /// size를 주면 그 크기를 기준으로 role의 텍스트 스타일에 맞춰 Dynamic Type으로 커진다.
 public enum MCNumberFont {
-    /// iOS 기본 글꼴 (Futura-Medium, Futura-Bold)
-    static let family = "Futura"
-
-    static var isAvailable: Bool {
-        UIFont.familyNames.contains(family)
-    }
-
-    public static func font(_ role: MCTextRole, style: AppFontStyle, size: CGFloat? = nil, weight: Font.Weight? = nil) -> Font {
+    public static func font(
+        _ role: MCTextRole,
+        style: AppFontStyle,
+        numeral: NumberFontChoice,
+        size: CGFloat? = nil,
+        weight: Font.Weight? = nil,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> Font {
         let baseSize = size ?? role.baseSize
-        if style == .system, isAvailable {
-            // Futura는 Medium(500)과 Bold(700)만 있다. semibold 이상은 Bold, 그 아래는 Medium.
-            let heavyWeights: [Font.Weight] = [.semibold, .bold, .heavy, .black]
-            let face = heavyWeights.contains(weight ?? .medium) ? "Futura-Bold" : "Futura-Medium"
-            return .custom(face, size: baseSize, relativeTo: role.textStyle)
-        }
         let resolvedWeight = weight ?? role.weight(for: style)
+        if let cascade = NumberFontCascade.font(numeral: numeral, style: style, role: role, baseSize: baseSize,
+                                                weight: resolvedWeight, dynamicTypeSize: dynamicTypeSize) {
+            return Font(cascade as CTFont)
+        }
         if let family = style.registeredFamily {
             return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(resolvedWeight).monospacedDigit()
         }
@@ -421,17 +420,30 @@ public enum MCNumberFont {
             return Font.system(role.textStyle, design: style.systemDesign, weight: resolvedWeight).monospacedDigit()
         }
         // 크기를 정한 시스템 글꼴도 Dynamic Type을 따르도록 같은 이름의 시스템 글꼴 대신 비율로 키운다.
-        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize, compatibleWith: traits)
         return Font.system(size: scaled, weight: resolvedWeight, design: style.systemDesign).monospacedDigit()
     }
 
-    /// 금액 뒤 "원" 글자: 숫자의 0.76배, 시스템 글꼴(한글) 600
-    public static func unitFont(_ role: MCTextRole, style: AppFontStyle, size: CGFloat? = nil) -> Font {
+    /// 금액 뒤 "원" 글자. 앱 전용 숫자 글꼴은 "원"이 숫자에 맞춰 그려져 있어 숫자와 같은 글꼴·크기로 쓴다.
+    /// Futura·따라가기는 예전처럼 숫자의 0.76배, 글자 스타일 글꼴 600.
+    public static func unitFont(
+        _ role: MCTextRole,
+        style: AppFontStyle,
+        numeral: NumberFontChoice,
+        size: CGFloat? = nil,
+        weight: Font.Weight? = nil,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> Font {
+        if numeral.coversUnits {
+            return font(role, style: style, numeral: numeral, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize)
+        }
         let baseSize = (size ?? role.baseSize) * 0.76
         if let family = style.registeredFamily {
             return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(.semibold)
         }
-        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize, compatibleWith: traits)
         return Font.system(size: scaled, weight: .semibold, design: style.systemDesign)
     }
 }
@@ -455,29 +467,42 @@ extension MCTextRole {
     }
 }
 
+extension ThemeManager {
+    /// 지금 글자 스타일 (모르는 값이면 시스템 폰트)
+    var fontStyle: AppFontStyle {
+        AppFontStyle(rawValue: fontName) ?? .system
+    }
+
+    /// 문장 속 숫자 등 직접 Font가 필요한 곳에서 쓴다. dynamicTypeSize는 그 뷰의 환경 값.
+    func numberFont(_ role: MCTextRole, size: CGFloat? = nil, weight: Font.Weight? = nil, dynamicTypeSize: DynamicTypeSize) -> Font {
+        MCNumberFont.font(role, style: fontStyle, numeral: numberFont, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize)
+    }
+}
+
 private struct MCNumberFontModifier: ViewModifier {
     @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let role: MCTextRole
     let size: CGFloat?
     let weight: Font.Weight?
 
     func body(content: Content) -> some View {
-        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
-        content.font(MCNumberFont.font(role, style: style, size: size, weight: weight))
+        content.font(themeManager.numberFont(role, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize))
     }
 }
 
 public extension View {
-    /// 숫자(금액·날짜) 글꼴. 시스템 폰트 스타일이면 Futura, 그 밖에는 고른 글자 스타일.
+    /// 숫자(금액·날짜) 글꼴. 설정의 숫자 글꼴(기본 동글), 없는 글자는 고른 글자 스타일로 이어 그린다.
     func mcNumberFont(_ role: MCTextRole, size: CGFloat? = nil, weight: Font.Weight? = nil) -> some View {
         modifier(MCNumberFontModifier(role: role, size: size, weight: weight))
     }
 }
 
-/// 금액 글자: 숫자는 숫자 글꼴, 뒤 "원"은 0.76배 한글 글꼴 (시안의 .won).
+/// 금액 글자: 숫자는 숫자 글꼴, 뒤 "원"은 숫자 글꼴에 있으면 같은 글꼴, 없으면 0.76배 한글 글꼴 (시안의 .won).
 /// VoiceOver는 "3,250,000원" 그대로 읽는다.
 public struct MCMoneyText: View {
     @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let number: String
     private let unit: String
     private let role: MCTextRole
@@ -493,18 +518,23 @@ public struct MCMoneyText: View {
     }
 
     public var body: some View {
-        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
-        let numberText = Text(verbatim: number).font(MCNumberFont.font(role, style: style, size: size, weight: weight))
-        let unitText = Text(verbatim: unit).font(MCNumberFont.unitFont(role, style: style, size: size))
+        let style = themeManager.fontStyle
+        let numeral = themeManager.numberFont
+        let numberText = Text(verbatim: number)
+            .font(MCNumberFont.font(role, style: style, numeral: numeral, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize))
+        let unitText = Text(verbatim: unit)
+            .font(MCNumberFont.unitFont(role, style: style, numeral: numeral, size: size, weight: weight, dynamicTypeSize: dynamicTypeSize))
         Text("\(numberText)\(unitText)")
             .accessibilityLabel(Text(verbatim: number + unit))
     }
 }
 
 /// 숫자와 한글이 섞인 글자 ("12월", "2026년 12월 02일 수요일"): 숫자 묶음만 숫자 글꼴로 그린다.
-/// 한글은 role의 글꼴(mcFont와 같은 굵기). VoiceOver는 원래 문자열 그대로 읽는다.
+/// 앱 전용 숫자 글꼴이면 숫자 바로 뒤에 붙은 단위 글자(원 년 월 일 건 만 억)도 숫자 묶음에 넣는다("12월", "02일").
+/// 나머지 한글은 role의 글꼴(mcFont와 같은 굵기). VoiceOver는 원래 문자열 그대로 읽는다.
 public struct MCNumberedText: View {
     @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let text: String
     private let role: MCTextRole
     private let numberSize: CGFloat?
@@ -518,10 +548,11 @@ public struct MCNumberedText: View {
     }
 
     public var body: some View {
-        let style = AppFontStyle(rawValue: themeManager.fontName) ?? .system
-        let numberFont = MCNumberFont.font(role, style: style, size: numberSize, weight: numberWeight)
+        let style = themeManager.fontStyle
+        let numeral = themeManager.numberFont
+        let numberFont = MCNumberFont.font(role, style: style, numeral: numeral, size: numberSize, weight: numberWeight, dynamicTypeSize: dynamicTypeSize)
         var result = Text(verbatim: "")
-        for run in Self.runs(of: text) {
+        for run in Self.runs(of: text, includeUnits: numeral.coversUnits) {
             let piece = Text(verbatim: run.text)
             let styled = run.isNumber ? piece.font(numberFont) : piece
             result = Text("\(result)\(styled)")
@@ -532,11 +563,14 @@ public struct MCNumberedText: View {
             .accessibilityLabel(Text(verbatim: text))
     }
 
-    /// 숫자 묶음(숫자·쉼표·마침표·%·+·-)과 나머지로 나눈다
-    static func runs(of text: String) -> [(text: String, isNumber: Bool)] {
+    /// 숫자 묶음(숫자·쉼표·마침표·%·+·-·−·/·:, includeUnits면 숫자 바로 뒤 단위 글자)과 나머지로 나눈다
+    static func runs(of text: String, includeUnits: Bool = false) -> [(text: String, isNumber: Bool)] {
         var runs: [(text: String, isNumber: Bool)] = []
         for character in text {
-            let isNumber = character.isASCII && (character.isNumber || ",.%+-/:".contains(character))
+            var isNumber = (character.isASCII && (character.isNumber || ",.%+-/:".contains(character))) || character == "\u{2212}"
+            if !isNumber, includeUnits, NumberFontChoice.coveredHangul.contains(character), runs.last?.isNumber == true {
+                isNumber = true
+            }
             if let last = runs.last, last.isNumber == isNumber {
                 runs[runs.count - 1].text.append(character)
             } else {

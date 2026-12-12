@@ -74,6 +74,19 @@ private struct BackupSettings: Codable {
     /// 상단 색상 (기기 설정). 이전 백업에는 없을 수 있어 Optional. 웹 백업도 같은 키·값을 쓴다.
     /// 모르는 값은 복원할 때 basic으로 되돌린다.
     var headerColor: String? = nil
+    /// 숫자 글꼴 (기기 설정, 웹과 같은 키·값). 모르는 값은 복원할 때 dongle로 되돌린다.
+    var numberFont: String? = nil
+    /// 첫 화면 구성 (기기 설정, 웹과 같은 키·값). 이전 백업에는 없다. 모르거나 깨진 값은 처음 값으로 되돌린다.
+    var homeLayout: String? = nil
+    var homeBlockOrder: String? = nil
+    var homeShowIncome: Bool? = nil
+    var homeShowExpense: Bool? = nil
+    var homeShowMonthlyTotal: Bool? = nil
+    var homeShowBudgetBar: Bool? = nil
+    var homeShowSourceChips: Bool? = nil
+    var homeShowDayAmounts: Bool? = nil
+    var homeShowSpendCircles: Bool? = nil
+    var homeLastPreset: String? = nil
 }
 
 private struct BackupMonthlyConfig: Codable {
@@ -595,6 +608,12 @@ public final class BudgetViewModel {
     public func showAllSources() {
         let tabKeys = Set(paymentSourceFilterKeys)
         setHiddenPaymentSourceKeys(hiddenPaymentSourceKeys.intersection(allPaymentSourceFilterKeys).subtracting(tabKeys))
+    }
+
+    /// 결제수단 필터를 모든 탭에서 "전체"로 되돌립니다 (첫 화면 구성에서 결제수단 칩을 끌 때).
+    public func clearPaymentSourceFilter() {
+        guard !hiddenPaymentSourceKeys.isEmpty else { return }
+        setHiddenPaymentSourceKeys([])
     }
 
     private func setHiddenPaymentSourceKeys(_ keys: Set<String>) {
@@ -1404,7 +1423,18 @@ public final class BudgetViewModel {
                 BackupSavingsAccount(name: $0.name, kind: $0.kind.rawValue, amount: $0.amount, id: $0.id)
             },
             settings: userSettings.map {
-                BackupSettings(theme: $0.theme.rawValue, notificationsEnabled: $0.notificationsEnabled, notificationTime: $0.notificationTime, fontName: $0.fontName, calendarStartWeekday: $0.calendarStartWeekday, showYearlyTotal: $0.showYearlyTotal, headerColor: HeaderColor(storedValue: UserDefaults.standard.string(forKey: HeaderColor.storageKey)).rawValue)
+                BackupSettings(theme: $0.theme.rawValue, notificationsEnabled: $0.notificationsEnabled, notificationTime: $0.notificationTime, fontName: $0.fontName, calendarStartWeekday: $0.calendarStartWeekday, showYearlyTotal: $0.showYearlyTotal, headerColor: HeaderColor(storedValue: UserDefaults.standard.string(forKey: HeaderColor.storageKey)).rawValue,
+                                numberFont: NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey)).rawValue,
+                                homeLayout: HomeLayout(storedValue: UserDefaults.standard.string(forKey: HomeLayoutKeys.layout)).rawValue,
+                                homeBlockOrder: HomeBlock.encode(HomeBlock.parseOrder(UserDefaults.standard.string(forKey: HomeLayoutKeys.blockOrder)) ?? HomeBlock.defaultOrder),
+                                homeShowIncome: HomeLayoutBackup.readBool(HomeLayoutKeys.showIncome),
+                                homeShowExpense: HomeLayoutBackup.readBool(HomeLayoutKeys.showExpense),
+                                homeShowMonthlyTotal: HomeLayoutBackup.readBool(HomeLayoutKeys.showMonthlyTotal),
+                                homeShowBudgetBar: HomeLayoutBackup.readBool(HomeLayoutKeys.showBudgetBar),
+                                homeShowSourceChips: HomeLayoutBackup.readBool(HomeLayoutKeys.showSourceChips),
+                                homeShowDayAmounts: HomeLayoutBackup.readBool(HomeLayoutKeys.showDayAmounts),
+                                homeShowSpendCircles: HomeLayoutBackup.readBool(HomeLayoutKeys.showSpendCircles),
+                                homeLastPreset: HomePreset(rawValue: UserDefaults.standard.string(forKey: HomeLayoutKeys.lastPreset) ?? "")?.rawValue)
             },
             monthlyConfigs: monthlyConfigs.map {
                 BackupMonthlyConfig(yearMonth: $0.yearMonth, salaryDay: $0.salaryDay, budget: $0.budget)
@@ -1461,6 +1491,9 @@ public final class BudgetViewModel {
         if let headerColor = payload.settings?.headerColor {
             UserDefaults.standard.set(HeaderColor(storedValue: headerColor).rawValue, forKey: HeaderColor.storageKey)
         }
+        if let backupSettings = payload.settings {
+            restoreDeviceDisplaySettings(backupSettings)
+        }
         // 가계부에 연결된 기기에서 전체 교체가 일어났으면(로그아웃 상태 등) 기존 가계부 내역을 기기에서 지운 셈이므로
         // 다음 동기화가 처음부터(pull(null)) 다시 받도록 cursor를 지웁니다.
         if !merge && UserDefaults.standard.object(forKey: Self.syncHouseholdIDDefaultsKey) != nil {
@@ -1470,6 +1503,43 @@ public final class BudgetViewModel {
         processRecurringTransactions()
         onLocalChange?()
         return true
+    }
+
+    /// 숫자 글꼴·첫 화면 구성(기기 설정)을 백업에서 되살립니다. 백업에 없는 항목은 지금 값을 그대로 둡니다.
+    private func restoreDeviceDisplaySettings(_ backup: BackupSettings) {
+        let defaults = UserDefaults.standard
+        if let numberFont = backup.numberFont {
+            defaults.set(NumberFontChoice(storedValue: numberFont).rawValue, forKey: NumberFontChoice.storageKey)
+        }
+        if let layout = backup.homeLayout {
+            defaults.set(HomeLayout(storedValue: layout).rawValue, forKey: HomeLayoutKeys.layout)
+        }
+        if let order = backup.homeBlockOrder {
+            defaults.set(HomeBlock.encode(HomeBlock.parseOrder(order) ?? HomeBlock.defaultOrder), forKey: HomeLayoutKeys.blockOrder)
+        }
+        let toggles: [(String, Bool?)] = [
+            (HomeLayoutKeys.showIncome, backup.homeShowIncome),
+            (HomeLayoutKeys.showExpense, backup.homeShowExpense),
+            (HomeLayoutKeys.showMonthlyTotal, backup.homeShowMonthlyTotal),
+            (HomeLayoutKeys.showBudgetBar, backup.homeShowBudgetBar),
+            (HomeLayoutKeys.showSourceChips, backup.homeShowSourceChips),
+            (HomeLayoutKeys.showDayAmounts, backup.homeShowDayAmounts),
+            (HomeLayoutKeys.showSpendCircles, backup.homeShowSpendCircles)
+        ]
+        for (key, value) in toggles {
+            if let value { defaults.set(value, forKey: key) }
+        }
+        if let lastPreset = backup.homeLastPreset {
+            if let preset = HomePreset(rawValue: lastPreset) {
+                defaults.set(preset.rawValue, forKey: HomeLayoutKeys.lastPreset)
+            } else {
+                defaults.removeObject(forKey: HomeLayoutKeys.lastPreset)
+            }
+        }
+        // 결제수단 칩을 끈 백업이면 숨은 필터를 비운다.
+        if backup.homeShowSourceChips == false {
+            clearPaymentSourceFilter()
+        }
     }
 
     /// 백업의 카테고리 키를 정리합니다. 기본 카테고리는 그대로, 사용자 카테고리는 (필요하면 id를 바꿔) 소문자 키로,

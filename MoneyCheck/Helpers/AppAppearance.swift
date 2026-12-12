@@ -5,11 +5,27 @@ import Combine
 public final class ThemeManager: ObservableObject {
     @Published public private(set) var theme: AppTheme
     @Published public private(set) var fontName: String
+    /// 숫자 글꼴 (기기 설정 @AppStorage(NumberFontChoice.storageKey)). 설정 화면이나 백업 복원이
+    /// UserDefaults 값을 바꾸면 따라 바뀌어 숫자를 그리는 모든 화면이 다시 그려진다.
+    @Published public private(set) var numberFont: NumberFontChoice
+    private var defaultsObserver: AnyCancellable?
 
     public init(theme: AppTheme = .system, fontName: String = AppFontStyle.system.rawValue) {
         self.theme = theme
         self.fontName = fontName
+        self.numberFont = NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey))
         Theme.activeTheme = theme
+        BundledNumberFonts.registerAll()
+        prepareDownloadedFont()
+        defaultsObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let stored = NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey))
+                if stored != self.numberFont {
+                    self.numberFont = stored
+                }
+            }
     }
 
     public func apply(theme: AppTheme) {
@@ -19,6 +35,19 @@ public final class ThemeManager: ObservableObject {
 
     public func apply(fontName: String) {
         self.fontName = fontName
+        prepareDownloadedFont()
+    }
+
+    /// 내려받는 글자 스타일이면 기기에 받아 둔 파일을 바로 등록한다(앱 시작 때는 첫 화면 전).
+    /// 파일이 없거나 깨졌으면 그동안 시스템 글꼴로 보이고, 다시 받은 뒤 화면을 새로 그린다
+    /// (백업 복원이나 기기 정리로 파일이 없어진 경우).
+    private func prepareDownloadedFont() {
+        guard let style = AppFontStyle(rawValue: fontName), style.downloadSpec != nil,
+              !FontDownloadManager.registerFromDisk(style) else { return }
+        Task { [weak self] in
+            guard await FontDownloadManager.shared.ensureAvailable(style), let self, self.fontName == style.rawValue else { return }
+            self.objectWillChange.send()
+        }
     }
 }
 
@@ -28,6 +57,12 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case rounded = "둥근 고딕"
     case monospaced = "고정폭 폰트"
     case caption = "얇은 캡션"
+    // 아래 넷은 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
+    // rawValue는 웹 FONT_STYLE_LABELS와 같다. 이 값을 모르는 이전 버전은 시스템 폰트로 읽는다.
+    case pretendard = "Pretendard"
+    case jua = "주아"
+    case gaegu = "개구"
+    case gowunDodum = "고운돋움"
 
     public var id: String { rawValue }
 
@@ -45,11 +80,13 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         case .rounded: return "Avenir Next"
         case .monospaced: return "Menlo"
         case .caption: return "Helvetica Neue"
+        case .pretendard, .jua, .gaegu, .gowunDodum: return downloadSpec?.familyName
         }
     }
 
-    /// 기기에 실제로 있는 글꼴만 (없으면 nil)
+    /// 기기에 실제로 있는 글꼴만 (없으면 nil). 내려받는 스타일은 받아서 등록을 마쳤을 때만.
     var registeredFamily: String? {
+        if downloadSpec != nil { return FontDownloadManager.registeredFamilies[self] }
         guard let family, UIFont.familyNames.contains(family) else { return nil }
         return family
     }
@@ -57,7 +94,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     /// 글꼴이 없을 때 대신 쓰는 시스템 글꼴 모양
     var systemDesign: Font.Design {
         switch self {
-        case .system, .caption: return .default
+        case .system, .caption, .pretendard, .jua, .gaegu, .gowunDodum: return .default
         case .serif: return .serif
         case .rounded: return .rounded
         case .monospaced: return .monospaced

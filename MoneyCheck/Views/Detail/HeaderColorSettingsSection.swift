@@ -5,6 +5,7 @@ import SwiftUI
 /// 고르면 바로 적용되고 저장 버튼은 없다. 기기에만 저장(@AppStorage), 동기화하지 않는다.
 /// VoiceOver: 묶음 이름 "상단 색상", 견본마다 한글 이름의 버튼, 고른 견본에 .isSelected.
 struct HeaderColorSettingsSection: View {
+    var viewModel: BudgetViewModel
     @AppStorage(HeaderColor.storageKey) private var headerColorRaw = HeaderColor.defaultValue.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
@@ -19,7 +20,7 @@ struct HeaderColorSettingsSection: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("달력 위 요약 칸에만 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.")
+            Text("첫 화면 맨 위와 요약 칸에 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.")
                 .mcFont(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(3)
@@ -40,42 +41,16 @@ struct HeaderColorSettingsSection: View {
         .settingsGroupCard()
     }
 
-    /// 미리보기: 고른 색의 판에 "12월 / 월간 합계 / 남은 예산 / 막대". 장식이라 읽어 주지 않는다.
+    /// 미리보기: 실제 첫 화면 위쪽을 줄여 그린 것(첫 화면 구성과 같은 미리보기). 장식이라 읽어 주지 않는다.
     private var preview: some View {
-        let style = HeaderPanelStyle(selection, scheme: colorScheme)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                MCNumberedText("12월", role: .subhead, numberSize: 16)
-                    .fontWeight(.bold)
-                    .foregroundStyle(style.text)
-                Spacer(minLength: MCSpace.xs)
-                Text("월간 합계")
-                    .mcFont(.caption)
-                    .foregroundStyle(style.label)
-                MCMoneyText("2,281,750", role: .heading, size: 17)
-                    .foregroundStyle(style.text)
+        HomeScreenPreview(viewModel: viewModel, cropHeight: 300, displayWidth: 280, showsDeviceFrame: false)
+            .clipShape(RoundedRectangle(cornerRadius: MCRadius.md + 4, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: MCRadius.md + 4, style: .continuous)
+                    .strokeBorder(Theme.rule, lineWidth: 1)
             }
-            HStack(alignment: .firstTextBaseline) {
-                MCNumberedText("남은 예산 31,750원", role: .caption, numberSize: 13, numberWeight: .semibold)
-                    .fontWeight(.bold)
-                    .foregroundStyle(style.text)
-                Spacer(minLength: MCSpace.xs)
-                MCNumberedText("예산 97% 사용", role: .caption)
-                    .foregroundStyle(style.label)
-            }
-            .padding(.top, 10)
-            BudgetBar(progress: 0.97, track: style.track, fill: style.fill, warn: style.warn)
-                .frame(height: 6)
-                .padding(.top, 6)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
-        .background(style.background, in: RoundedRectangle(cornerRadius: MCRadius.md + 4, style: .continuous))
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityHidden(true)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
     }
 
     private var swatches: some View {

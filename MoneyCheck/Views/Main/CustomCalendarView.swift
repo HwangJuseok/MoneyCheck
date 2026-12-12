@@ -2,15 +2,39 @@ import SwiftUI
 
 public struct CustomCalendarView: View {
     @Bindable var viewModel: BudgetViewModel
+    /// 날짜별 금액 글자 (첫 화면 구성)
+    private let showsAmounts: Bool
+    /// 지출 원 (첫 화면 구성)
+    private let showsSpendCircles: Bool
+    /// 주간 달력 배치: 고른 날이 있는 한 주로 접고 "한 달 보기"로 펼친다
+    private let isWeeklyLayout: Bool
+    /// 주간 달력에서 한 달로 펼쳤는지 (저장하지 않음)
+    @Binding private var isWeekExpanded: Bool
 
     private let sundayFirstWeekdays = ["일", "월", "화", "수", "목", "금", "토"]
 
     public init(viewModel: BudgetViewModel) {
+        self.init(viewModel: viewModel, showsAmounts: true, showsSpendCircles: true, isWeeklyLayout: false, isWeekExpanded: .constant(true))
+    }
+
+    init(viewModel: BudgetViewModel, showsAmounts: Bool, showsSpendCircles: Bool, isWeeklyLayout: Bool, isWeekExpanded: Binding<Bool>) {
         self.viewModel = viewModel
+        self.showsAmounts = showsAmounts
+        self.showsSpendCircles = showsSpendCircles
+        self.isWeeklyLayout = isWeeklyLayout
+        self._isWeekExpanded = isWeekExpanded
+    }
+
+    /// 한 주만 보이는 중인지
+    private var isShowingWeek: Bool {
+        isWeeklyLayout && !isWeekExpanded
     }
 
     public var body: some View {
         VStack(spacing: 0) {
+            if isWeeklyLayout {
+                weekControls
+            }
             weekdayHeader
             calendarGrid
         }
@@ -40,12 +64,15 @@ public struct CustomCalendarView: View {
 
     private var calendarGrid: some View {
         // 화면에 보이는 42일의 일별 합계를 한 번만 계산합니다. (결제수단 필터 적용)
-        let dates = viewModel.currentDate.generateCalendarDates(startingWeekday: startWeekday)
-        let totals = viewModel.dailyTotals(in: dates, scope: .filtered)
+        let monthDates = viewModel.currentDate.generateCalendarDates(startingWeekday: startWeekday)
+        let monthTotals = viewModel.dailyTotals(in: monthDates, scope: .filtered)
+        // 원 크기 기준은 한 주만 보여도 그 달 전체로 정한다(펼쳐도 원 크기가 같게).
+        let dailyBudget = spendingScaleBase(dates: monthDates, totals: monthTotals)
+        let dates = isShowingWeek ? anchorWeekDates : monthDates
+        let totals = isShowingWeek ? viewModel.dailyTotals(in: dates, scope: .filtered) : monthTotals
         let weeks = stride(from: 0, to: dates.count, by: 7).map { start in
             Array(dates[start..<min(start + 7, dates.count)])
         }
-        let dailyBudget = spendingScaleBase(dates: dates, totals: totals)
 
         // 칸 사이에 선을 긋지 않는다(시안 D). 칸 높이는 모두 같다.
         return VStack(spacing: 0) {
@@ -61,9 +88,98 @@ public struct CustomCalendarView: View {
                 }
             }
         }
-        .id(viewModel.currentDate.yearMonthString)
+        .id(isShowingWeek ? "week-\(anchorWeekDates.first?.timeIntervalSince1970 ?? 0)" : viewModel.currentDate.yearMonthString)
         .transition(.opacity)
         .gesture(monthSwipeGesture)
+    }
+
+    // MARK: - 주간 달력
+
+    /// 한 주의 기준 날: 고른 날이 보고 있는 달에 있으면 그날, 아니면 이번 달이면 오늘, 아니면 그 달 1일
+    private var anchorDate: Date {
+        let calendar = Calendar.current
+        let month = viewModel.currentDate
+        if calendar.isDate(viewModel.selectedDate, equalTo: month, toGranularity: .month) {
+            return viewModel.selectedDate
+        }
+        if calendar.isDate(Date(), equalTo: month, toGranularity: .month) {
+            return Date()
+        }
+        return calendar.date(from: calendar.dateComponents([.year, .month], from: month)) ?? month
+    }
+
+    /// 기준 날이 있는 한 주 (시작 요일 설정을 따름)
+    private var anchorWeekDates: [Date] {
+        let calendar = Calendar.current
+        let anchor = anchorDate.startOfDay
+        let weekday = calendar.component(.weekday, from: anchor)
+        let offset = (weekday - min(max(startWeekday, 1), 7) + 7) % 7
+        guard let start = calendar.date(byAdding: .day, value: -offset, to: anchor) else { return [anchor] }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// 주간 달력 위 줄: ‹ 11월 29일 – 12월 5일 › ······ 한 달 보기 ⌄ (펼치면 "한 주 보기")
+    private var weekControls: some View {
+        HStack(spacing: 0) {
+            if isShowingWeek {
+                weekArrow(systemImage: "chevron.left") { moveWeek(by: -1) }
+                    .accessibilityLabel("이전 주")
+                MCNumberedText(weekRangeTitle, role: .label)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                weekArrow(systemImage: "chevron.right") { moveWeek(by: 1) }
+                    .accessibilityLabel("다음 주")
+            }
+            Spacer(minLength: MCSpace.xs)
+            Button {
+                withMCAnimation(.state) {
+                    isWeekExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: MCSpace.xxs) {
+                    Text(isWeekExpanded ? "한 주 보기" : "한 달 보기")
+                        .mcFont(.label)
+                    Image(systemName: isWeekExpanded ? "chevron.up" : "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.accent)
+                .frame(minHeight: MCSpace.minTap)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, isShowingWeek ? -MCSpace.sm : 0)
+    }
+
+    private func weekArrow(systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "11월 29일 – 12월 5일"
+    private var weekRangeTitle: String {
+        let dates = anchorWeekDates
+        guard let first = dates.first, let last = dates.last else { return "" }
+        return "\(first.month)월 \(first.day)일 – \(last.month)월 \(last.day)일"
+    }
+
+    /// 한 주 앞뒤로: 고른 날을 7일 옮기고, 다른 달로 넘어가면 그 달을 보여 준다.
+    private func moveWeek(by value: Int) {
+        guard let newDate = Calendar.current.date(byAdding: .day, value: 7 * value, to: anchorDate) else { return }
+        withMCAnimation(.state) {
+            viewModel.selectedDate = newDate
+            if !Calendar.current.isDate(newDate, equalTo: viewModel.currentDate, toGranularity: .month) {
+                viewModel.currentDate = newDate
+            }
+        }
     }
 
     /// 씀씀이 원의 기준 = 하루 예산 (월 예산 ÷ 그 달 일수). 예산이 없으면 그 달 지출이 있는 날들의 지출 중앙값.
@@ -93,10 +209,11 @@ public struct CustomCalendarView: View {
                 let dx = value.translation.width
                 let dy = value.translation.height
                 guard abs(dx) > abs(dy) * 1.2 else { return }
+                // 한 주만 보일 때는 주를 넘긴다.
                 if dx < -40 {
-                    moveMonth(by: 1)
+                    if isShowingWeek { moveWeek(by: 1) } else { moveMonth(by: 1) }
                 } else if dx > 40 {
-                    moveMonth(by: -1)
+                    if isShowingWeek { moveWeek(by: -1) } else { moveMonth(by: -1) }
                 }
             }
     }
@@ -140,9 +257,21 @@ public struct CustomCalendarView: View {
         }
     }
 
-    /// 칸 높이 (시안 68 + 테 두른 원이 아래 칸 날짜에 닿지 않을 여유 4). 글자 크기를 키우면 같이 커지고,
-    /// 달력 전체가 xxLarge에서 멈춘다.
-    @ScaledMetric(relativeTo: .caption2) private var cellHeight: CGFloat = 72
+    /// 칸 높이 비율. 글자 크기를 키우면 같이 커지고, 달력 전체가 xxLarge에서 멈춘다.
+    @ScaledMetric(relativeTo: .caption2) private var cellScale: CGFloat = 1
+
+    /// 칸 높이 (시안: 금액 + 원 68, 금액만 52, 원만 54, 둘 다 끔 40).
+    /// 원이 있으면 테 두른 원이 아래 칸 날짜에 닿지 않을 여유 4를 더한다.
+    private var cellHeight: CGFloat {
+        let base: CGFloat
+        switch (showsAmounts, showsSpendCircles) {
+        case (true, true): base = 72
+        case (true, false): base = 52
+        case (false, true): base = 58
+        case (false, false): base = 40
+        }
+        return base * cellScale
+    }
     /// 날짜 원 지름 (시안 24, 고른 날·오늘 표시가 붙는 자리)
     @ScaledMetric(relativeTo: .body) private var dateDiameter: CGFloat = 25
 
@@ -175,20 +304,24 @@ public struct CustomCalendarView: View {
                 .layoutPriority(2)
 
             // 금액은 날짜 바로 아래부터 위로 붙여 쌓는다(웹과 같음).
-            let lines = amountLines(income: incomeSum, expense: expenseSum)
-            VStack(spacing: 0) {
-                ForEach(lines.indices, id: \.self) { index in
-                    amountLine(lines[index].text, color: lines[index].color)
+            if showsAmounts {
+                let lines = amountLines(income: incomeSum, expense: expenseSum)
+                VStack(spacing: 0) {
+                    ForEach(lines.indices, id: \.self) { index in
+                        amountLine(lines[index].text, color: lines[index].color)
+                    }
                 }
+                // 금액 글자가 원보다 먼저 자리를 갖는다(원은 남은 높이에 맞춰 줄어든다).
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             }
-            // 금액 글자가 원보다 먼저 자리를 갖는다(원은 남은 높이에 맞춰 줄어든다).
-            .fixedSize(horizontal: false, vertical: true)
-            .layoutPriority(1)
 
-            SpendingDisc(expense: expenseSum, dailyBudget: dailyBudget)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 2)
-                .accessibilityHidden(true)
+            if showsSpendCircles {
+                SpendingDisc(expense: expenseSum, dailyBudget: dailyBudget)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: cellHeight, alignment: .top)

@@ -11,6 +11,10 @@ public struct MainView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// 상단 색상 (기기 설정, 동기화 안 함). 모르는 값이면 기본.
     @AppStorage(HeaderColor.storageKey) private var headerColorRaw = HeaderColor.defaultValue.rawValue
+    /// 첫 화면 구성 (기기 설정, 동기화 안 함)
+    private var homePrefs = HomeLayoutPrefs()
+    /// 주간 달력에서 한 달로 펼쳤는지. 저장하지 않아 앱을 다시 열면 한 주로 돌아간다.
+    @State private var isWeekExpanded = false
 
     @State private var isShowingAddTransaction = false
     @State private var isShowingOCRImport = false
@@ -40,10 +44,7 @@ public struct MainView: View {
                     // 화면 전체가 스크롤됩니다. 작은 아이폰(SE 등)에서 달력 아래 내역 목록이 높이 0으로 눌려
                     // 보이지 않던 문제를 막습니다. 내용이 화면에 다 들어가면 스크롤(바운스)하지 않습니다.
                     ScrollView(.vertical) {
-                        VStack(spacing: 8) {
-                            mainColumnContent
-                            selectedDateTransactions(inCard: true)
-                        }
+                        homeColumn(includesDayList: true)
                         .frame(maxWidth: .infinity, alignment: .top)
                         // 떠 있는 버튼(높이 58 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
                         .padding(.bottom, 90)
@@ -89,22 +90,31 @@ public struct MainView: View {
             .toolbarColorScheme(isRegularWidth ? nil : (panelStyle.isDarkPanel ? .dark : .light), for: .navigationBar)
         }
         .id(themeManager.theme)
-    }
-
-    /// 왼쪽(또는 한 열) 기둥: 위 판(상단 바·요약·예산 막대), 그룹 세그먼트, 분류 칩, 달력
-    @ViewBuilder
-    private var mainColumnContent: some View {
-        headerPanel
-            .padding(.bottom, 6)
-        if !viewModel.paymentGroups.isEmpty {
-            GroupTabBar(viewModel: viewModel) {
-                isShowingGroupManagement = true
+        // 결제수단 칩을 끄면 숨은 필터가 숫자를 바꾸지 않게 "전체"로 되돌린다(백업 복원 등으로 꺼진 경우 포함).
+        .onChange(of: homePrefs.showSourceChips, initial: true) { _, isOn in
+            if !isOn {
+                viewModel.clearPaymentSourceFilter()
             }
         }
-        if showsFilterBar {
-            PaymentSourceFilterBar(viewModel: viewModel)
-        }
-        CustomCalendarView(viewModel: viewModel)
+    }
+
+    /// 왼쪽(또는 한 열) 기둥: 위 판(상단 바·그룹 캡슐·요약이 맨 앞이면 요약) + 첫 화면 구성 순서대로 블록.
+    /// 2열에서는 선택한 날 목록이 오른쪽 패널에 있어 includesDayList가 false.
+    private func homeColumn(includesDayList: Bool) -> some View {
+        HomeColumnView(
+            viewModel: viewModel,
+            order: homePrefs.order,
+            visibility: homePrefs.visibility(yearlyTotal: viewModel.userSettings?.showYearlyTotal ?? true),
+            isWeeklyLayout: homePrefs.layout.isWeekly,
+            isWeekExpanded: $isWeekExpanded,
+            panelStyle: panelStyle,
+            extendsPanelUpward: !isRegularWidth,
+            panelTopGap: isRegularWidth ? 8 : 0,
+            includesDayList: includesDayList,
+            onManageGroups: { isShowingGroupManagement = true },
+            onSelectTransaction: { transactionToEdit = $0 },
+            topBar: { topAppBar }
+        )
     }
 
     private var isRegularWidth: Bool {
@@ -122,40 +132,13 @@ public struct MainView: View {
         HeaderPanelStyle(headerColor, scheme: colorScheme)
     }
 
-    /// 상태 표시줄 아래부터 예산 막대까지 이어지는 색 판. 모서리를 둥글리지 않고 그림자도 없이 색으로만 아래와 나눈다
-    /// (의뢰인 요청, 시안 D의 26pt 둥근 아래 모서리를 뺌).
-    /// 바탕만 위쪽 안전 영역(상태 표시줄) 밑까지 칠한다. 위로 당겨도(바운스) 같은 색이 보이도록 넉넉히 위로 늘린다.
-    /// 2열(아이패드)에서는 왼쪽 열 폭의 네모 판으로, 상태 표시줄 아래에서 시작한다(오른쪽 패널과 위를 맞춤).
-    private var headerPanel: some View {
-        VStack(spacing: 0) {
-            topAppBar
-            DashboardView(viewModel: viewModel)
-                .padding(.horizontal, MCSpace.screen)
-                .padding(.top, 10)
-        }
-        .padding(.bottom, MCSpace.lg)
-        .environment(\.headerPanelStyle, panelStyle)
-        .background(alignment: .bottom) {
-            Rectangle()
-                .fill(panelStyle.background)
-                .padding(.top, isRegularWidth ? 0 : -Self.panelOverscroll)
-                .accessibilityHidden(true)
-        }
-        .padding(.top, isRegularWidth ? 8 : 0)
-    }
-
-    /// 판 바탕을 위로 늘리는 길이 (상태 표시줄 + 당김 여유)
-    private static let panelOverscroll: CGFloat = 800
-
     // MARK: - 2열 배치 (가로 .regular, 웹 데스크톱 배치와 같은 구조)
 
     /// 왼쪽 열(최대 560, 따로 스크롤) + 오른쪽 패널(나머지 폭). 떠 있는 버튼은 패널 오른쪽 아래.
     private var regularLayout: some View {
         HStack(alignment: .top, spacing: MCSpace.md) {
             ScrollView(.vertical) {
-                VStack(spacing: 8) {
-                    mainColumnContent
-                }
+                homeColumn(includesDayList: false)
                 .frame(maxWidth: .infinity, alignment: .top)
                 .padding(.bottom, MCSpace.xl)
             }
@@ -208,7 +191,7 @@ public struct MainView: View {
         switch panelTab {
         case .day:
             ScrollView(.vertical) {
-                selectedDateTransactions(inCard: false)
+                SelectedDayListView(viewModel: viewModel, inCard: false) { transactionToEdit = $0 }
                     // 떠 있는 버튼이 마지막 내역을 가리지 않게 합니다.
                     .padding(.bottom, Self.panelBottomInset)
             }
@@ -363,84 +346,6 @@ public struct MainView: View {
         }
     }
 
-    /// 선택한 날 목록. 한 열(아이폰)에서는 바탕 위 흰 묶음(반경 18)으로, 2열에서는 오른쪽 패널 안에 그대로 그린다.
-    private func selectedDateTransactions(inCard: Bool) -> some View {
-        VStack(alignment: .leading, spacing: MCSpace.xxs) {
-            // 건수는 날짜 바로 뒤에 둔다(웹과 같음). 오른쪽 끝에 두면 아이폰에서 떠 있는 버튼에 가려진다.
-            HStack(alignment: .firstTextBaseline, spacing: MCSpace.xs) {
-                // "선택한 날짜" 머리말은 화면에서 빼고 VoiceOver 이름으로만 남긴다.
-                MCNumberedText(viewModel.selectedDate.koreanDateAndWeekdayString, role: .heading)
-                    .foregroundStyle(Theme.text)
-                    .accessibilityLabel("선택한 날짜")
-                    .accessibilityValue(viewModel.selectedDate.koreanDateAndWeekdayString)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text("\(selectedTransactions.count)건")
-                    .monospacedDigit()
-                    .mcFont(.label)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize()
-
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, inCard ? MCSpace.xxs : 0)
-            .padding(.top, inCard ? MCSpace.xs : 0)
-
-            if selectedTransactions.isEmpty {
-                emptyState
-            } else {
-                // 바깥 화면이 스크롤되므로 목록은 모든 행을 그대로 보여 줍니다.
-                LazyVStack(spacing: 0) {
-                    ForEach(selectedTransactions) { transaction in
-                        Button {
-                            transactionToEdit = transaction
-                        } label: {
-                            TransactionListRow(transaction: transaction, viewModel: viewModel)
-                        }
-                        .buttonStyle(.plain)
-
-                        if transaction.id != selectedTransactions.last?.id {
-                            // 구분선은 제목 시작 위치부터
-                            Rectangle()
-                                .fill(Theme.rule)
-                                .frame(height: 1)
-                                .padding(.leading, TransactionListRow.separatorLeadingInset)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, inCard ? 10 : MCSpace.screen)
-        .padding(.top, inCard ? MCSpace.xxs : MCSpace.sm)
-        .padding(.bottom, inCard ? MCSpace.xxs : 0)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background {
-            if inCard {
-                RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
-                    .fill(Theme.surface)
-                RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
-                    .strokeBorder(Theme.cardEdge, lineWidth: 1)
-            }
-        }
-        .padding(.horizontal, inCard ? MCSpace.screen : 0)
-    }
-
-    /// 선택한 날짜에 내역이 없을 때: 장식 아이콘 + 기존 문구
-    private var emptyState: some View {
-        VStack(spacing: MCSpace.xs) {
-            Image(systemName: "tray")
-                .font(.title2)
-                .foregroundStyle(Theme.faded)
-                .accessibilityHidden(true)
-            Text(emptyMessage)
-                .mcFont(.subhead)
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, minHeight: 96)
-    }
-
     /// 떠 있는 버튼: "내역 추가"가 주 동작(동작 파랑 58), "영수증"은 보조(흰 면 48, 아이콘은 동작 파랑)
     private var floatingActions: some View {
         HStack(alignment: .center, spacing: MCSpace.sm) {
@@ -475,28 +380,6 @@ public struct MainView: View {
         }
         .padding(.trailing, MCSpace.screen)
         .padding(.bottom, 14)
-    }
-
-    /// 분류 칩 바 표시: [전체] 탭은 분류가 있을 때만, 그룹 탭은 항상(분류가 없으면 안내 문구)
-    private var showsFilterBar: Bool {
-        viewModel.selectedPaymentGroup != nil || !viewModel.paymentSources.isEmpty
-    }
-
-    /// 선택한 날짜 목록이 비었을 때의 문구 (docs/SYNC_CONTRACT.md §4 그룹 탭 빈 문구)
-    private var emptyMessage: String {
-        if viewModel.isSelectedGroupEmpty {
-            return "이 그룹에 분류가 없어요"
-        }
-        if viewModel.isHidingAllSources {
-            return "선택한 분류가 없어요"
-        }
-        return "등록된 내역이 없어요."
-    }
-
-    /// 선택한 날짜의 내역 (지금 탭의 분류 필터 적용)
-    private var selectedTransactions: [Transaction] {
-        viewModel.transactions(on: viewModel.selectedDate, scope: .filtered)
-            .sorted { $0.date < $1.date }
     }
 
     /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44.

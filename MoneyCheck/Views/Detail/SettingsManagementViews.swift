@@ -48,13 +48,22 @@ struct SettingsHubView: View {
     @State private var showingBudgetSaved = false
     /// 그룹별 보고 있는 달 예산 입력값 (쉼표 표시 문자열, 빈칸 = 지정 없음 → 기본 월 예산 사용)
     @State private var groupBudgetTexts: [UUID: String] = [:]
+    /// 숫자 글꼴·첫 화면 구성 (기기 설정) 행 값 표시용
+    @AppStorage(NumberFontChoice.storageKey) private var numberFontRaw = NumberFontChoice.defaultValue.rawValue
+    var homePrefs = HomeLayoutPrefs()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MCSpace.xl) {
                 generalSection
                 // 상단 색상: 테마·글자 스타일 아래 (docs/design-comps/S.html). 기기 설정, 동기화 안 함.
-                HeaderColorSettingsSection()
+                HeaderColorSettingsSection(viewModel: viewModel)
+                // 첫 화면 구성: 테마·글자 스타일·숫자 글꼴·상단 색상 아래. 기기 설정, 동기화 안 함.
+                SettingsGroupStack {
+                    NavigationLink { HomeLayoutSettingsView(viewModel: viewModel) } label: {
+                        SettingsRow(title: "첫 화면 구성", icon: "rectangle.3.group", value: homeLayoutSummary)
+                    }
+                }
                 managementSection
                 budgetSection
                 securitySection
@@ -99,7 +108,18 @@ struct SettingsHubView: View {
             NavigationLink { FontSettingsView(viewModel: viewModel) } label: {
                 SettingsRow(title: "글자 스타일", icon: "textformat", value: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
             }
+            NavigationLink { NumberFontSettingsView(viewModel: viewModel) } label: {
+                SettingsRow(title: "숫자 글꼴", icon: "number", value: NumberFontChoice(storedValue: numberFontRaw).displayName)
+            }
         }
+    }
+
+    /// "달력 먼저, 보통" / "직접 배치, 직접 구성"
+    private var homeLayoutSummary: String {
+        HomeLayoutSettingsView.summary(
+            layout: homePrefs.layout,
+            visibility: homePrefs.visibility(yearlyTotal: viewModel.userSettings?.showYearlyTotal ?? true)
+        )
     }
 
     @ViewBuilder
@@ -500,6 +520,9 @@ struct ThemeSettingsView: View {
 struct FontSettingsView: View {
     @Bindable var viewModel: BudgetViewModel
     @EnvironmentObject private var themeManager: ThemeManager
+    @ObservedObject private var downloads = FontDownloadManager.shared
+    /// 마지막으로 누른 스타일. 받는 동안 다른 스타일을 고르면 받은 글꼴은 적용하지 않는다.
+    @State private var requestedFont: AppFontStyle?
     private let fonts = AppFontStyle.allCases
     var body: some View {
         List {
@@ -524,53 +547,89 @@ struct FontSettingsView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, MCSpace.lg).listRowBackground(SettingsTheme.surface)
             }
-            Section("글꼴 선택") {
+            Section {
                 ForEach(fonts) { font in
                     Button {
-                        viewModel.userSettings?.fontName = font.rawValue
-                        themeManager.apply(fontName: font.rawValue)
-                        viewModel.saveUserSettings()
+                        select(font)
                     } label: {
                         HStack {
-                            // 행마다 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
-                            Text(font.rawValue)
-                                .font(MCTextRole.body.font(style: font))
-                                .foregroundStyle(SettingsTheme.text)
+                            VStack(alignment: .leading, spacing: 2) {
+                                // 행마다 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
+                                Text(font.rawValue)
+                                    .font(MCTextRole.body.font(style: font))
+                                    .foregroundStyle(SettingsTheme.text)
+                                if let spec = font.downloadSpec {
+                                    downloadStatusLine(font, spec: spec)
+                                }
+                            }
                             Spacer()
                             if viewModel.userSettings?.fontName == font.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTheme.accent) }
                         }
                     }.listRowBackground(SettingsTheme.surface)
                 }
+            } header: {
+                Text("글꼴 선택")
+            } footer: {
+                Text("Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
             }
         }.screenSettingsStyle(title: "글자 스타일")
+    }
+
+    /// 내려받는 스타일 행의 둘째 줄: 설명·크기, 받는 중, 실패
+    @ViewBuilder
+    private func downloadStatusLine(_ font: AppFontStyle, spec: DownloadableFontSpec) -> some View {
+        switch downloads.status(for: font) {
+        case .downloading(let progress):
+            HStack(spacing: MCSpace.xs) {
+                ProgressView().controlSize(.mini)
+                Text(progress.map { "내려받는 중이에요 \(Int(($0 * 100).rounded()))%" } ?? "내려받는 중이에요")
+                    .mcFont(.caption)
+                    .foregroundStyle(SettingsTheme.secondary)
+                    .monospacedDigit()
+            }
+        case .failed:
+            Text("글꼴을 받지 못했어요. 다시 눌러 주세요.")
+                .mcFont(.caption)
+                .foregroundStyle(Theme.danger)
+        case .notDownloaded:
+            Text("\(spec.summary) · 처음 고를 때 \(spec.sizeLabel)를 내려받아요")
+                .mcFont(.caption)
+                .foregroundStyle(SettingsTheme.secondary)
+        case .ready:
+            Text(spec.summary)
+                .mcFont(.caption)
+                .foregroundStyle(SettingsTheme.secondary)
+        }
+    }
+
+    /// 기기에 있는 글꼴은 바로 바꾸고, 내려받는 글꼴은 받아서 등록한 뒤에 바꾼다(실패하면 지금 글꼴 그대로).
+    private func select(_ font: AppFontStyle) {
+        requestedFont = font
+        guard font.downloadSpec != nil, downloads.status(for: font) != .ready else {
+            apply(font)
+            return
+        }
+        Task {
+            guard await downloads.ensureAvailable(font), requestedFont == font else { return }
+            apply(font)
+        }
+    }
+
+    private func apply(_ font: AppFontStyle) {
+        viewModel.userSettings?.fontName = font.rawValue
+        themeManager.apply(fontName: font.rawValue)
+        viewModel.saveUserSettings()
     }
 }
 
 struct CalendarSettingsView: View {
     @Bindable var viewModel: BudgetViewModel
 
-    private var showYearlyTotalBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.userSettings?.showYearlyTotal ?? true },
-            set: { newValue in
-                viewModel.userSettings?.showYearlyTotal = newValue
-                viewModel.saveUserSettings()
-            }
-        )
-    }
-
     var body: some View {
         List {
             Section("캘린더 시작 요일") {
                 weekdayButton("일요일", value: 1)
                 weekdayButton("월요일", value: 2)
-            }
-            Section("요약 표시") {
-                Toggle("연간 합계 표시", isOn: showYearlyTotalBinding)
-                    .mcFont(.body)
-                    .foregroundStyle(SettingsTheme.text)
-                    .tint(SettingsTheme.accent)
-                    .listRowBackground(SettingsTheme.surface)
             }
         }
         .screenSettingsStyle(title: "캘린더 설정")
