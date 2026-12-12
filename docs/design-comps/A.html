@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A 동전</title>
+<style>
+@font-face{font-family:"SF Rounded";src:url("file:///System/Library/Fonts/SFNSRounded.ttf");font-weight:100 1000}
+:root{
+  --slab:#1360E2;      /* 코발트: 앱 아이콘 바탕 */
+  --gold:#F6B72C;      /* 금화 */
+  --gold-deep:#C98A0E;
+  --ink:#0F2347;       /* 진청 잉크 */
+  --paper:#FFFFFF;
+  --mist:#EDF2FB;      /* 연한 하늘 */
+  --slate:#566079;
+  --faint:#8A94A8;
+  --on-slab:#FFFFFF;
+  --on-slab-2:#E8EFFD;
+  --ring:rgba(255,255,255,.42);
+  --exp:#D3343C; --inc:#1360E2; --sun:#D3343C; --sat:#1360E2;
+}
+.dark{
+  --slab:#0F3C93; --gold:#F6B72C; --gold-deep:#C98A0E; --ink:#E7EDF8; --paper:#0A1631;
+  --mist:#16264A; --slate:#A7B3CB; --faint:#55627F; --on-slab-2:rgba(255,255,255,.78); --ring:rgba(255,255,255,.34);
+  --exp:#FF7F84; --inc:#86B1FF; --sun:#FF7F84; --sat:#86B1FF;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;background:var(--paper)}
+body{font-family:"Apple SD Gothic Neo",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;position:relative}
+.num{font-family:"SF Rounded","Apple SD Gothic Neo",sans-serif;font-variant-numeric:tabular-nums}
+.slab{background:var(--slab);color:var(--on-slab);padding:0 16px 18px}
+.status{height:47px;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 30px;font:600 16px "SF Rounded"}
+.status .sys{display:flex;gap:6px;align-items:center}
+.top{display:flex;align-items:center;justify-content:space-between;height:48px}
+.top .grp{display:flex;gap:8px}
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.month{display:flex;align-items:center;gap:2px}
+.month .arr{width:32px;height:40px;display:grid;place-items:center;color:var(--on-slab-2)}
+.month .m{display:flex;align-items:center;gap:3px;font-size:21px;font-weight:700;letter-spacing:-.01em}
+.month .m .num{font-weight:700}
+.sum{display:grid;grid-template-columns:1fr 1fr;row-gap:12px;margin-top:14px}
+.sum dt{font-size:13px;color:var(--on-slab-2);font-weight:500;margin-bottom:2px}
+.sum dd{font-size:19px;font-weight:650}
+.sum .r{text-align:right}
+.won{font-family:"Apple SD Gothic Neo";font-weight:600;font-size:.82em;margin-left:1px}
+.budget{margin-top:18px}
+.budget .line{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.budget .line b{font-size:15px;font-weight:600}
+.budget .line b .num{font-size:19px;font-weight:700}
+.budget .line span{font-size:13px;color:var(--on-slab-2)}
+.coins{display:flex;justify-content:space-between}
+.coin{width:29px;height:29px;border-radius:50%;position:relative;background:rgba(255,255,255,.13)}
+.coin.used{background:var(--gold)}
+.coin.part{background:conic-gradient(var(--gold) 0 var(--fill),rgba(255,255,255,.16) var(--fill) 100%)}
+.coin::after{content:"";position:absolute;inset:3.5px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5)}
+.coin.empty::after{display:none}
+.body{padding:0 16px}
+.tabs{display:flex;align-items:center;height:46px;gap:20px;font-size:15px;font-weight:600;color:var(--slate)}
+.tabs .t{display:flex;align-items:center;gap:6px;height:100%;position:relative}
+.tabs .t.on{color:var(--ink);font-weight:700}
+.tabs .t.on::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:3px;border-radius:2px;background:var(--slab)}
+.dark .tabs .t.on::after{background:var(--inc)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tabs .mg{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:14px;color:var(--inc);font-weight:600}
+.chips{display:flex;gap:8px;margin:4px 0 10px}
+.chip{height:32px;padding:0 13px;border-radius:16px;background:var(--mist);display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--paper)}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.dow div{text-align:center;font-size:12px;font-weight:600;color:var(--slate);height:20px}
+.dow div:first-child{color:var(--sun)} .dow div:last-child{color:var(--sat)}
+.cell{height:50px;display:flex;flex-direction:column;align-items:center;padding-top:2px}
+.cell .d{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600}
+.cell.sun .d{color:var(--sun)} .cell.sat .d{color:var(--sat)}
+.cell.out .d{color:var(--faint)} .cell.out .a{opacity:.55}
+.cell.today .d{background:var(--gold);color:#3A2A00;font-weight:800}
+.cell.sel .d{background:var(--slab);color:#fff;font-weight:700}
+.dark .cell.sel .d{background:#2F6FE8}
+.cell .a{font-size:10.5px;font-weight:700;line-height:1.15;letter-spacing:-.01em}
+.a.e{color:var(--exp)} .a.i{color:var(--inc)}
+.day{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 4px}
+.day h2{font-size:15px;font-weight:700}
+.day span{font-size:13px;color:var(--slate)}
+.row{display:flex;align-items:center;gap:12px;height:62px}
+.cat{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.row .mid{flex:1;min-width:0}
+.row .nm{font-size:15px;font-weight:700}
+.row .sub{font-size:12.5px;color:var(--slate);display:flex;align-items:center;gap:5px;margin-top:3px}
+.row .amt{text-align:right}
+.row .amt b{display:block;font-size:16px;font-weight:700;color:var(--exp)}
+.row .amt small{font-size:11.5px;color:var(--slate)}
+.fab{position:absolute;right:16px;bottom:26px;display:flex;gap:12px;align-items:center}
+.fab .sec{width:48px;height:48px;border-radius:50%;background:var(--paper);color:var(--inc);display:grid;place-items:center;border:1.5px solid var(--mist);box-shadow:0 4px 14px rgba(15,35,71,.14)}
+.fab .pri{height:56px;padding:0 22px 0 18px;border-radius:28px;background:var(--gold);color:#3A2A00;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;box-shadow:0 4px 12px rgba(15,35,71,.18)}
+.dark .fab .sec{background:#16264A;border-color:#243A66;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.dark .fab .pri{box-shadow:0 6px 18px rgba(0,0,0,.45)}
+</style></head><body>
+<script src="common.js"></script>
+<div class="slab">
+  <div id="st"></div>
+  <div class="top">
+    <div class="grp"><div class="ib" aria-label="목록">${'list'}</div><div class="ib" aria-label="그래프"></div></div>
+    <div class="month"><div class="arr" aria-label="이전 달"></div><div class="m"><span><span class="num">12</span>월</span><span class="cd"></span></div><div class="arr" aria-label="다음 달"></div></div>
+    <div class="grp"><div class="ib" aria-label="검색"></div><div class="ib" aria-label="설정"></div></div>
+  </div>
+  <dl class="sum">
+    <div><dt>수입</dt><dd class="num">3,250,000<span class="won">원</span></dd></div>
+    <div class="r"><dt>월간 합계</dt><dd class="num">2,281,750<span class="won">원</span></dd></div>
+    <div><dt>지출</dt><dd class="num">968,250<span class="won">원</span></dd></div>
+    <div class="r"><dt>연간 합계</dt><dd class="num">4,786,150<span class="won">원</span></dd></div>
+  </dl>
+  <div class="budget">
+    <div class="line"><b>남은 예산 <span class="num">31,750</span>원</b><span>예산 100만 원 중 97% 사용</span></div>
+    <div class="coins" id="coins" role="img" aria-label="동전 하나가 10만 원, 10개 중 0.3개 남음"></div>
+  </div>
+</div>
+<div class="body">
+  <div class="tabs">
+    <div class="t on">전체</div>
+    <div class="t"><i class="dot" style="background:#10B981"></i>생활비</div>
+    <div class="t"><i class="dot" style="background:#E84393"></i>개인</div>
+    <div class="mg" id="mg">그룹 관리</div>
+  </div>
+  <div class="chips">
+    <div class="chip on">전체</div>
+    <div class="chip"><i class="dot" style="background:#FF6B6B"></i>신용카드</div>
+    <div class="chip"><i class="dot" style="background:#2E86DE"></i>체크카드</div>
+    <div class="chip"><i class="dot" style="background:#9AA4B8"></i>미지정</div>
+  </div>
+  <div class="dow" id="dow"></div>
+  <div class="grid" id="grid"></div>
+  <div class="day"><h2>2026년 12월 02일 수요일</h2><span>2건</span></div>
+  <div class="row">
+    <div class="cat" style="background:#A55EEA22;color:#A55EEA" id="ic1"></div>
+    <div class="mid"><div class="nm">카페</div><div class="sub"><i class="dot" style="background:#2E86DE"></i>체크카드, 라떼</div></div>
+    <div class="amt"><b class="num">-5,600<span class="won">원</span></b><small class="num">12/2</small></div>
+  </div>
+  <div class="row">
+    <div class="cat" style="background:#10AC8422;color:#10AC84" id="ic2"></div>
+    <div class="mid"><div class="nm">마트/생필품</div><div class="sub"><i class="dot" style="background:#FF6B6B"></i>신용카드, 대형마트 장보기</div></div>
+    <div class="amt"><b class="num">-87,900<span class="won">원</span></b><small class="num">12/2</small></div>
+  </div>
+</div>
+<div class="fab"><div class="sec" aria-label="영수증 OCR 가져오기" id="ocr"></div><div class="pri" id="add">내역 추가</div></div>
+<script>
+document.getElementById('st').outerHTML=STATUS();
+const ibs=document.querySelectorAll('.ib');['list','chart-no-axes-column','search','settings'].forEach((n,i)=>ibs[i].innerHTML=icon(n,21));
+const arr=document.querySelectorAll('.arr');arr[0].innerHTML=icon('chevron-left',20,2.4);arr[1].innerHTML=icon('chevron-right',20,2.4);
+document.querySelector('.cd').innerHTML=icon('chevron-down',18,2.6);
+document.getElementById('mg').insertAdjacentHTML('afterbegin',icon('sliders-horizontal',16));
+document.getElementById('ic1').innerHTML=icon('coffee',20);document.getElementById('ic2').innerHTML=icon('shopping-cart',20);
+document.getElementById('ocr').innerHTML=icon('scan-text',22);document.getElementById('add').insertAdjacentHTML('afterbegin',icon('pencil',20,2.4));
+document.getElementById('dow').innerHTML=DOW.map(d=>`<div>${d}</div>`).join('');
+// 10 coins = 10만 원 each; 31,750 left => last coin 32% gold
+let c='';for(let i=0;i<10;i++){c+= i<9?'<i class="coin empty"></i>':'<i class="coin part" style="--fill:32%"></i>'}document.getElementById('coins').innerHTML=c;
+document.getElementById('grid').innerHTML=CAL.map(x=>{const cls=['cell',x.dow==0?'sun':'',x.dow==6?'sat':'',x.out?'out':'',x.today?'today':'',x.sel?'sel':''].join(' ');
+return `<div class="${cls}"><div class="d num">${x.d}</div>${x.lbl.map(l=>`<div class="a num ${l[0]=='+'?'i':'e'}">${l}</div>`).join('')}</div>`}).join('');
+</script>
+</body></html>

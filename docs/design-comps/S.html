@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>설정 - 상단 색상</title>
+<style>
+:root{--ground:#F1F2F4;--surface:#FFFFFF;--ink:#1E2229;--gray:#5D6472;--line:#E6E8EC;--act:#1F62E0;--act-text:#1F62E0}
+.dark{--ground:#1D2025;--surface:#282C33;--ink:#ECEEF2;--gray:#A4ABB7;--line:#353A42;--act:#2F6BDB;--act-text:#76A6FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;background:var(--ground)}
+body{font-family:"Apple SD Gothic Neo",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all}
+.fu{font-family:Futura,"Apple SD Gothic Neo",sans-serif;font-weight:500}
+.status{height:47px;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 30px;font:600 16px "Apple SD Gothic Neo"}
+.status .sys{display:flex;gap:6px;align-items:center}
+.nav{height:44px;display:flex;align-items:center;padding:0 8px}
+.nav .back{display:flex;align-items:center;color:var(--act-text);font-size:17px;gap:2px}
+h1{font-size:30px;font-weight:800;padding:4px 16px 14px;letter-spacing:-.01em}
+.group{background:var(--surface);border-radius:16px;margin:0 16px 14px;overflow:hidden}
+.rowi{height:50px;display:flex;align-items:center;padding:0 14px;gap:8px;font-size:16px;font-weight:500}
+.rowi+.rowi{box-shadow:inset 0 1px 0 var(--line)}
+.rowi .v{margin-left:auto;color:var(--gray);font-size:15px}
+.rowi .chev{color:var(--faint,#A8AEB9);display:grid}
+.pick{padding:14px 14px 16px}
+.pick h2{font-size:16px;font-weight:600}
+.pick p{font-size:13px;color:var(--gray);line-height:1.5;margin-top:3px}
+.pv{margin-top:14px;border-radius:16px;background:var(--p-bg);color:var(--p-fg);padding:12px 14px 14px}
+.pv .t{display:flex;justify-content:space-between;align-items:baseline}
+.pv .t span{font-size:12.5px;color:var(--p-sec)}
+.pv .t b{font-size:18px}
+.pv .m{font-size:15px;font-weight:700}
+.pv .l{display:flex;justify-content:space-between;font-size:12.5px;margin:10px 0 6px}
+.pv .l span{color:var(--p-sec)}
+.pv .bar{height:6px;border-radius:3px;background:var(--p-track)}
+.pv .bar i{display:block;height:100%;width:97%;border-radius:3px;background:var(--p-fill)}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);margin-top:16px}
+.sw button{all:unset;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;color:var(--gray)}
+.sw .c{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;position:relative}
+.sw .c.light{box-shadow:inset 0 0 0 1px rgba(30,34,41,.16)}
+.sw .on{color:var(--ink);font-weight:700}
+.sw .on .c{outline:2.5px solid var(--act);outline-offset:3px}
+.toggle{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#34C759;position:relative}
+.toggle::after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+</style></head><body>
+<script src="common.js"></script>
+<script src="panels.js"></script>
+<div id="st"></div>
+<div class="nav"><div class="back" id="back">달력</div></div>
+<h1>설정</h1>
+<div class="group">
+  <div class="rowi">테마<span class="v">시스템</span><span class="chev"></span></div>
+  <div class="rowi">글자 스타일<span class="v">시스템 폰트</span><span class="chev"></span></div>
+</div>
+<div class="group">
+  <div class="pick" id="pick">
+    <h2>상단 색상</h2>
+    <p>달력 위 요약 칸에만 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.</p>
+    <div class="pv" id="pv" aria-hidden="true">
+      <div class="t"><div class="m"><span class="fu">12</span>월</div><span>월간 합계 <b class="fu" style="color:var(--p-fg);font-size:17px">2,281,750</b>원</span></div>
+      <div class="l"><b>남은 예산 <span class="fu" style="color:var(--p-fg);font-weight:600">31,750</span>원</b><span>예산 <span class="fu">97%</span> 사용</span></div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div class="sw" id="sw" role="radiogroup" aria-label="상단 색상"></div>
+  </div>
+</div>
+<div class="group">
+  <div class="rowi">달력 시작 요일<span class="v">일요일</span><span class="chev"></span></div>
+  <div class="rowi">연간 합계 표시<span class="toggle" role="switch" aria-checked="true"></span></div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);const dark=document.documentElement.classList.contains('dark');
+const sel=q.get('panel')||'cobalt';
+document.getElementById('st').outerHTML=STATUS();
+document.getElementById('back').insertAdjacentHTML('afterbegin',icon('chevron-left',24,2.4));
+document.querySelectorAll('.chev').forEach(e=>e.innerHTML=icon('chevron-right',18,2.2));
+applyPanel(document.getElementById('pv'),sel,dark);
+const CHECK='<path d="M20 6 9 17l-5-5"/>';
+document.getElementById('sw').innerHTML=Object.entries(PANELS).map(([k,p])=>{const c=p[dark?'D':'L'];const on=k===sel;
+return `<button role="radio" aria-checked="${on}" class="${on?'on':''}"><span class="c ${k==='basic'||k==='sky'?'light':''}" style="background:${c.bg};color:${c.fg}">${on?`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${CHECK}</svg>`:''}</span>${p.name}</button>`}).join('');
+</script>
+</body></html>
