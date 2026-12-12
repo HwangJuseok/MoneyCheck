@@ -12,6 +12,8 @@
 }
 
 .month {
+  /* Anchor for the year/month popover (MonthPicker). */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -36,4 +38,8 @@
   border-radius: 8px;
   white-space: nowrap;
   color: var(--text);
+}
+
+.title[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }

@@ -14,6 +14,7 @@ public struct MainView: View {
     @State private var isShowingSearch = false
     @State private var isShowingSettings = false
     @State private var isShowingGroupManagement = false
+    @State private var isShowingMonthPicker = false
     @State private var transactionToEdit: Transaction?
 
     public init(viewModel: BudgetViewModel) {
@@ -107,7 +108,7 @@ public struct MainView: View {
                 .accessibilityLabel("이전 달")
 
                 Button {
-                    jumpToToday()
+                    isShowingMonthPicker = true
                 } label: {
                     Text(monthTitle)
                         .font(.system(size: 18, weight: .semibold))
@@ -115,7 +116,22 @@ public struct MainView: View {
                         .frame(minWidth: 42)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("오늘 날짜로 이동")
+                .accessibilityHint("연도와 월 선택")
+                // 아이폰에서도 시트가 아닌 작은 팝오버로 띄웁니다. 바깥을 누르면 닫힙니다.
+                .popover(isPresented: $isShowingMonthPicker) {
+                    MonthYearPicker(
+                        currentDate: viewModel.currentDate,
+                        onPick: { year, month in
+                            isShowingMonthPicker = false
+                            moveToMonth(year: year, month: month)
+                        },
+                        onToday: {
+                            isShowingMonthPicker = false
+                            jumpToToday()
+                        }
+                    )
+                    .presentationCompactAdaptation(.popover)
+                }
 
                 Button {
                     changeMonth(by: 1)
@@ -299,6 +315,14 @@ public struct MainView: View {
             viewModel.currentDate = today
             viewModel.selectedDate = today
         }
+    }
+
+    /// 연도·월 팝오버에서 고른 달로 이동합니다. 이전/다음 달 버튼과 같은 방식(선택한 날짜는 그대로)입니다.
+    private func moveToMonth(year: Int, month: Int) {
+        let current = viewModel.currentDate
+        let delta = (year - current.year) * 12 + (month - current.month)
+        guard delta != 0 else { return }
+        changeMonth(by: delta)
     }
 
     private func changeMonth(by value: Int) {

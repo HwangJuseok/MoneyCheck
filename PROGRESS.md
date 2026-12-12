@@ -6,7 +6,7 @@
 - **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 647, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
+- 테스트 기준: 웹 659, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
 - 작업 환경(2026-12-12 확인): 이제 **Mac**(Xcode 26.3, 시뮬레이터 있음, Node 26)에서 작업합니다. 로컬 iOS 빌드·시뮬레이터 스크린샷이 가능해졌습니다. 이 Mac에는 `gh`가 없고 `node_modules`도 아직 설치 전입니다(`npm ci` 필요). 아래 PowerShell 안내는 예전 Windows 기준입니다.
 
 ### 새 작업 시작하는 법
@@ -25,6 +25,16 @@
 ### 진행 중 (2026-12-11)
 - [x] Q1 웹 데모·입력 안내 실명 정리: feature/demo-names(웹 630·lint·tsc·빌드 통과, iOS Actions 48655431965 성공·경고 0) → main 병합·배포(DB 변경 없음)
 - [x] Q2 정지 중 API 빈틈 막기(0008): 사용자 적용 완료 → main c9dfa77 배포. 운영 확인: 공개 페이지 4곳 200, billing 404 payments_disabled, 로그인 필요 API 401, cron 401, child-invite-check 200, 번들에 age_suspended 문구. 브랜치 iOS Actions 48658471311 성공(경고 0), main iOS Actions 48662527023 성공(Swift 경고 0, 2026-12-12 확인)
+
+### ▶ 진행 중: 전체 디자인 개편 (2026-12-12 요청)
+- 사용자 결정: 웹+iOS 둘 다, '따뜻한 종이·장부 느낌 다듬기'. Impeccable 스킬은 이 세션에 안 켜져 있어 문서를 직접 따름(실행기 미사용).
+- [ ] planner 계획(PRODUCT.md·DESIGN.md 초안, 현재 UI 진단, 단계별 계획) → 연·월 팝업 병합 뒤 단계별 implementer 구현 → 스크린샷 재촬영
+
+### ▶ 진행 중: 메인 상단 연·월 선택 팝업 (feature/month-picker, 2026-12-12)
+- 브랜치 위치: feature/cron-rotation(622de51, 아직 main 병합 전 — 사용자 승인 대기) 위에서 시작.
+- [x] 웹·iOS 구현(implementer): `web/src/components/MonthPicker.tsx`·`monthPickerLogic.ts`(테스트 12개), `MoneyCheck/Views/Main/MonthYearPicker.swift`(popover, 아이폰도 팝오버). 메인 확인: 웹 659·lint·tsc 통과, 웹 라이트·다크 화면 확인, iOS 빌드 성공(새 경고 0) + 시뮬레이터에서 열기·연도 넘기기·2025년 3월 이동·오늘 동작 확인.
+- [ ] main 병합(DB 변경 없음) — feature/cron-rotation과 함께, 사용자 승인 대기
+- 메모: 웹 vitest는 node 환경이라 DOM 조작 테스트는 Playwright로만 확인(happy-dom 미도입).
 
 ### ✅ 2026-12-12 추가 작업 (사용자 '다 해줘')
 - [x] 크론 밀림 보완(feature/cron-rotation, DB 변경 없음): `mc_suspended_due`에 후보 200명 요청 → crypto 난수로 섞어 20명 처리. `due`=받은 후보 수, 처리 안 한 후보는 skipped. 웹 647(+5)·lint·tsc·빌드 통과. implementer 구현, 메인 검토.

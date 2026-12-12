@@ -1,6 +1,9 @@
+import { useId, useRef, useState } from 'react'
 import { ChartColumn, ChevronLeft, ChevronRight, List, Search, Settings } from 'lucide-react'
 import { actions, useApp } from '../data/appStore'
 import { CircleButton } from './CircleButton'
+import { MonthPicker } from './MonthPicker'
+import { monthDelta, monthPickerTriggerLabel } from './monthPickerLogic'
 import styles from './TopBar.module.css'
 import { monthTitle } from './uiText'
 
@@ -14,6 +17,14 @@ interface TopBarProps {
 export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps) {
   const currentDate = useApp((s) => s.currentDate)
   const title = monthTitle(currentDate)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const titleRef = useRef<HTMLButtonElement>(null)
+  const pickerId = useId()
+
+  const closePicker = (restoreFocus: boolean) => {
+    setPickerOpen(false)
+    if (restoreFocus) titleRef.current?.focus({ preventScroll: true })
+  }
 
   return (
     <header className={styles.bar}>
@@ -27,17 +38,37 @@ export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps
           <ChevronLeft size={16} strokeWidth={3} aria-hidden="true" />
         </button>
         <button
+          ref={titleRef}
           type="button"
           className={styles.title}
-          aria-label={`${title}, 오늘 날짜로 이동`}
-          title="오늘 날짜로 이동 (T)"
-          onClick={() => actions().goToday()}
+          aria-label={monthPickerTriggerLabel(title)}
+          aria-haspopup="dialog"
+          aria-expanded={pickerOpen}
+          aria-controls={pickerOpen ? pickerId : undefined}
+          title="연도와 월 선택 (오늘로 이동: T)"
+          onClick={() => setPickerOpen((open) => !open)}
         >
           <span aria-live="polite">{title}</span>
         </button>
         <button type="button" className={styles.chevron} aria-label="다음 달" onClick={() => actions().moveMonth(1)}>
           <ChevronRight size={16} strokeWidth={3} aria-hidden="true" />
         </button>
+        {pickerOpen && (
+          <MonthPicker
+            id={pickerId}
+            currentDate={currentDate}
+            anchorRef={titleRef}
+            onPick={(year, month) => {
+              actions().moveMonth(monthDelta(currentDate, year, month))
+              closePicker(true)
+            }}
+            onToday={() => {
+              actions().goToday()
+              closePicker(true)
+            }}
+            onClose={closePicker}
+          />
+        )}
       </div>
 
       <div className={styles.group}>
