@@ -208,59 +208,28 @@ public struct MainView: View {
     /// 패널 안 스크롤 끝 여백: 떠 있는 버튼(58 + 아래 14) + 여유
     private static let panelBottomInset: CGFloat = 90
 
-    // MARK: - 상단 바
+    // MARK: - 상단 바 (1안 "아이콘만")
 
+    /// 왼쪽: ‹ 12월 ⌄ › (제목을 누르면 연·월 팝업). 오른쪽: 동그라미 없는 아이콘 검색·그래프·목록·설정.
     private var topAppBar: some View {
         HStack(spacing: 0) {
-            HStack(spacing: MCSpace.xxs) {
-                // 한 열(아이폰)에서는 시트, 2열에서는 오른쪽 패널 보기를 바꾼다(웹 TopBar의 listActive/graphActive).
-                navigationButton(systemImage: "list.bullet", isActive: isRegularWidth && panelTab == .month) {
-                    if isRegularWidth {
-                        panelTab = .month
-                    } else {
-                        isShowingList = true
-                    }
-                }
-                .accessibilityLabel("목록")
-                navigationButton(systemImage: "chart.bar.xaxis", isActive: isRegularWidth && panelTab == .graph) {
-                    if isRegularWidth {
-                        panelTab = .graph
-                    } else {
-                        isShowingGraph = true
-                    }
-                }
-                .accessibilityLabel("그래프")
-            }
-
-            Spacer(minLength: 0)
-
             HStack(spacing: 0) {
-                monthArrow(systemImage: "chevron.left") {
+                Button {
                     changeMonth(by: -1)
+                } label: {
+                    TopBarMonthArrow(systemImage: "chevron.left")
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("이전 달")
 
                 Button {
                     isShowingMonthPicker = true
                 } label: {
-                    HStack(spacing: 3) {
-                        monthTitleLabel
-                        // 누르면 연·월 팝업이 뜬다는 장식 표시 (읽어 주지 않음)
-                        Image(systemName: "chevron.down")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(panelStyle.text)
-                            // 장식이라 큰 글자에서 제목 자리를 뺏지 않게 키우는 한도를 둔다
-                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                            .accessibilityHidden(true)
-                    }
-                    // 상단 바는 시스템 내비게이션 바처럼 접근성 1단계까지만 커진다(좁은 화면에서 잘림 방지).
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .frame(minWidth: 42, minHeight: MCSpace.minTap)
-                    .contentShape(Rectangle())
+                    TopBarMonthTitle(date: viewModel.currentDate)
                 }
                 .buttonStyle(.plain)
                 // 좁은 화면에서 연도를 두 줄로 나눠 그려도 읽어 주는 이름은 한 줄 제목 그대로
-                .accessibilityLabel(monthTitle)
+                .accessibilityLabel(TopBarMonthTitle.title(for: viewModel.currentDate))
                 .accessibilityHint("연도와 월 선택")
                 // 아이폰에서도 시트가 아닌 작은 팝오버로 띄웁니다. 바깥을 누르면 닫힙니다.
                 .popover(isPresented: $isShowingMonthPicker) {
@@ -278,47 +247,58 @@ public struct MainView: View {
                     .presentationCompactAdaptation(.popover)
                 }
 
-                monthArrow(systemImage: "chevron.right") {
+                Button {
                     changeMonth(by: 1)
+                } label: {
+                    TopBarMonthArrow(systemImage: "chevron.right")
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("다음 달")
             }
+            // 월 제목이 먼저 자리를 받고, 남는 폭을 간격이 채운다(제목이 줄어들 단계를 고를 수 있게).
+            .layoutPriority(1)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: TopBarMetrics.minGap)
 
-            HStack(spacing: MCSpace.xxs) {
+            HStack(spacing: TopBarMetrics.iconSpacing) {
                 navigationButton(systemImage: "magnifyingglass") {
                     isShowingSearch = true
                 }
                 .accessibilityLabel("검색")
+                // 한 열(아이폰)에서는 시트, 2열에서는 오른쪽 패널 보기를 바꾼다(웹 TopBar의 listActive/graphActive).
+                navigationButton(systemImage: "chart.bar.xaxis", isActive: isRegularWidth && panelTab == .graph) {
+                    if isRegularWidth {
+                        panelTab = .graph
+                    } else {
+                        isShowingGraph = true
+                    }
+                }
+                .accessibilityLabel("그래프")
+                navigationButton(systemImage: "list.bullet", isActive: isRegularWidth && panelTab == .month) {
+                    if isRegularWidth {
+                        panelTab = .month
+                    } else {
+                        isShowingList = true
+                    }
+                }
+                .accessibilityLabel("목록")
                 navigationButton(systemImage: "gearshape") {
                     isShowingSettings = true
                 }
                 .accessibilityLabel("설정")
                 .overlay(alignment: .bottomTrailing) {
                     syncIndicator
-                        .offset(x: 1, y: 1)
+                        // 동그라미가 없어 아이콘 오른쪽 아래에 붙도록 안으로 당긴다.
+                        .offset(x: -3, y: -5)
                         .allowsHitTesting(false)
                 }
             }
+            .fixedSize()
         }
-        // 보이는 원의 바깥 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
-        .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.leading, TopBarMetrics.leadingPadding)
+        .padding(.trailing, TopBarMetrics.trailingPadding)
         .padding(.top, 6)
         .padding(.bottom, MCSpace.xxs)
-    }
-
-    /// 이전/다음 달 화살표: 눌림 영역 44
-    private func monthArrow(systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(panelStyle.label)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     /// 동기화 상태 작은 표시 (설정 버튼 오른쪽 아래). 서버 설정 + 로그인 상태일 때만, 진행 중·오류일 때만 보입니다.
@@ -382,64 +362,13 @@ public struct MainView: View {
         .padding(.bottom, 14)
     }
 
-    /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44.
-    /// isActive: 2열 배치에서 오른쪽 패널이 이 버튼의 보기를 보여 주는 중 (판 글자색 채움 + 판 바탕색 아이콘)
-    @ViewBuilder
+    /// 상단 아이콘 버튼: 동그라미 없는 아이콘 + 눌림 영역 40×44.
+    /// isActive: 2열 배치에서 오른쪽 패널이 이 버튼의 보기를 보여 주는 중 (뒤에 상단 버튼 색 캡슐)
     private func navigationButton(systemImage: String, isActive: Bool = false, action: @escaping () -> Void) -> some View {
-        if isActive {
-            Button(action: action) {
-                Image(systemName: systemImage)
-                    .font(.system(.body, weight: .semibold))
-                    .foregroundStyle(panelStyle.background)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .frame(width: CircleIconLabel.visibleSize, height: CircleIconLabel.visibleSize)
-                    .background(panelStyle.text, in: Circle())
-                    .frame(width: MCSpace.minTap, height: MCSpace.minTap)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(.isSelected)
-        } else {
-            Button(action: action) {
-                CircleIconLabel(systemImage: systemImage)
-            }
+        Button(action: action) {
+            TopBarIconLabel(systemImage: systemImage, isActive: isActive)
         }
-    }
-
-    /// 상단 월 제목. 다른 해인데 한 줄("yyyy년 M월")이 안 들어가는 좁은 화면(아이폰 SE 등, 큰 글자)에서는
-    /// 연도를 작은 글자로 월 위에 올린다. 줄여서 "20…"처럼 잘리는 것을 막는다.
-    @ViewBuilder
-    private var monthTitleLabel: some View {
-        let date = viewModel.currentDate
-        if date.year == Date().year {
-            monthTitleText(monthTitle)
-        } else {
-            ViewThatFits(in: .horizontal) {
-                monthTitleText(monthTitle)
-                VStack(spacing: 0) {
-                    MCNumberedText("\(date.year)년", role: .caption)
-                        .foregroundStyle(panelStyle.label)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    monthTitleText("\(date.month)월")
-                }
-            }
-        }
-    }
-
-    private func monthTitleText(_ title: String) -> some View {
-        MCNumberedText(title, role: .title, numberSize: 22)
-            .foregroundStyle(panelStyle.text)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-    }
-
-    /// 올해면 "M월", 다른 해면 "yyyy년 M월"
-    private var monthTitle: String {
-        let date = viewModel.currentDate
-        if date.year == Date().year {
-            return "\(date.month)월"
-        }
-        return "\(date.year)년 \(date.month)월"
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private func jumpToToday() {

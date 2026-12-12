@@ -951,7 +951,7 @@ button.row.muted:disabled {
 .numberSample {
   display: block;
   margin-top: 2px;
-  font-family: var(--font);
+  font-family: var(--font-amount);
   font-size: 18px;
   font-weight: var(--font-weight-base);
   line-height: var(--lh-tight);
@@ -1378,6 +1378,7 @@ button.row.muted:disabled {
 }
 
 .headerPreviewMonth {
+  font-family: var(--font-amount);
   font-size: var(--fs-body);
   font-weight: 700;
 }
@@ -1389,6 +1390,7 @@ button.row.muted:disabled {
 }
 
 .headerPreviewNet {
+  font-family: var(--font-amount);
   font-size: 17px;
   font-weight: 500;
   color: var(--p-fg);
@@ -1668,7 +1670,9 @@ button.row.muted:disabled {
   display: none;
 }
 
+/* Block number (iOS HomeLayoutSettingsView.orderRow, mcNumberFont). */
 .orderIndex {
+  font-family: var(--font-amount);
   flex-shrink: 0;
   width: 20px;
   font-size: 15px;

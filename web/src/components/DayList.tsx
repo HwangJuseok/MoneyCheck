@@ -11,6 +11,7 @@ import {
   useTabSources,
 } from '../data/selectors'
 import styles from './DayList.module.css'
+import { NumberedText } from './NumberedText'
 import { TransactionRow } from './TransactionRow'
 
 function emptyText(emptyGroup: boolean, allHidden: boolean): string {
@@ -42,7 +43,7 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
             <div className={styles.titleRow}>
               <h2 className={styles.date}>
                 <span className="visually-hidden">선택한 날짜 </span>
-                {koreanDateAndWeekday(selectedDate)}
+                <NumberedText text={koreanDateAndWeekday(selectedDate)} />
               </h2>
               <span className={styles.count}>{items.length}건</span>
             </div>

@@ -1,5 +1,14 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { makeDate, type PaymentGroup, type PaymentSource } from '../../domain'
+import {
+  fromBackupJson,
+  makeDate,
+  toBackupJson,
+  type BackupSettings,
+  type PaymentGroup,
+  type PaymentSource,
+} from '../../domain'
 import { makeTx } from '../../domain/testUtils'
 import {
   backupContentsLine,
@@ -125,6 +134,82 @@ describe('settings helpers', () => {
         showYearlyTotal: true,
       }),
     ).toEqual({ fontStyle: 'system', calendarStartWeekday: 1, showYearlyTotal: true })
+  })
+
+  it('restores 첫 화면 구성 from an iOS backup settings block (BudgetViewModel.BackupSettings)', () => {
+    const empty = { transactions: [], categories: [], savingsAccounts: [], paymentSources: [], monthlyConfigs: [] }
+    const base = JSON.parse(toBackupJson(empty)) as Record<string, unknown>
+    const ios = {
+      theme: 'System',
+      notificationsEnabled: false,
+      notificationTime: '2026-12-01T12:00:00Z',
+      fontName: '시스템 폰트',
+      calendarStartWeekday: 1,
+      showYearlyTotal: false,
+      homeLayout: 'custom',
+      homeBlockOrder: 'calendar,dayList,summary',
+      homeShowIncome: false,
+      homeShowExpense: true,
+      homeShowMonthlyTotal: true,
+      homeShowBudgetBar: false,
+      homeShowSourceChips: false,
+      homeShowDayAmounts: true,
+      homeShowSpendCircles: false,
+      homeLastPreset: 'simple',
+    }
+    const parsed = fromBackupJson(JSON.stringify({ ...base, settings: ios }))
+    expect(parsed.settings).toMatchObject(ios)
+    expect(prefsFromBackupSettings(parsed.settings)).toMatchObject({
+      showYearlyTotal: false,
+      homeLayout: 'custom',
+      homeBlockOrder: ['calendar', 'dayList', 'summary'],
+      homeShowIncome: false,
+      homeShowExpense: true,
+      homeShowMonthlyTotal: true,
+      homeShowBudgetBar: false,
+      homeShowSourceChips: false,
+      homeShowDayAmounts: true,
+      homeShowSpendCircles: false,
+      homeLastPreset: 'simple',
+    })
+
+    // Older files (no home keys): this device keeps its own 첫 화면 구성.
+    const old = Object.fromEntries(Object.entries(ios).filter(([key]) => !key.startsWith('home'))) as unknown as BackupSettings
+    const oldPrefs = prefsFromBackupSettings(fromBackupJson(JSON.stringify({ ...base, settings: old })).settings)
+    expect(Object.keys(oldPrefs).filter((k) => k.startsWith('home'))).toEqual([])
+    expect(oldPrefs.showYearlyTotal).toBe(false)
+
+    // Unknown or wrongly typed values are ignored, each on its own.
+    const odd = fromBackupJson(
+      JSON.stringify({
+        ...base,
+        settings: {
+          ...old,
+          homeLayout: 'grid',
+          homeBlockOrder: 'summary,summary,calendar',
+          homeShowIncome: 'no',
+          homeShowExpense: 0,
+          homeShowBudgetBar: false,
+          homeLastPreset: 'custom',
+        },
+      }),
+    )
+    expect(odd.settings && 'homeShowIncome' in odd.settings).toBe(false)
+    expect(odd.settings && 'homeShowExpense' in odd.settings).toBe(false)
+    const oddPrefs = prefsFromBackupSettings(odd.settings)
+    expect(Object.keys(oddPrefs).filter((k) => k.startsWith('home'))).toEqual(['homeShowBudgetBar'])
+    expect(oddPrefs.homeShowBudgetBar).toBe(false)
+    for (const layout of ['summaryFirst', 'calendarFirst', 'weekly', 'custom'] as const) {
+      expect(prefsFromBackupSettings({ ...old, homeLayout: layout }).homeLayout).toBe(layout)
+    }
+  })
+
+  it('leaves device settings out of the web backup file', () => {
+    const source = readFileSync(new URL('./SettingsBackupGroup.tsx', import.meta.url), 'utf8')
+    const call = /toBackupJson\(\{[^}]*\}\)/.exec(source)?.[0] ?? ''
+    expect(call).toContain('transactions: s.transactions')
+    expect(call).not.toMatch(/(^|[^A-Za-z])settings\s*:/m)
+    expect(call).not.toMatch(/prefs/)
   })
 
   it('summarizes backup contents', () => {

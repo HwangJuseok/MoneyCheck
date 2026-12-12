@@ -242,8 +242,8 @@
   --shadow: var(--shadow-2);
 }
 
-/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. Numerals use the 숫자 글꼴 (--font-num) in front of
-   every style; see below. Built-in styles use only fonts already on the device. The four downloadable styles (Pretendard, 주아, 개구,
+/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. Number elements (amounts, dates, counts) use the
+   숫자 글꼴 through --font-amount; ordinary text uses --font; see below. Built-in styles use only fonts already on the device. The four downloadable styles (Pretendard, 주아, 개구,
    고운돋움) name an "MC …" family that data/fontLoader.ts adds to document.fonts after the first download;
    until then (or if it fails) the system stack below it shows. */
 :root {
@@ -253,9 +253,9 @@
     sans-serif;
   /* Stack used under a downloadable font while it loads (no Futura: numerals follow the chosen font). */
   --font-download-fallback: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
-  /* 숫자 글꼴 (data/numberFont.ts, <html data-num>): a family placed in front of every style. Its @font-face rules
-     (styles/numerals.css) cover only digits, signs and the Hangul units, so other text falls through to the
-     style's own stack (--font-text). Default: MoneyCheck Dongle. */
+  /* 숫자 글꼴 (data/numberFont.ts, <html data-num>): the family in front of --font-amount. Its @font-face rules
+     (styles/numerals.css) cover only digits, signs and the Hangul units 원 년 월 일 건 만 억, so other text falls
+     through to the style's own stack (--font-text). Default: MoneyCheck Dongle. */
   --font-num: 'MoneyCheck Dongle';
 }
 
@@ -281,17 +281,23 @@
   --font-num: 'MoneyCheck Follow Text';
 }
 
-/* Repeated on [data-font] so a preview element (settings 글자 스타일 rows) gets its own style, not the page's. */
+/* --font: ordinary text, the 글자 스타일 alone (no numeral font: its 원 년 월 일 건 만 억 would pop out of words
+   like "안내 문구만", and prose digits stay in the text face, as on iOS).
+   --font-amount: number elements only (amounts, day numbers, date headers, counts; iOS mcNumberFont /
+   MCMoneyText / MCNumberedText), the 숫자 글꼴 in front of the style. Mixed text such as "2026년 12월 12일 토요일"
+   goes through components/NumberedText.tsx, which gives only the number runs ("2026년", "12월", "12일") this stack.
+   Repeated on [data-font] so a preview element (settings 글자 스타일 rows) gets its own style, not the page's. */
 :root,
 [data-font] {
   --font-text: var(--font-base);
   --font-weight-base: 400;
-  --font: var(--font-num), var(--font-text);
+  --font: var(--font-text);
+  --font-amount: var(--font-num), var(--font-text);
 }
 
-/* A [data-num] element (settings 숫자 글꼴 samples) recomposes --font with its own numeral family. */
+/* A [data-num] element (settings 숫자 글꼴 samples) recomposes --font-amount with its own numeral family. */
 [data-num] {
-  --font: var(--font-num), var(--font-text);
+  --font-amount: var(--font-num), var(--font-text);
 }
 
 [data-font='serif'] {

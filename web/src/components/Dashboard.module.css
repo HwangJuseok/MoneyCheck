@@ -50,6 +50,7 @@
 
 .figureAmount {
   margin: 0;
+  font-family: var(--font-amount);
   font-size: var(--amount);
   font-weight: 500;
   line-height: 1.25;
@@ -133,7 +134,9 @@
   color: var(--p-fg);
 }
 
+/* The amount and its 원 in the 숫자 글꼴 (iOS DashboardView.budgetAmountText); the sentence stays text. */
 .budgetNumber {
+  font-family: var(--font-amount);
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

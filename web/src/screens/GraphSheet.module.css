@@ -146,6 +146,7 @@
 
 /* Two right-aligned numeric columns: "100%" fits 5ch, amounts get a fixed minimum. */
 .percent {
+  font-family: var(--font-amount);
   flex-shrink: 0;
   min-width: 5ch;
   text-align: right;
@@ -156,6 +157,7 @@
 }
 
 .amount {
+  font-family: var(--font-amount);
   flex-shrink: 0;
   min-width: 104px;
   text-align: right;

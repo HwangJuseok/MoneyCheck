@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { NumberedText } from './NumberedText'
 import styles from './PeriodNavigator.module.css'
 
 export interface PeriodNavigatorProps {
@@ -20,7 +21,7 @@ export function PeriodNavigator({ title, onPrev, onNext, prevLabel = '이전', n
         <ChevronLeft size={iconSize} strokeWidth={2} aria-hidden="true" />
       </button>
       <span className={styles.title} aria-live="polite">
-        {title}
+        <NumberedText text={title} />
       </span>
       <button type="button" className={styles.arrow} aria-label={nextLabel} onClick={onNext}>
         <ChevronRight size={iconSize} strokeWidth={2} aria-hidden="true" />

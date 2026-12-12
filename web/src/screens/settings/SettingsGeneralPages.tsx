@@ -156,7 +156,7 @@ export function SettingsNumberFontPage({ onBack }: PageProps) {
       <SettingsPageHeader title="숫자 글꼴" onBack={onBack} />
       <SettingsGroup
         title="글꼴 선택"
-        footer="숫자와 원·년·월·일 같은 단위 글자에 쓰여요. 숫자 글꼴에 없는 글자는 고른 글자 스타일로 보여요. 이 기기에만 저장돼요."
+        footer="금액과 날짜의 숫자, 그 바로 뒤의 원·년·월·일 같은 단위 글자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글자 스타일로 보여요. 이 기기에만 저장돼요."
       >
         <div role="radiogroup" aria-label="숫자 글꼴" style={{ display: 'contents' }}>
           {NUMBER_FONTS.map((f) => (

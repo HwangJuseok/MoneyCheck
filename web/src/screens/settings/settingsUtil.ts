@@ -2,6 +2,7 @@
 
 import {
   APP_THEMES,
+  BACKUP_HOME_FLAGS,
   budgetPeriod,
   daysInMonth,
   formatNumber,
@@ -17,6 +18,7 @@ import {
 } from '../../domain'
 import { paymentsEnabled } from '../../data/payments'
 import { isHeaderColor } from '../../data/headerColors'
+import { HOME_LAYOUTS, parseBlockOrder, parseHomePreset, type HomeLayout } from '../../data/homeLayout'
 import { parseNumberFont } from '../../data/numberFont'
 import { fontStyleFromIOS, type Prefs } from '../../data/prefs'
 
@@ -158,6 +160,18 @@ export function prefsFromBackupSettings(settings: BackupSettings | null): Partia
   if (isHeaderColor(settings.headerColor)) prefs.headerColor = settings.headerColor
   // 숫자 글꼴 (optional): present → restored, an unknown value becomes the default 동글 (as on iOS).
   if (typeof settings.numberFont === 'string') prefs.numberFont = parseNumberFont(settings.numberFont)
+  // 첫 화면 구성 (optional, iOS backups): each value present and valid is restored; a missing or unknown one leaves
+  // this device's choice alone. 연간 합계 is showYearlyTotal above. With 결제수단 칩 off, MainScreen clears the
+  // hidden source filter by itself (useClearFilterWithoutChips), as iOS does on restore.
+  if ((HOME_LAYOUTS as readonly string[]).includes(settings.homeLayout ?? '')) prefs.homeLayout = settings.homeLayout as HomeLayout
+  const order = parseBlockOrder(settings.homeBlockOrder)
+  if (order) prefs.homeBlockOrder = order
+  for (const key of BACKUP_HOME_FLAGS) {
+    const flag = settings[key]
+    if (typeof flag === 'boolean') prefs[key] = flag
+  }
+  const preset = parseHomePreset(settings.homeLastPreset)
+  if (preset) prefs.homeLastPreset = preset
   return prefs
 }
 

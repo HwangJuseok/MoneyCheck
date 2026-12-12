@@ -3,6 +3,7 @@ import { koreanDayHeader, koreanYearMonth, type Transaction } from '../domain'
 import { actions, useApp } from '../data/appStore'
 import { useAllTransactions, useCategoryResolver, usePaymentSourceMap } from '../data/selectors'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { NumberedText } from '../components/NumberedText'
 import { PeriodNavigator } from '../components/PeriodNavigator'
 import { SwipeActionRow } from '../components/SwipeActionRow'
 import { TransactionRow } from '../components/TransactionRow'
@@ -47,8 +48,12 @@ export function ListContent({ embedded = false }: ListContentProps) {
           {sections.map((section) => (
             <section key={section.key} className={styles.section} aria-label={koreanDayHeader(section.date)}>
               <h3 className={styles.sectionHeader}>
-                <span>{koreanDayHeader(section.date)}</span>
-                <span style={{ color: section.net >= 0 ? 'var(--income)' : 'var(--expense)' }}>{signedNet(section.net)}</span>
+                <span>
+                  <NumberedText text={koreanDayHeader(section.date)} />
+                </span>
+                <span className={styles.sectionNet} style={{ color: section.net >= 0 ? 'var(--income)' : 'var(--expense)' }}>
+                  {signedNet(section.net)}
+                </span>
               </h3>
               <ul className={styles.list}>
                 {section.transactions.map((tx) => {

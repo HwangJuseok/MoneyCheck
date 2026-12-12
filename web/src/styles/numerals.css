@@ -2,7 +2,9 @@
    public/fonts/numerals/OFL.txt) and are bundled for everyone (~8 KB WOFF each, TTF as a fallback).
    unicode-range is exactly the set the fonts cover (digits , . : + % / space K M, U+2212 and U+002D minus,
    원 년 월 일 건 만 억; numberFont.test.ts checks it against the font list), so any other character falls through
-   to the 글자 스타일 font. A face is fetched only when the page uses it; index.html preloads the selected one.
+   to the 글자 스타일 font. Only number elements use these families (styles/themes.css --font-amount); ordinary text
+   does not, so the same syllables in words ("안내 문구만", "토요일") stay in the text face.
+   A face is fetched only when the page uses it; index.html preloads the selected one.
    Weights: Regular 400, Bold 700 (600 and up pick Bold, as on iOS).
 
    "MoneyCheck Futura" is the system Futura limited to the same characters, so choosing Futura for numerals

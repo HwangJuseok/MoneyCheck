@@ -59,6 +59,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The day's net ("+12,000원") in the 숫자 글꼴; the date beside it goes through NumberedText. */
+.sectionNet {
+  font-family: var(--font-amount);
+}
+
 @media (hover: hover) and (pointer: fine) {
   /* Rows reserve room for the hover delete button (32 + gap 2); align the day total with the row amounts. */
   .sectionHeader {

@@ -6,8 +6,10 @@ import { Check } from 'lucide-react'
 import { formatNumber } from '../../domain'
 import { actions, useApp } from '../../data/appStore'
 import { HEADER_COLOR_LABELS, HEADER_COLORS, headerPalette, headerPanelVars, type HeaderColor } from '../../data/headerColors'
+import { NumberedText } from '../../components/NumberedText'
 import { useMonthSummary } from '../../components/useMonthSummary'
 import { budgetUsageText, monthTitle } from '../../components/uiText'
+import { WonAmount } from '../../components/WonAmount'
 import { useIsDarkScheme } from '../../hooks/useColorScheme'
 import styles from './Settings.module.css'
 
@@ -21,16 +23,21 @@ function HeaderPreview({ color, dark }: { color: HeaderColor; dark: boolean }) {
       <div className={styles.headerPreviewTop}>
         <span className={styles.headerPreviewMonth}>{monthTitle(currentDate)}</span>
         <span className={styles.headerPreviewSec}>
-          월간 합계 <b className={styles.headerPreviewNet}>{formatNumber(sum.monthlyNet)}</b>원
+          월간 합계{' '}
+          <b className={styles.headerPreviewNet}>
+            <WonAmount value={sum.monthlyNet} />
+          </b>
         </span>
       </div>
       <div className={styles.headerPreviewLine}>
         <b>
-          {status.budget <= 0
-            ? budgetUsageText(status, group?.name)
-            : over
-              ? `예산보다 ${formatNumber(-status.remaining)}원 더 썼어요`
-              : `남은 예산 ${formatNumber(status.remaining)}원`}
+          {status.budget <= 0 ? (
+            budgetUsageText(status, group?.name)
+          ) : (
+            <NumberedText
+              text={over ? `예산보다 ${formatNumber(-status.remaining)}원 더 썼어요` : `남은 예산 ${formatNumber(status.remaining)}원`}
+            />
+          )}
         </b>
         {status.budget > 0 && <span className={styles.headerPreviewSec}>{budgetUsageText(status, group?.name)}</span>}
       </div>

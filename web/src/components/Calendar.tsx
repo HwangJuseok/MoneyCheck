@@ -19,6 +19,7 @@ import { actions, useApp } from '../data/appStore'
 import { shiftWeek, weekAnchorDate, weekDates, weekRangeTitle } from '../data/homeLayout'
 import { useScopedTransactions } from '../data/selectors'
 import styles from './Calendar.module.css'
+import { NumberedText } from './NumberedText'
 import { dailySpendBasis, spendDotSize } from './spendDot'
 import { useMonthSummary } from './useMonthSummary'
 
@@ -142,7 +143,9 @@ export function Calendar({ showAmounts = true, showSpendCircles = true, weekly =
               <button type="button" className={styles.weekArrow} aria-label="이전 주" onClick={() => moveWeek(-1)}>
                 <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
               </button>
-              <span className={styles.weekTitle}>{weekRangeTitle(week)}</span>
+              <span className={styles.weekTitle}>
+                <NumberedText text={weekRangeTitle(week)} />
+              </span>
               <button type="button" className={styles.weekArrow} aria-label="다음 주" onClick={() => moveWeek(1)}>
                 <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" />
               </button>

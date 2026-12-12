@@ -53,8 +53,10 @@
   outline-offset: 0;
 }
 
+/* The month title ("12월", "2026년 12월") is all numeral-font characters (iOS MCNumberedText). */
 .title {
   display: inline-flex;
+  font-family: var(--font-amount);
   align-items: center;
   gap: 2px;
   min-width: 42px;

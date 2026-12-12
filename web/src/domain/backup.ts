@@ -30,7 +30,33 @@ export interface BackupSettings {
   headerColor?: string
   /** Optional 숫자 글꼴 ('dongle' | 'kongal' | 'malang' | 'sseukssak' | 'futura' | 'followText'); older files have none. */
   numberFont?: string
+  /**
+   * Optional 첫 화면 구성 (iOS BackupSettings, same names as the prefs; older files have none). homeLayout is
+   * 'summaryFirst' | 'calendarFirst' | 'weekly' | 'custom', homeBlockOrder "summary,calendar,dayList", homeLastPreset
+   * 'simple' | 'normal' | 'detailed' (absent when none was chosen). 연간 합계 is showYearlyTotal above.
+   */
+  homeLayout?: string
+  homeBlockOrder?: string
+  homeShowIncome?: boolean
+  homeShowExpense?: boolean
+  homeShowMonthlyTotal?: boolean
+  homeShowBudgetBar?: boolean
+  homeShowSourceChips?: boolean
+  homeShowDayAmounts?: boolean
+  homeShowSpendCircles?: boolean
+  homeLastPreset?: string
 }
+
+/** The optional 첫 화면 구성 switches of BackupSettings. */
+export const BACKUP_HOME_FLAGS = [
+  'homeShowIncome',
+  'homeShowExpense',
+  'homeShowMonthlyTotal',
+  'homeShowBudgetBar',
+  'homeShowSourceChips',
+  'homeShowDayAmounts',
+  'homeShowSpendCircles',
+] as const satisfies readonly (keyof BackupSettings)[]
 
 export interface BackupState {
   transactions: readonly Transaction[]
@@ -317,6 +343,13 @@ function parseSettings(value: unknown): BackupSettings | null {
   // Optional and passed through as text; prefsFromBackupSettings ignores values it does not know.
   if (typeof value.headerColor === 'string') settings.headerColor = value.headerColor
   if (typeof value.numberFont === 'string') settings.numberFont = value.numberFont
+  if (typeof value.homeLayout === 'string') settings.homeLayout = value.homeLayout
+  if (typeof value.homeBlockOrder === 'string') settings.homeBlockOrder = value.homeBlockOrder
+  for (const key of BACKUP_HOME_FLAGS) {
+    const flag = value[key]
+    if (typeof flag === 'boolean') settings[key] = flag
+  }
+  if (typeof value.homeLastPreset === 'string') settings.homeLastPreset = value.homeLastPreset
   return settings
 }
 

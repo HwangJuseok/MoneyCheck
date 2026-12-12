@@ -312,47 +312,171 @@ struct HomeScreenPreview: View {
     }
 }
 
-/// 미리보기용 위쪽 막대: 메인 화면 상단 바와 같은 모양(목록·그래프 / ‹ 12월 › / 검색·설정), 눌리지 않음
+/// 미리보기용 위쪽 막대: 메인 화면 상단 바와 같은 모양(‹ 12월 ⌄ › / 검색·그래프·목록·설정), 눌리지 않음
 struct HomePreviewTopBar: View {
     var viewModel: BudgetViewModel
-    @Environment(\.headerPanelStyle) private var panelStyle
 
     var body: some View {
-        let date = viewModel.currentDate
-        let title = date.year == Date().year ? "\(date.month)월" : "\(date.year)년 \(date.month)월"
         HStack(spacing: 0) {
-            HStack(spacing: MCSpace.xxs) {
-                CircleIconLabel(systemImage: "list.bullet")
-                CircleIconLabel(systemImage: "chart.bar.xaxis")
-            }
-            Spacer(minLength: 0)
             HStack(spacing: 0) {
-                Image(systemName: "chevron.left")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(panelStyle?.label ?? Theme.textSecondary)
-                    .frame(width: MCSpace.minTap, height: MCSpace.minTap)
-                HStack(spacing: 3) {
-                    MCNumberedText(title, role: .title, numberSize: 22)
-                        .foregroundStyle(panelStyle?.text ?? Theme.text)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(panelStyle?.text ?? Theme.text)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(panelStyle?.label ?? Theme.textSecondary)
-                    .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                TopBarMonthArrow(systemImage: "chevron.left")
+                TopBarMonthTitle(date: viewModel.currentDate)
+                TopBarMonthArrow(systemImage: "chevron.right")
             }
-            Spacer(minLength: 0)
-            HStack(spacing: MCSpace.xxs) {
-                CircleIconLabel(systemImage: "magnifyingglass")
-                CircleIconLabel(systemImage: "gearshape")
+            .layoutPriority(1)
+            Spacer(minLength: TopBarMetrics.minGap)
+            HStack(spacing: TopBarMetrics.iconSpacing) {
+                TopBarIconLabel(systemImage: "magnifyingglass")
+                TopBarIconLabel(systemImage: "chart.bar.xaxis")
+                TopBarIconLabel(systemImage: "list.bullet")
+                TopBarIconLabel(systemImage: "gearshape")
             }
+            .fixedSize()
         }
-        .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.leading, TopBarMetrics.leadingPadding)
+        .padding(.trailing, TopBarMetrics.trailingPadding)
         // 상태 표시줄 자리
         .padding(.top, 18)
         .padding(.bottom, MCSpace.xxs)
+    }
+}
+
+// MARK: - 상단 바 부품 (메인 화면과 첫 화면 구성 미리보기가 같이 쓴다)
+
+/// 상단 바 1안 "아이콘만": 왼쪽에 ‹ 12월 ⌄ ›, 오른쪽에 동그라미 없는 아이콘 4개(검색·그래프·목록·설정).
+enum TopBarMetrics {
+    /// 이전/다음 달 화살표 눌림 폭 (높이는 44)
+    static let arrowWidth: CGFloat = 32
+    /// 오른쪽 아이콘 눌림 폭 (높이는 44)
+    static let iconWidth: CGFloat = 40
+    static let iconSpacing: CGFloat = 4
+    /// 월 이동과 아이콘 묶음 사이 최소 간격
+    static let minGap: CGFloat = MCSpace.xs
+    /// 왼쪽 화살표 모양이 화면 여백(16) 근처에 오도록 눌림 영역 여유만큼 줄인다.
+    static let leadingPadding: CGFloat = MCSpace.screen - 8
+    /// 마지막 아이콘 모양이 화면 여백(16) 근처에 오도록 눌림 영역 여유만큼 줄인다.
+    static let trailingPadding: CGFloat = MCSpace.screen - 4
+}
+
+/// 상단 바 오른쪽 아이콘: 동그라미 없이 판 글자색 아이콘(22) + 눌림 영역 40×44.
+/// isActive(2열에서 오른쪽 패널이 이 보기를 보여 주는 중)면 뒤에 상단 버튼 색 캡슐을 옅게 깐다.
+struct TopBarIconLabel: View {
+    let systemImage: String
+    var isActive: Bool = false
+    @Environment(\.headerPanelStyle) private var panelStyle
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.title2.weight(.medium))
+            .foregroundStyle(panelStyle?.text ?? Theme.text)
+            // 눌림 폭이 고정이라 아이콘이 밖으로 커지지 않게 막는다.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(width: TopBarMetrics.iconWidth, height: MCSpace.minTap)
+            .background {
+                if isActive {
+                    Capsule()
+                        .fill(panelStyle?.button ?? Theme.control)
+                        .frame(height: 34)
+                }
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+/// 이전/다음 달 작은 화살표 모양 (눌림 영역 32×44). 버튼은 쓰는 쪽에서 감싼다.
+struct TopBarMonthArrow: View {
+    let systemImage: String
+    @Environment(\.headerPanelStyle) private var panelStyle
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(panelStyle?.label ?? Theme.textSecondary)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(width: TopBarMetrics.arrowWidth, height: MCSpace.minTap)
+            .contentShape(Rectangle())
+    }
+}
+
+/// 상단 월 제목 "12월 ⌄" (큰 글자 26, 아주 굵게, 숫자 글꼴). 버튼은 쓰는 쪽에서 감싼다.
+/// 다른 해("2025년 12월")이거나 화면이 좁으면(아이폰 SE, 큰 글자, 아이패드 좁은 왼쪽 열) 차례로
+/// 20으로 줄임 → (다른 해) 연도를 작은 글자로 월 위에 올림 → 장식 ⌄를 뺌. 줄여서 "20…"처럼 잘리지 않게 한다.
+struct TopBarMonthTitle: View {
+    let date: Date
+    @Environment(\.headerPanelStyle) private var panelStyle
+
+    static let largeSize: CGFloat = 26
+    static let compactSize: CGFloat = 20
+
+    /// 올해면 "M월", 다른 해면 "yyyy년 M월"
+    static func title(for date: Date) -> String {
+        date.year == Date().year ? "\(date.month)월" : "\(date.year)년 \(date.month)월"
+    }
+
+    var body: some View {
+        let isOtherYear = date.year != Date().year
+        let full = Self.title(for: date)
+        Group {
+            if isOtherYear {
+                ViewThatFits(in: .horizontal) {
+                    oneLine(full, size: Self.largeSize, showsChevron: true)
+                    oneLine(full, size: Self.compactSize, showsChevron: true)
+                    stacked(showsChevron: true)
+                    stacked(showsChevron: false)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    oneLine(full, size: Self.largeSize, showsChevron: true)
+                    oneLine(full, size: Self.compactSize, showsChevron: true)
+                    oneLine(full, size: Self.compactSize, showsChevron: false)
+                }
+            }
+        }
+        // 상단 바는 시스템 내비게이션 바처럼 접근성 1단계까지만 커진다(좁은 화면에서 잘림 방지).
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 2)
+        .frame(minWidth: 42, minHeight: MCSpace.minTap)
+        .contentShape(Rectangle())
+    }
+
+    private func oneLine(_ title: String, size: CGFloat, showsChevron: Bool) -> some View {
+        HStack(spacing: 3) {
+            titleText(title, size: size)
+            if showsChevron {
+                chevron
+            }
+        }
+    }
+
+    private func stacked(showsChevron: Bool) -> some View {
+        HStack(spacing: 3) {
+            VStack(alignment: .leading, spacing: 0) {
+                MCNumberedText("\(date.year)년", role: .caption)
+                    .foregroundStyle(panelStyle?.label ?? Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                titleText("\(date.month)월", size: 22)
+            }
+            if showsChevron {
+                chevron
+            }
+        }
+    }
+
+    private func titleText(_ title: String, size: CGFloat) -> some View {
+        MCNumberedText(title, role: .title, numberSize: size, numberWeight: .heavy)
+            .foregroundStyle(panelStyle?.text ?? Theme.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
+    /// 누르면 연·월 팝업이 뜬다는 장식 표시 (읽어 주지 않음)
+    private var chevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(panelStyle?.text ?? Theme.text)
+            // 장식이라 큰 글자에서 제목 자리를 뺏지 않게 키우는 한도를 둔다
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityHidden(true)
     }
 }

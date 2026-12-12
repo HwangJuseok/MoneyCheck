@@ -36,7 +36,9 @@
   color: var(--text-secondary);
 }
 
+/* The total in the middle ("1,234,000원"), in the 숫자 글꼴. */
 .value {
+  font-family: var(--font-amount);
   font-size: var(--fs-heading);
   font-weight: 600;
   line-height: var(--lh-tight);

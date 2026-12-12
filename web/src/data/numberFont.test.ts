@@ -12,6 +12,8 @@ import {
   NUMERAL_FONT_CHARACTERS,
   numberFontFamily,
   numberFontFiles,
+  NUMERAL_UNITS,
+  numberRuns,
   numeralUnicodeRange,
   parseNumberFont,
 } from './numberFont'
@@ -183,10 +185,16 @@ describe('numeral font coverage (unicode-range)', () => {
     }
   })
 
-  it('puts the chosen numeral family in front of every 글자 스타일 (styles/themes.css)', () => {
+  it('puts the chosen numeral family in front of the style only for number elements (styles/themes.css)', () => {
     const css = read('src/styles/themes.css')
     expect(css).toContain("--font-num: 'MoneyCheck Dongle';")
-    expect(css).toContain('--font: var(--font-num), var(--font-text);')
+    // Ordinary text: the 글자 스타일 alone, so 만 in "안내 문구만" or 일 in "토요일" never take the numeral font.
+    expect(css).toContain('--font: var(--font-text);')
+    expect(css).not.toMatch(/--font:[^;]*--font-num/)
+    // Number elements: the numeral family first, recomposed on [data-font] previews and [data-num] samples.
+    expect(css).toContain(':root,\n[data-font] {\n  --font-text: var(--font-base);')
+    expect(css.split('--font-amount: var(--font-num), var(--font-text);')).toHaveLength(3)
+    expect(css).toContain('[data-num] {\n  --font-amount: var(--font-num), var(--font-text);\n}')
     for (const font of ['kongal', 'malang', 'sseukssak'] as const) {
       expect(css).toContain(`[data-num='${font}'] {\n  --font-num: '${numberFontFamily(font)}';`)
     }
@@ -195,5 +203,75 @@ describe('numeral font coverage (unicode-range)', () => {
     const follow = /\[data-num='followText'\] {\n {2}--font-num: '([^']+)';/.exec(css)?.[1]
     expect(follow).toBeTruthy()
     expect(read('src/styles/numerals.css')).not.toContain(`'${follow}'`)
+    // The page itself uses the text stack.
+    expect(read('src/index.css')).toMatch(/body {[^}]*font-family: var\(--font\);/)
+  })
+
+  it('gives --font-amount to the number elements (iOS mcNumberFont / MCMoneyText / MCNumberedText places)', () => {
+    const rule = (file: string, selector: string) => {
+      const css = read(file)
+      const at = css.indexOf(`\n${selector} {`)
+      expect(at, `${file} ${selector}`).toBeGreaterThanOrEqual(0)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const numberRules: [string, string][] = [
+      ['src/components/Dashboard.module.css', '.figureAmount'], // 수입 / 지출 / 월간·연간 합계
+      ['src/components/Dashboard.module.css', '.budgetNumber'], // "31,750원" in 남은 예산 / 예산보다 … 더 썼어요
+      ['src/components/Calendar.module.css', '.day'], // day numbers
+      ['src/components/Calendar.module.css', '.amounts'], // day amounts (+12.5K / -3K)
+      ['src/components/TransactionRow.module.css', '.amount'], // list amounts
+      ['src/components/TransactionRow.module.css', '.date'], // "9/17"
+      ['src/components/DayList.module.css', '.count'], // "3건"
+      ['src/components/TopBar.module.css', '.title'], // "12월", "2026년 12월"
+      ['src/components/DonutChart.module.css', '.value'], // graph total
+      ['src/screens/GraphSheet.module.css', '.percent'],
+      ['src/screens/GraphSheet.module.css', '.amount'],
+      ['src/screens/ListSheet.module.css', '.sectionNet'], // day net in the month list
+      ['src/screens/settings/Settings.module.css', '.numberSample'], // 숫자 글꼴 sample rows
+      ['src/screens/settings/Settings.module.css', '.orderIndex'], // 첫 화면 구성 block numbers
+      ['src/screens/settings/Settings.module.css', '.headerPreviewMonth'], // 상단 색상 preview
+      ['src/screens/settings/Settings.module.css', '.headerPreviewNet'],
+      ['src/components/NumberedText.module.css', '.num'], // number runs of mixed text
+    ]
+    for (const [file, selector] of numberRules) {
+      expect(rule(file, selector), `${file} ${selector}`).toContain('font-family: var(--font-amount);')
+    }
+    // The 글자 스타일 preview rows stay on the text stack.
+    expect(rule('src/screens/settings/Settings.module.css', '.previewSentence')).toContain('font-family: var(--font);')
+    expect(rule('src/screens/settings/Settings.module.css', '.fontLabel')).toContain('font-family: var(--font);')
+  })
+})
+
+describe('number runs (iOS MCNumberedText.runs, includeUnits)', () => {
+  const numbers = (text: string) => numberRuns(text).filter((r) => r.isNumber).map((r) => r.text)
+
+  it('takes the units right after a number, not the same syllables inside words', () => {
+    expect(numbers('2026년 12월 12일 토요일')).toEqual(['2026년', '12월', '12일'])
+    expect(numberRuns('2026년 12월 12일 토요일').at(-1)).toEqual({ text: ' 토요일', isNumber: false })
+    expect(numbers('남은 예산 31,750원')).toEqual(['31,750원'])
+    expect(numbers('예산보다 150,000원 더 썼어요')).toEqual(['150,000원'])
+    expect(numbers('3건')).toEqual(['3건'])
+    expect(numbers('12월 6일 – 12월 12일')).toEqual(['12월', '6일', '12월', '12일'])
+    expect(numbers('9월 17일 (목)')).toEqual(['9월', '17일'])
+    expect(numbers('1억 2천만')).toEqual(['1억', '2'])
+    expect(numbers('+12,000원')).toEqual(['+12,000원'])
+    expect(numbers('\u221293.5K')).toEqual(['\u221293.5'])
+  })
+
+  it('leaves prose without numbers alone', () => {
+    for (const text of ['예산을 정하지 않은 달에는 안내 문구만 보여요', '커지는 원', '월간 합계', '일요일', '만원']) {
+      expect(numberRuns(text)).toEqual([{ text, isNumber: false }])
+    }
+    expect(numberRuns('')).toEqual([])
+  })
+
+  it('keeps every character, in order', () => {
+    const text = '2026년 12월 12일 토요일 · 1억원 · 50% · 10:30'
+    expect(numberRuns(text).map((r) => r.text).join('')).toBe(text)
+  })
+
+  it('uses the numeral fonts\' Hangul units', () => {
+    expect([...NUMERAL_UNITS].every((c) => NUMERAL_FONT_CHARACTERS.includes(c))).toBe(true)
+    expect([...NUMERAL_FONT_CHARACTERS].filter((c) => /[가-힣]/.test(c)).sort()).toEqual([...NUMERAL_UNITS].sort())
   })
 })

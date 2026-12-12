@@ -3,8 +3,11 @@
 // The four MoneyCheck numeral fonts (Dongle, Kongal, Malang, Sseukssak) were made for this app (SIL OFL 1.1,
 // public/fonts/numerals/OFL.txt). Each is ~8 KB as WOFF and is bundled for everyone: styles/numerals.css
 // declares them with a unicode-range of exactly the code points they cover, so every other character falls
-// through to the 글자 스타일 font. styles/themes.css puts the chosen family in front of every style
-// (--font-num, selected by <html data-num>). index.html preloads only the selected font's files.
+// through to the 글자 스타일 font. styles/themes.css puts the chosen family (--font-num, selected by <html data-num>)
+// in front of the style only in --font-amount, which number elements use (amounts, day numbers, date headers,
+// counts; iOS mcNumberFont / MCMoneyText / MCNumberedText). Ordinary text (--font) never uses it, so 만 in
+// "안내 문구만" stays in the text face. Mixed text goes through numberRuns / components/NumberedText.tsx.
+// index.html preloads only the selected font's files.
 
 export const NUMBER_FONTS = ['dongle', 'kongal', 'malang', 'sseukssak', 'futura', 'followText'] as const
 export type NumberFont = (typeof NUMBER_FONTS)[number]
@@ -78,4 +81,31 @@ export function numeralUnicodeRange(): string {
     i = j
   }
   return ranges.join(', ')
+}
+
+/** Hangul units drawn in the numeral font when they directly follow a number (iOS NumberFontChoice.coveredHangul). */
+export const NUMERAL_UNITS = '원년월일건만억'
+
+/** A piece of mixed text: a number run (numeral font) or other text (글자 스타일). */
+export interface NumberRun {
+  text: string
+  isNumber: boolean
+}
+
+/**
+ * Splits mixed text into number runs and the rest (iOS MCNumberedText.runs with includeUnits): a number run is
+ * ASCII digits and , . % + - / : (and U+2212 minus), plus any of 원 년 월 일 건 만 억 right after it. So
+ * "2026년 12월 12일 토요일" → "2026년" " " "12월" " " "12일" " 토요일": the 일 of 토요일 stays text. With Futura or
+ * 글자 스타일 따라가기 the units simply fall through to the text font (they are not in those fonts).
+ */
+export function numberRuns(text: string): NumberRun[] {
+  const runs: NumberRun[] = []
+  for (const character of text) {
+    let isNumber = /[0-9,.%+\-/:\u2212]/.test(character)
+    if (!isNumber && NUMERAL_UNITS.includes(character) && runs.at(-1)?.isNumber === true) isNumber = true
+    const last = runs.at(-1)
+    if (last && last.isNumber === isNumber) last.text += character
+    else runs.push({ text: character, isNumber })
+  }
+  return runs
 }

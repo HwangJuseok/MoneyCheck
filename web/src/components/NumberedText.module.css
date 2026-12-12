@@ -1,0 +1,4 @@
+/* A number run inside mixed text: the 숫자 글꼴 in front of the 글자 스타일 (styles/themes.css --font-amount). */
+.num {
+  font-family: var(--font-amount);
+}

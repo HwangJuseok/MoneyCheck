@@ -98,11 +98,11 @@ export function Dashboard({ visibility, detached }: DashboardProps = {}) {
                   {overText ? (
                     <>
                       <CircleAlert className={styles.warnIcon} size={16} strokeWidth={2.4} aria-hidden="true" />
-                      예산보다 <span className={styles.budgetNumber}>{formatNumber(-status.remaining)}</span>원 더 썼어요
+                      예산보다 <span className={styles.budgetNumber}>{formatNumber(-status.remaining)}원</span> 더 썼어요
                     </>
                   ) : (
                     <>
-                      남은 예산 <span className={styles.budgetNumber}>{formatNumber(status.remaining)}</span>원
+                      남은 예산 <span className={styles.budgetNumber}>{formatNumber(status.remaining)}원</span>
                     </>
                   )}
                 </strong>
