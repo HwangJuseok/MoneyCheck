@@ -16,9 +16,17 @@ public struct GraphView: View {
 
     @State private var selectedPeriod: GraphPeriod = .monthly
     @State private var isIncomeMode: Bool = false
+    /// 2열 배치(iPad)의 오른쪽 패널 안에 넣을 때: 시트 틀(내비게이션·뒤로 버튼) 없이 패널 바탕(paper-fresh) 위에 그린다.
+    private let isEmbedded: Bool
 
-    public init(viewModel: BudgetViewModel) {
+    public init(viewModel: BudgetViewModel, embedded: Bool = false) {
         self.viewModel = viewModel
+        self.isEmbedded = embedded
+    }
+
+    /// 시트에서는 바탕(paper), 패널 안에서는 패널 면(paper-fresh)
+    private var pageBackground: Color {
+        isEmbedded ? Theme.surface : Theme.background
     }
 
     struct CategorySummary: Identifiable {
@@ -87,18 +95,30 @@ public struct GraphView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.background.ignoresSafeArea()
+        if isEmbedded {
+            VStack(spacing: 0) {
+                embeddedControls
+                periodNavigatorHeader
 
-                VStack(spacing: 0) {
-                    reportHeader
-                    modePicker
-                    periodNavigatorHeader
+                ScrollView {
+                    reportContent
+                        .padding(.vertical)
+                }
+            }
+        } else {
+            NavigationStack {
+                ZStack {
+                    Theme.background.ignoresSafeArea()
 
-                    ScrollView {
-                        reportContent
-                            .padding(.vertical)
+                    VStack(spacing: 0) {
+                        reportHeader
+                        modePicker
+                        periodNavigatorHeader
+
+                        ScrollView {
+                            reportContent
+                                .padding(.vertical)
+                        }
                     }
                 }
             }
@@ -247,31 +267,51 @@ public struct GraphView: View {
 
             Spacer()
 
-            Menu {
-                Picker("기간 설정", selection: $selectedPeriod) {
-                    ForEach(GraphPeriod.allCases) { period in
-                        Text(period.rawValue).tag(period)
-                    }
-                }
-            } label: {
-                HStack(spacing: MCSpace.xxs) {
-                    Text(selectedPeriod.rawValue)
-                        .mcFont(.label)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                }
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, MCSpace.sm)
-                .frame(minHeight: 34)
-                .background(Theme.control, in: Capsule())
-                .frame(minHeight: MCSpace.minTap)
-                .contentShape(Rectangle())
-            }
+            periodMenu
         }
         // 보이는 원의 왼쪽 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
         .padding(.leading, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
         .padding(.trailing, MCSpace.screen)
         .padding(.top, MCSpace.xs)
+    }
+
+    /// 패널 안(시트 틀 없음): 수입/지출 선택과 기간 메뉴를 한 줄에 (웹 GraphContent embedded와 같은 배치)
+    private var embeddedControls: some View {
+        HStack(spacing: MCSpace.sm) {
+            Picker("수입 지출 선택", selection: $isIncomeMode) {
+                Text("지출").tag(false)
+                Text("수입").tag(true)
+            }
+            .pickerStyle(.segmented)
+
+            periodMenu
+        }
+        .padding(.horizontal, MCSpace.md)
+        .padding(.top, MCSpace.xs)
+    }
+
+    /// 기간 메뉴 (주간·월간·년간)
+    private var periodMenu: some View {
+        Menu {
+            Picker("기간 설정", selection: $selectedPeriod) {
+                ForEach(GraphPeriod.allCases) { period in
+                    Text(period.rawValue).tag(period)
+                }
+            }
+        } label: {
+            HStack(spacing: MCSpace.xxs) {
+                Text(selectedPeriod.rawValue)
+                    .mcFont(.label)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, MCSpace.sm)
+            .frame(minHeight: 34)
+            .background(Theme.control, in: Capsule())
+            .frame(minHeight: MCSpace.minTap)
+            .contentShape(Rectangle())
+        }
     }
 
     private var modePicker: some View {
@@ -307,7 +347,7 @@ public struct GraphView: View {
         }
         .padding(.horizontal, MCSpace.xs)
         .padding(.top, MCSpace.xs)
-        .background(Theme.background)
+        .background(pageBackground)
     }
 
     /// 이전/다음 기간 화살표: 눌림 영역 44

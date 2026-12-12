@@ -882,10 +882,12 @@ struct SavingsManagementView: View {
 
     var body: some View {
         List {
-            totalSection
+            // 장부처럼: 계좌 행들 → 합계 겹줄 → "총 자산" 행을 한 카드 안에
             Section {
                 ForEach(accounts) { account in
                     accountRow(account)
+                        // 마지막 계좌 아래는 목록 구분선 대신 합계 겹줄이 선을 맡는다.
+                        .listRowSeparator(account.id == accounts.last?.id ? .hidden : .automatic, edges: .bottom)
                 }
                 .onDelete { offsets in
                     let list = accounts
@@ -894,6 +896,7 @@ struct SavingsManagementView: View {
                         viewModel.deleteSavingsAccount(account)
                     }
                 }
+                totalRow
             } header: {
                 Text("계좌 목록")
             } footer: {
@@ -914,30 +917,33 @@ struct SavingsManagementView: View {
         .sheet(item: $editingAccount) { account in SavingsEditorView(viewModel: viewModel, account: account) }
     }
 
-    /// 저축 합계: 장부 합계 겹줄 위에 "총 자산" + 합계 금액(고정폭 숫자, 오른쪽 정렬)
-    private var totalSection: some View {
-        Section {
-            VStack(spacing: MCSpace.sm) {
+    /// 저축 합계 행: 계좌 행 아래 장부 합계 겹줄 + "총 자산" + 합계 금액(고정폭 숫자, 오른쪽 정렬).
+    /// 계좌가 없으면 겹줄 위에 더할 행이 없으므로 겹줄을 그리지 않는다.
+    private var totalRow: some View {
+        VStack(spacing: MCSpace.sm) {
+            if !accounts.isEmpty {
                 LedgerTotalRule()
-                HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
-                    Text("총 자산")
-                        .mcFont(.heading)
-                        .foregroundStyle(SettingsTheme.text)
-                        .lineLimit(1)
-                        .fixedSize()
-                    Spacer(minLength: 0)
-                    Text("\(Int(total).formatted())원")
-                        .monospacedDigit()
-                        .mcFont(.title)
-                        .foregroundStyle(SettingsTheme.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .accessibilityElement(children: .combine)
             }
-            .padding(.vertical, MCSpace.xs)
-            .listRowBackground(SettingsTheme.surface)
+            HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
+                Text("총 자산")
+                    .mcFont(.heading)
+                    .foregroundStyle(SettingsTheme.text)
+                    .lineLimit(1)
+                    .fixedSize()
+                Spacer(minLength: 0)
+                Text("\(Int(total).formatted())원")
+                    .monospacedDigit()
+                    .mcFont(.title)
+                    .foregroundStyle(SettingsTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .accessibilityElement(children: .combine)
         }
+        .padding(.vertical, MCSpace.xxs)
+        .listRowBackground(SettingsTheme.surface)
+        // 합계 행 위에는 목록 구분선을 긋지 않는다(겹줄이 대신한다).
+        .listRowSeparator(.hidden, edges: .top)
     }
 
     private func accountRow(_ account: SavingsAccount) -> some View {

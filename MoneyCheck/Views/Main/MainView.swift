@@ -6,6 +6,8 @@ public struct MainView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(AuthService.self) private var auth
     @Environment(SyncService.self) private var sync
+    /// iPad처럼 가로가 넓으면(.regular) 2열 배치. 기기 모델이 아니라 크기 등급으로만 고른다.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var isShowingAddTransaction = false
     @State private var isShowingOCRImport = false
@@ -16,6 +18,8 @@ public struct MainView: View {
     @State private var isShowingGroupManagement = false
     @State private var isShowingMonthPicker = false
     @State private var transactionToEdit: Transaction?
+    /// 2열 배치에서 오른쪽 패널이 보여 주는 것 (웹 RightPanel의 rightTab)
+    @State private var panelTab: MainPanelTab = .day
 
     public init(viewModel: BudgetViewModel) {
         self.viewModel = viewModel
@@ -27,30 +31,24 @@ public struct MainView: View {
                 Color.appBackground
                     .ignoresSafeArea()
 
-                // 화면 전체가 스크롤됩니다. 작은 아이폰(SE 등)에서 달력 아래 내역 목록이 높이 0으로 눌려
-                // 보이지 않던 문제를 막습니다. 내용이 화면에 다 들어가면 스크롤(바운스)하지 않습니다.
-                ScrollView(.vertical) {
-                    VStack(spacing: 8) {
-                        topAppBar
-                        DashboardView(viewModel: viewModel)
-                        if !viewModel.paymentGroups.isEmpty {
-                            GroupTabBar(viewModel: viewModel) {
-                                isShowingGroupManagement = true
-                            }
+                if isRegularWidth {
+                    regularLayout
+                } else {
+                    // 화면 전체가 스크롤됩니다. 작은 아이폰(SE 등)에서 달력 아래 내역 목록이 높이 0으로 눌려
+                    // 보이지 않던 문제를 막습니다. 내용이 화면에 다 들어가면 스크롤(바운스)하지 않습니다.
+                    ScrollView(.vertical) {
+                        VStack(spacing: 8) {
+                            mainColumnContent
+                            selectedDateTransactions
                         }
-                        if showsFilterBar {
-                            PaymentSourceFilterBar(viewModel: viewModel)
-                        }
-                        CustomCalendarView(viewModel: viewModel)
-                        selectedDateTransactions
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        // 떠 있는 버튼(높이 56 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
+                        .padding(.bottom, 88)
                     }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    // 떠 있는 버튼(높이 56 + 아래 여백 14)이 마지막 내역을 가리지 않게 합니다.
-                    .padding(.bottom, 88)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+                    .scrollBounceBehavior(.basedOnSize)
 
-                floatingActions
+                    floatingActions
+                }
             }
             .sheet(isPresented: $isShowingAddTransaction) {
                 TransactionFormView(viewModel: viewModel)
@@ -84,14 +82,128 @@ public struct MainView: View {
         .id(themeManager.theme)
     }
 
+    /// 왼쪽(또는 한 열) 기둥: 상단 바, 요약, 그룹 탭, 분류 칩, 달력
+    @ViewBuilder
+    private var mainColumnContent: some View {
+        topAppBar
+        DashboardView(viewModel: viewModel)
+        if !viewModel.paymentGroups.isEmpty {
+            GroupTabBar(viewModel: viewModel) {
+                isShowingGroupManagement = true
+            }
+        }
+        if showsFilterBar {
+            PaymentSourceFilterBar(viewModel: viewModel)
+        }
+        CustomCalendarView(viewModel: viewModel)
+    }
+
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
+    }
+
+    // MARK: - 2열 배치 (가로 .regular, 웹 데스크톱 배치와 같은 구조)
+
+    /// 왼쪽 열(최대 560, 따로 스크롤) + 오른쪽 패널(나머지 폭). 떠 있는 버튼은 패널 오른쪽 아래.
+    private var regularLayout: some View {
+        HStack(alignment: .top, spacing: MCSpace.md) {
+            ScrollView(.vertical) {
+                VStack(spacing: 8) {
+                    mainColumnContent
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
+                .padding(.bottom, MCSpace.xl)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(minWidth: Self.leftColumnMinWidth, maxWidth: Self.leftColumnMaxWidth)
+            // 왼쪽 열이 먼저 폭을 가져가고(최대 560), 패널이 나머지를 채운다.
+            .layoutPriority(1)
+
+            sidePanel
+                .frame(minWidth: Self.panelMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .bottomTrailing) {
+                    floatingActions
+                }
+                // 상단 바의 원(위 여백 6 + 눌림 영역 여유 2)과 패널 위쪽을 맞춘다.
+                .padding(.top, 8)
+                .padding(.bottom, MCSpace.md)
+        }
+        .padding(.leading, MCSpace.xs)
+        .padding(.trailing, MCSpace.xl)
+        .frame(maxWidth: Self.regularMaxWidth)
+        .frame(maxWidth: .infinity)
+    }
+
+    private static let leftColumnMinWidth: CGFloat = 320
+    private static let leftColumnMaxWidth: CGFloat = 560
+    private static let panelMinWidth: CGFloat = 300
+    private static let regularMaxWidth: CGFloat = 1320
+
+    /// 오른쪽 패널: paper-fresh + 1pt rule, 반경 20, 그림자 없음. 위에 보기 전환(선택한 날 / 월 목록 / 그래프).
+    private var sidePanel: some View {
+        let shape = RoundedRectangle(cornerRadius: MCRadius.lg, style: .continuous)
+        return VStack(spacing: 0) {
+            Picker("패널 보기", selection: $panelTab) {
+                ForEach(MainPanelTab.allCases) { tab in
+                    Text(tab.title).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, MCSpace.md)
+            .padding(.top, MCSpace.md)
+            .padding(.bottom, MCSpace.xxs)
+
+            panelContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .background(Theme.surface, in: shape)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.rule, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("상세 패널")
+    }
+
+    @ViewBuilder
+    private var panelContent: some View {
+        switch panelTab {
+        case .day:
+            ScrollView(.vertical) {
+                selectedDateTransactions
+                    // 떠 있는 버튼이 마지막 내역을 가리지 않게 합니다.
+                    .padding(.bottom, Self.panelBottomInset)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        case .month:
+            ListView(viewModel: viewModel, embedded: true)
+                .contentMargins(.bottom, Self.panelBottomInset, for: .scrollContent)
+        case .graph:
+            GraphView(viewModel: viewModel, embedded: true)
+                .contentMargins(.bottom, Self.panelBottomInset, for: .scrollContent)
+        }
+    }
+
+    /// 패널 안 스크롤 끝 여백: 떠 있는 버튼(56 + 아래 14) + 여유
+    private static let panelBottomInset: CGFloat = 88
+
+    // MARK: - 상단 바
+
     private var topAppBar: some View {
         HStack(spacing: 0) {
             HStack(spacing: MCSpace.xxs) {
-                navigationButton(systemImage: "list.bullet") {
-                    isShowingList = true
+                // 한 열(아이폰)에서는 시트, 2열에서는 오른쪽 패널 보기를 바꾼다(웹 TopBar의 listActive/graphActive).
+                navigationButton(systemImage: "list.bullet", isActive: isRegularWidth && panelTab == .month) {
+                    if isRegularWidth {
+                        panelTab = .month
+                    } else {
+                        isShowingList = true
+                    }
                 }
-                navigationButton(systemImage: "chart.bar.xaxis") {
-                    isShowingGraph = true
+                navigationButton(systemImage: "chart.bar.xaxis", isActive: isRegularWidth && panelTab == .graph) {
+                    if isRegularWidth {
+                        panelTab = .graph
+                    } else {
+                        isShowingGraph = true
+                    }
                 }
             }
 
@@ -327,10 +439,26 @@ public struct MainView: View {
             .sorted { $0.date < $1.date }
     }
 
-    /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44
-    private func navigationButton(systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            CircleIconLabel(systemImage: systemImage)
+    /// 상단 원형 버튼: 보이는 원 40 + 눌림 영역 44.
+    /// isActive: 2열 배치에서 오른쪽 패널이 이 버튼의 보기를 보여 주는 중 (강조색 채움 + on-accent 아이콘)
+    @ViewBuilder
+    private func navigationButton(systemImage: String, isActive: Bool = false, action: @escaping () -> Void) -> some View {
+        if isActive {
+            Button(action: action) {
+                Image(systemName: systemImage)
+                    .font(.system(.body, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: CircleIconLabel.visibleSize, height: CircleIconLabel.visibleSize)
+                    .background(Theme.accent, in: Circle())
+                    .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(.isSelected)
+        } else {
+            Button(action: action) {
+                CircleIconLabel(systemImage: systemImage)
+            }
         }
     }
 
@@ -364,6 +492,23 @@ public struct MainView: View {
             withMCAnimation(.state) {
                 viewModel.currentDate = newDate
             }
+        }
+    }
+}
+
+/// 2열 배치 오른쪽 패널의 보기 (웹 RightPanel의 TABS와 같은 문구)
+enum MainPanelTab: String, CaseIterable, Identifiable {
+    case day
+    case month
+    case graph
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .day: return "선택한 날"
+        case .month: return "월 목록"
+        case .graph: return "그래프"
         }
     }
 }

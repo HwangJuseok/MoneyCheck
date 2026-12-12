@@ -5,9 +5,17 @@ public struct ListView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var viewModel: BudgetViewModel
     @State private var transactionToEdit: Transaction?
+    /// 2열 배치(iPad)의 오른쪽 패널 안에 넣을 때: 시트 틀(내비게이션·뒤로 버튼) 없이 패널 바탕(paper-fresh) 위에 그린다.
+    private let isEmbedded: Bool
 
-    public init(viewModel: BudgetViewModel) {
+    public init(viewModel: BudgetViewModel, embedded: Bool = false) {
         self.viewModel = viewModel
+        self.isEmbedded = embedded
+    }
+
+    /// 시트에서는 바탕(paper), 패널 안에서는 패널 면(paper-fresh)
+    private var pageBackground: Color {
+        isEmbedded ? Theme.surface : Theme.background
     }
 
     /// 하루 단위로 묶은 내역
@@ -31,17 +39,27 @@ public struct ListView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.background.ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    monthSelectorHeader
-                    listContent
-                }
+        if isEmbedded {
+            VStack(spacing: 0) {
+                monthSelectorHeader
+                listContent
             }
             .sheet(item: $transactionToEdit) { transaction in
                 TransactionFormView(viewModel: viewModel, transactionToEdit: transaction)
+            }
+        } else {
+            NavigationStack {
+                ZStack {
+                    Theme.background.ignoresSafeArea()
+
+                    VStack(spacing: 0) {
+                        monthSelectorHeader
+                        listContent
+                    }
+                }
+                .sheet(item: $transactionToEdit) { transaction in
+                    TransactionFormView(viewModel: viewModel, transactionToEdit: transaction)
+                }
             }
         }
     }
@@ -67,7 +85,7 @@ public struct ListView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .background(pageBackground)
             .listStyle(.plain)
         }
     }
@@ -79,7 +97,7 @@ public struct ListView: View {
             TransactionListRow(transaction: transaction, viewModel: viewModel)
         }
         .buttonStyle(.plain)
-        .listRowBackground(Theme.background)
+        .listRowBackground(pageBackground)
         .listRowSeparatorTint(Theme.rule)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
@@ -116,7 +134,7 @@ public struct ListView: View {
                 .frame(height: 1)
                 .accessibilityHidden(true)
         }
-        .background(Theme.background)
+        .background(pageBackground)
     }
 
     private func signedAmountString(_ value: Double) -> String {
@@ -124,11 +142,14 @@ public struct ListView: View {
         return "\(sign)\(Int(abs(value)).formatted())원"
     }
 
-    /// 뒤로 버튼 + 가운데 월 제목(heading) + 이전/다음 달 화살표(눌림 영역 44)
+    /// 뒤로 버튼 + 가운데 월 제목(heading) + 이전/다음 달 화살표(눌림 영역 44).
+    /// 패널 안에서는 뒤로 버튼 없이 월 이동만 가운데에 둔다.
     private var monthSelectorHeader: some View {
         HStack(spacing: 0) {
-            CircularBackButton {
-                dismiss()
+            if !isEmbedded {
+                CircularBackButton {
+                    dismiss()
+                }
             }
 
             Spacer(minLength: 0)
@@ -153,13 +174,15 @@ public struct ListView: View {
             }
 
             Spacer(minLength: 0)
-            Color.clear.frame(width: MCSpace.minTap, height: MCSpace.minTap)
+            if !isEmbedded {
+                Color.clear.frame(width: MCSpace.minTap, height: MCSpace.minTap)
+            }
         }
         // 보이는 원의 왼쪽 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
         .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
-        .padding(.top, MCSpace.xs)
+        .padding(.top, isEmbedded ? MCSpace.xxs : MCSpace.xs)
         .padding(.bottom, MCSpace.xxs)
-        .background(Theme.background)
+        .background(pageBackground)
     }
 
     /// 이전/다음 달 화살표: 눌림 영역 44
