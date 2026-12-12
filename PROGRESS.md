@@ -44,7 +44,9 @@
 - [x] DESIGN.md 최종본 커밋 54838c8(코드 기준, 계획과 다른 17곳 기록), .impeccable/design.json
 - [x] Impeccable 마무리 검토: recapture ×2(캡처 문제) → disposition: fix(7건) → iOS 72c0cfd, 웹 07f9882로 반영(웹 667 통과)
 - [~] 후속: iOS 예산 캡션 중복 제거, 따뜻한 세그먼트 공용화(그래프·설정), DESIGN.md 반영, iOS 캡처 재촬영 진행 중
-- [ ] 검토자 판정 받기(verdict pass) → main 병합 요청
+- [x] 후속 fcd16d1(예산 문구 중복 제거·색 통일, iOS 공용 따뜻한 세그먼트 MCSegmentedPicker, DESIGN.md 반영)
+- [x] Impeccable verdict pass: 7건 resolved, disposition: ship
+- [~] 스토어 스크린샷 최종 재촬영 → main 병합 요청
 - 관찰(개편과 무관, 원래 동작): 그래프는 그룹 선택과 상관없이 전체 내역 기준(웹·iOS 동일). iPad 2열에서 그룹 탭과 나란히 보여 헷갈릴 수 있음 → 다음 할 일 후보.
 - [ ] 다음: I6 iPad 2열 → W6+I7 마무리 점검·스토어 스크린샷 재촬영·DESIGN.md 최종본·마무리 검토
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
