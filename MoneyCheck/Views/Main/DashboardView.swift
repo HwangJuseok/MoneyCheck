@@ -59,6 +59,24 @@ public struct DashboardView: View {
             }
             .frame(height: 6)
 
+            // 예산이 있으면 막대 아래에 장부 행으로 남은 예산(초과면 음수, 지출색)
+            if status.budget > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
+                    Text("남은 예산")
+                        .mcFont(.label)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                    Text("\(Int(status.remaining).formatted())원")
+                        .monospacedDigit()
+                        .mcFont(.bodyStrong)
+                        .foregroundStyle(isOverBudget ? Theme.expense : Theme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+
             Text(budgetCaption(status))
                 .monospacedDigit()
                 .mcFont(.caption)

@@ -52,12 +52,13 @@ public struct PaymentSourceFilterBar: View {
             .padding(.vertical, 5)
     }
 
+    /// "전체": 점 없음. 모두 보일 때 강조색 1.5pt 테두리 + 먹색 글자로 켜짐을 보인다(분류 칩과 모양이 다름).
     private var allChip: some View {
         chip(
             title: "전체",
-            dotColor: nil,
-            activeColor: Theme.accentColor,
-            isActive: viewModel.isShowingAllSources
+            dot: .none,
+            isActive: viewModel.isShowingAllSources,
+            showsAccentRing: true
         ) {
             viewModel.toggleAllSources()
         }
@@ -67,31 +68,37 @@ public struct PaymentSourceFilterBar: View {
         let key = source.filterKey
         return chip(
             title: source.name,
-            dotColor: source.color,
-            activeColor: source.color,
+            dot: .color(source.color),
             isActive: viewModel.isSourceVisible(key)
         ) {
             viewModel.toggleSourceVisibility(key)
         }
     }
 
+    /// "미지정": 보통 칩과 같고 점만 중립색(rule-strong)
     private var unassignedChip: some View {
         let key = BudgetViewModel.unassignedPaymentSourceKey
         return chip(
             title: "미지정",
-            dotColor: nil,
-            activeColor: Theme.accentColor,
+            dot: .color(Theme.ruleStrong),
             isActive: viewModel.isSourceVisible(key)
         ) {
             viewModel.toggleSourceVisibility(key)
         }
     }
 
+    private enum ChipDot {
+        case none
+        case color(Color)
+    }
+
+    /// 칩: 바탕은 늘 paper-pressed, 색은 점에만.
+    /// 켜짐(보임) = 먹색 글자 + 채운 점, 꺼짐(숨김) = 보조 글자 + 속 빈 점(테두리만).
     private func chip(
         title: String,
-        dotColor: Color?,
-        activeColor: Color,
+        dot: ChipDot,
         isActive: Bool,
+        showsAccentRing: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button {
@@ -101,10 +108,16 @@ public struct PaymentSourceFilterBar: View {
         } label: {
             // 보이는 칩 높이 34, 위아래 5씩 더해 눌림 영역 44
             HStack(spacing: 6) {
-                if let dotColor {
-                    Circle()
-                        .fill(isActive ? Color.readableOn(activeColor) : dotColor)
-                        .frame(width: 7, height: 7)
+                if case .color(let dotColor) = dot {
+                    ZStack {
+                        if isActive {
+                            Circle().fill(dotColor)
+                        } else {
+                            Circle().strokeBorder(dotColor, lineWidth: 1.5)
+                        }
+                    }
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
                 }
                 Text(title)
                     .mcFont(.label)
@@ -113,11 +126,17 @@ public struct PaymentSourceFilterBar: View {
             .padding(.horizontal, MCSpace.sm)
             .padding(.vertical, 6)
             .frame(minHeight: 34)
-            .foregroundStyle(isActive ? Color.readableOn(activeColor) : Theme.textSecondary)
+            .foregroundStyle(isActive ? Theme.text : Theme.textSecondary)
             .background(
                 Capsule()
-                    .fill(isActive ? activeColor : Theme.control)
+                    .fill(Theme.control)
             )
+            .overlay {
+                if showsAccentRing && isActive {
+                    Capsule()
+                        .strokeBorder(Theme.accent, lineWidth: 1.5)
+                }
+            }
             .padding(.vertical, 5)
             .contentShape(Rectangle())
         }

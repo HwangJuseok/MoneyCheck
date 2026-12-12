@@ -143,12 +143,7 @@ public struct MainView: View {
     private var sidePanel: some View {
         let shape = RoundedRectangle(cornerRadius: MCRadius.lg, style: .continuous)
         return VStack(spacing: 0) {
-            Picker("패널 보기", selection: $panelTab) {
-                ForEach(MainPanelTab.allCases) { tab in
-                    Text(tab.title).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
+            PanelTabPicker(selection: $panelTab)
             .padding(.horizontal, MCSpace.md)
             .padding(.top, MCSpace.md)
             .padding(.bottom, MCSpace.xxs)
@@ -325,7 +320,8 @@ public struct MainView: View {
 
     private var selectedDateTransactions: some View {
         VStack(alignment: .leading, spacing: MCSpace.xs) {
-            HStack(alignment: .firstTextBaseline) {
+            // 건수는 날짜 바로 뒤에 둔다(웹과 같음). 오른쪽 끝에 두면 아이폰에서 떠 있는 버튼에 가려진다.
+            HStack(alignment: .firstTextBaseline, spacing: MCSpace.xs) {
                 // "선택한 날짜" 머리말은 화면에서 빼고 VoiceOver 이름으로만 남긴다.
                 Text(viewModel.selectedDate.koreanDateAndWeekdayString)
                     .mcFont(.heading)
@@ -334,12 +330,13 @@ public struct MainView: View {
                     .accessibilityValue(viewModel.selectedDate.koreanDateAndWeekdayString)
                     .accessibilityAddTraits(.isHeader)
 
-                Spacer()
-
                 Text("\(selectedTransactions.count)건")
                     .monospacedDigit()
                     .mcFont(.label)
                     .foregroundStyle(Theme.textSecondary)
+                    .fixedSize()
+
+                Spacer(minLength: 0)
             }
 
             if selectedTransactions.isEmpty {
@@ -548,5 +545,50 @@ enum MainPanelTab: String, CaseIterable, Identifiable {
         case .month: return "월 목록"
         case .graph: return "그래프"
         }
+    }
+}
+
+/// 2열 배치 오른쪽 패널의 보기 전환. 시스템 세그먼트의 선택 칸이 어둡게에서 차가운 회색이라
+/// 웹 SegmentedControl(pill)과 같은 모양으로 그린다: 트랙 paper-pressed, 선택 칸 paper-fresh + 1pt rule.
+private struct PanelTabPicker: View {
+    @Binding var selection: MainPanelTab
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(MainPanelTab.allCases) { tab in
+                segment(tab)
+            }
+        }
+        .padding(3)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+        .mcAnimation(.state, value: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("패널 보기")
+    }
+
+    private func segment(_ tab: MainPanelTab) -> some View {
+        let isSelected = selection == tab
+        let shape = RoundedRectangle(cornerRadius: MCRadius.sm, style: .continuous)
+        return Button {
+            selection = tab
+        } label: {
+            Text(tab.title)
+                .mcFont(.label)
+                .foregroundStyle(isSelected ? Theme.text : Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, MCSpace.xs)
+                // 칸 38 + 트랙 위아래 3씩 = 눌림 영역 44
+                .frame(maxWidth: .infinity, minHeight: MCSpace.minTap - 6)
+                .background {
+                    if isSelected {
+                        shape.fill(Theme.surface)
+                        shape.strokeBorder(Theme.rule, lineWidth: 1)
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

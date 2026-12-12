@@ -153,18 +153,36 @@ public struct CustomCalendarView: View {
                     }
                 }
 
-            amountLine(
-                incomeSum > 0 ? "+\(formatCompact(incomeSum))" : nil,
-                color: isCurrentMonth ? Theme.income : Theme.faded
+            // 금액은 날짜 바로 아래부터 위로 붙여 쌓고, 빈 줄은 아래에 둔다(웹과 같음).
+            // 지출만 있는 날 금액이 칸 아래쪽에 떨어져 다음 주 것처럼 읽히던 문제를 막는다.
+            let lines = amountLines(
+                income: incomeSum,
+                expense: expenseSum,
+                isCurrentMonth: isCurrentMonth
             )
-            amountLine(
-                expenseSum > 0 ? "-\(formatCompact(expenseSum))" : nil,
-                color: isCurrentMonth ? Theme.expense : Theme.faded
-            )
+            ForEach(0..<2, id: \.self) { index in
+                if index < lines.count {
+                    amountLine(lines[index].text, color: lines[index].color)
+                } else {
+                    amountLine(nil, color: .clear)
+                }
+            }
         }
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
+    }
+
+    /// 칸에 보일 금액 줄(수입 → 지출 순, 있는 것만)
+    private func amountLines(income: Double, expense: Double, isCurrentMonth: Bool) -> [(text: String, color: Color)] {
+        var lines: [(text: String, color: Color)] = []
+        if income > 0 {
+            lines.append(("+\(formatCompact(income))", isCurrentMonth ? Theme.income : Theme.faded))
+        }
+        if expense > 0 {
+            lines.append(("-\(formatCompact(expense))", isCurrentMonth ? Theme.expense : Theme.faded))
+        }
+        return lines
     }
 
     /// 달력 칸 금액 한 줄. 금액이 없어도 같은 높이의 빈 줄을 두어 칸 높이가 고르게 한다.
