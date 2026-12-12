@@ -3,7 +3,7 @@
 ## ▶ 이어서 할 때 여기부터 (2026-12-12 기준)
 
 ### 지금 상태
-- **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
+- **진행 중인 작업 없음.** (2026-12-12 디자인 개편·연월 팝업·크론 보완까지 main 배포 완료) 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
 - 테스트 기준: 웹 667, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
@@ -47,7 +47,7 @@
 - [x] 후속 fcd16d1(예산 문구 중복 제거·색 통일, iOS 공용 따뜻한 세그먼트 MCSegmentedPicker, DESIGN.md 반영)
 - [x] Impeccable verdict pass: 7건 resolved, disposition: ship
 - [x] 스토어 스크린샷 최종 재촬영(검토 수정 반영된 모습): ~/Desktop/MoneyCheck-App-Store-스크린샷-2026-12/ 아이폰·아이패드 각 5장, 알파 없음
-- [ ] main 병합(사용자 승인 필요) → Vercel 운영 확인 → iOS Actions 확인(gh 없음, 사용자 또는 웹에서)
+- [x] main 병합·푸시 cd13600(2026-12-12, 사용자 '병합하고 다 올려줘'). Supabase 변경 없음(마이그레이션 0008까지 그대로, 운영 적용 완료 상태). Vercel 자동 배포 75초 만에 반영 확인: 번들에 '남은 예산'·'연도와 월 선택', 운영 ?demo=1 화면이 새 디자인. 공개 페이지 4곳 200, billing POST 404 payments_disabled, ocr·cron 401, child-invite-check POST 200. iOS Actions 결과는 gh가 없어 미확인(로컬 빌드는 성공).
 - 관찰(개편과 무관, 원래 동작): 그래프는 그룹 선택과 상관없이 전체 내역 기준(웹·iOS 동일). iPad 2열에서 그룹 탭과 나란히 보여 헷갈릴 수 있음 → 다음 할 일 후보.
 - [ ] 다음: I6 iPad 2열 → W6+I7 마무리 점검·스토어 스크린샷 재촬영·DESIGN.md 최종본·마무리 검토
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
