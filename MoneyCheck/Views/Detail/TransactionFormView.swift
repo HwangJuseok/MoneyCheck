@@ -292,6 +292,8 @@ public struct TransactionFormView: View {
                         .frame(width: MCSpace.minTap, height: MCSpace.minTap)
                         .background(selectedType.color, in: Circle())
                 }
+                // 웹 TransactionForm의 금액 버튼과 같은 문구
+                .accessibilityLabel("금액 \(Int(amount).formatted())원, 계산기 열기")
             }
             .contentShape(Rectangle())
             .onTapGesture {

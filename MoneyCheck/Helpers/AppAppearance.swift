@@ -31,14 +31,10 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// 앱 루트에 거는 기본 글꼴(본문). 명시한 글꼴이 없는 TextField·Picker·Toggle 등이 이 글꼴을 쓴다.
+    /// .body 텍스트 스타일 기준이라 Dynamic Type을 따른다(MCTextRole.body와 같은 글꼴).
     public var font: Font {
-        switch self {
-        case .system: return .body
-        case .serif: return registeredFont(family: "Georgia", fallback: .system(.body, design: .serif))
-        case .rounded: return registeredFont(family: "Avenir Next", fallback: .system(.body, design: .rounded))
-        case .monospaced: return registeredFont(family: "Menlo", fallback: .system(.body, design: .monospaced))
-        case .caption: return registeredFont(family: "Helvetica Neue", fallback: .system(.body, weight: .light))
-        }
+        MCTextRole.body.font(style: self)
     }
 
     /// 이 스타일의 글꼴 이름. 시스템 폰트이거나 기기에 없으면 nil (시스템 글꼴 + systemDesign 사용).
@@ -66,10 +62,6 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         case .rounded: return .rounded
         case .monospaced: return .monospaced
         }
-    }
-
-    private func registeredFont(family: String, fallback: Font) -> Font {
-        UIFont.familyNames.contains(family) ? .custom(family, size: 17) : fallback
     }
 }
 

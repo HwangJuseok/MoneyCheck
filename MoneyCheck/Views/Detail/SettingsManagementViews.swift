@@ -572,7 +572,7 @@ struct CategoryManagementView: View {
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button(editMode.isEditing ? "완료" : "편집") {
-                    withAnimation {
+                    withMCAnimation(.state) {
                         editMode = editMode.isEditing ? .inactive : .active
                     }
                 }

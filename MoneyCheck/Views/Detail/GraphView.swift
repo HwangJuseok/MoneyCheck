@@ -329,6 +329,7 @@ public struct GraphView: View {
             periodArrow(systemImage: "chevron.left") {
                 navigatePeriod(by: -1)
             }
+            .accessibilityLabel(periodNavLabels.previous)
 
             Spacer(minLength: MCSpace.xs)
 
@@ -344,6 +345,7 @@ public struct GraphView: View {
             periodArrow(systemImage: "chevron.right") {
                 navigatePeriod(by: 1)
             }
+            .accessibilityLabel(periodNavLabels.next)
         }
         .padding(.horizontal, MCSpace.xs)
         .padding(.top, MCSpace.xs)
@@ -360,6 +362,15 @@ public struct GraphView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// 이전/다음 기간 화살표의 읽어 주는 이름 (웹 GraphSheet의 PERIOD_NAV_LABELS와 같은 문구)
+    private var periodNavLabels: (previous: String, next: String) {
+        switch selectedPeriod {
+        case .weekly: return ("이전 주", "다음 주")
+        case .monthly: return ("이전 달", "다음 달")
+        case .yearly: return ("이전 해", "다음 해")
+        }
     }
 
     private var periodTitle: String {

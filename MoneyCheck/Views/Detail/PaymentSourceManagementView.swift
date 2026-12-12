@@ -87,7 +87,7 @@ struct PaymentSourceManagementView: View {
         ToolbarItemGroup(placement: .navigationBarTrailing) {
             if !viewModel.paymentSources.isEmpty {
                 Button(editMode.isEditing ? "완료" : "편집") {
-                    withAnimation {
+                    withMCAnimation(.state) {
                         editMode = editMode.isEditing ? .inactive : .active
                     }
                 }
@@ -237,7 +237,7 @@ struct PaymentSourceManagementView: View {
         Section("빠른 추가") {
             ForEach(missingQuickAddNames, id: \.self) { name in
                 Button {
-                    withAnimation {
+                    withMCAnimation(.state) {
                         _ = viewModel.addPaymentSource(name: name, colorHex: nil)
                     }
                 } label: {

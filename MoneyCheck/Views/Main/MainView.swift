@@ -198,6 +198,7 @@ public struct MainView: View {
                         isShowingList = true
                     }
                 }
+                .accessibilityLabel("목록")
                 navigationButton(systemImage: "chart.bar.xaxis", isActive: isRegularWidth && panelTab == .graph) {
                     if isRegularWidth {
                         panelTab = .graph
@@ -205,6 +206,7 @@ public struct MainView: View {
                         isShowingGraph = true
                     }
                 }
+                .accessibilityLabel("그래프")
             }
 
             Spacer(minLength: 0)
@@ -219,22 +221,23 @@ public struct MainView: View {
                     isShowingMonthPicker = true
                 } label: {
                     HStack(spacing: MCSpace.xxs) {
-                        Text(monthTitle)
-                            .monospacedDigit()
-                            .mcFont(.title)
-                            .foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                        monthTitleLabel
                         // 누르면 연·월 팝업이 뜬다는 장식 표시 (읽어 주지 않음)
                         Image(systemName: "chevron.down")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Theme.textSecondary)
+                            // 장식이라 큰 글자에서 제목 자리를 뺏지 않게 키우는 한도를 둔다
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .accessibilityHidden(true)
                     }
+                    // 상단 바는 시스템 내비게이션 바처럼 접근성 1단계까지만 커진다(좁은 화면에서 잘림 방지).
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .frame(minWidth: 42, minHeight: MCSpace.minTap)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // 좁은 화면에서 연도를 두 줄로 나눠 그려도 읽어 주는 이름은 한 줄 제목 그대로
+                .accessibilityLabel(monthTitle)
                 .accessibilityHint("연도와 월 선택")
                 // 아이폰에서도 시트가 아닌 작은 팝오버로 띄웁니다. 바깥을 누르면 닫힙니다.
                 .popover(isPresented: $isShowingMonthPicker) {
@@ -264,9 +267,11 @@ public struct MainView: View {
                 navigationButton(systemImage: "magnifyingglass") {
                     isShowingSearch = true
                 }
+                .accessibilityLabel("검색")
                 navigationButton(systemImage: "gearshape") {
                     isShowingSettings = true
                 }
+                .accessibilityLabel("설정")
                 .overlay(alignment: .bottomTrailing) {
                     syncIndicator
                         .offset(x: 1, y: 1)
@@ -286,6 +291,7 @@ public struct MainView: View {
             Image(systemName: systemImage)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(width: MCSpace.minTap, height: MCSpace.minTap)
                 .contentShape(Rectangle())
         }
@@ -460,6 +466,38 @@ public struct MainView: View {
                 CircleIconLabel(systemImage: systemImage)
             }
         }
+    }
+
+    /// 상단 월 제목. 다른 해인데 한 줄("yyyy년 M월")이 안 들어가는 좁은 화면(아이폰 SE 등, 큰 글자)에서는
+    /// 연도를 작은 글자로 월 위에 올린다. 줄여서 "20…"처럼 잘리는 것을 막는다.
+    @ViewBuilder
+    private var monthTitleLabel: some View {
+        let date = viewModel.currentDate
+        if date.year == Date().year {
+            monthTitleText(monthTitle)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                monthTitleText(monthTitle)
+                VStack(spacing: 0) {
+                    Text(verbatim: "\(date.year)년")
+                        .monospacedDigit()
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    monthTitleText("\(date.month)월")
+                }
+            }
+        }
+    }
+
+    private func monthTitleText(_ title: String) -> some View {
+        Text(title)
+            .monospacedDigit()
+            .mcFont(.title)
+            .foregroundStyle(Theme.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     /// 올해면 "M월", 다른 해면 "yyyy년 M월"

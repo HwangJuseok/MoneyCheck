@@ -72,7 +72,7 @@ struct PaymentGroupManagementView: View {
         ToolbarItemGroup(placement: .navigationBarTrailing) {
             if !viewModel.paymentGroups.isEmpty {
                 Button(editMode.isEditing ? "완료" : "편집") {
-                    withAnimation {
+                    withMCAnimation(.state) {
                         editMode = editMode.isEditing ? .inactive : .active
                     }
                 }
