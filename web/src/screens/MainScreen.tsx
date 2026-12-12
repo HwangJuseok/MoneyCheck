@@ -1,15 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 import { actions, useApp } from '../data/appStore'
-import { Calendar } from '../components/Calendar'
-import { Dashboard } from '../components/Dashboard'
-import { DayList } from '../components/DayList'
 import { Fabs } from '../components/Fabs'
-import { GroupTabs } from '../components/GroupTabs'
-import { PaymentSourceChips } from '../components/PaymentSourceChips'
+import { HomeColumn } from '../components/HomeColumn'
 import { RightPanel } from '../components/RightPanel'
 import { TopBar } from '../components/TopBar'
-import { headerPalette, headerPanelVars } from '../data/headerColors'
+import { useHomeLayout } from '../components/useHomeLayout'
+import { headerPalette } from '../data/headerColors'
 import { setStatusBarColor } from '../data/statusBar'
 import { useIsDarkScheme } from '../hooks/useColorScheme'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
@@ -96,13 +93,29 @@ function useStatusBarColor(color: string): void {
   }, [color])
 }
 
+/**
+ * With the payment-source chips turned off (첫 화면 구성), a hidden filter would silently change the numbers:
+ * go back to "전체" (iOS MainView onChange(of: showSourceChips, initial: true)), also when it was turned off
+ * elsewhere (another tab).
+ */
+function useClearFilterWithoutChips(chipsShown: boolean): void {
+  const hiddenCount = useApp((s) => s.hiddenPaymentSourceKeys.length)
+  useEffect(() => {
+    if (!chipsShown && hiddenCount > 0) actions().showAllSources()
+  }, [chipsShown, hiddenCount])
+}
+
 export function MainScreen() {
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const rightTab = useApp((s) => s.rightTab)
   const headerColor = useApp((s) => s.prefs.headerColor)
   const dark = useIsDarkScheme()
+  const home = useHomeLayout()
+  // 주간 달력 "한 달 보기": not stored, a reload shows one week again.
+  const [weekExpanded, setWeekExpanded] = useState(false)
   useMainKeyboard()
   useStatusBarColor(headerPalette(headerColor, dark).bg)
+  useClearFilterWithoutChips(home.visibility.sourceChips)
 
   const onList = desktop ? () => actions().setRightTab('month') : () => actions().openSheet({ kind: 'list' })
   const onGraph = desktop ? () => actions().setRightTab('graph') : () => actions().openSheet({ kind: 'graph' })
@@ -111,23 +124,28 @@ export function MainScreen() {
     <div className={styles.screen} data-layout={desktop ? 'desktop' : 'single'}>
       <div className={styles.statusBar} aria-hidden="true" />
       <main className={styles.main}>
-        {/* Header panel (design comp D): top bar, group tabs and month summary on the 상단 색상 colors, from the
-            very top. */}
-        <div className={styles.panel} style={headerPanelVars(headerColor, dark) as React.CSSProperties}>
-          <TopBar
-            onList={onList}
-            onGraph={onGraph}
-            listActive={desktop && rightTab === 'month'}
-            graphActive={desktop && rightTab === 'graph'}
-          />
-          <GroupTabs />
-          <Dashboard />
-        </div>
-        <StatusBanner />
-        <DemoBadge />
-        <PaymentSourceChips />
-        <Calendar />
-        {!desktop && <DayList />}
+        <HomeColumn
+          order={home.order}
+          visibility={home.visibility}
+          weekly={home.weekly}
+          weekExpanded={weekExpanded}
+          onToggleWeek={() => setWeekExpanded((v) => !v)}
+          includesDayList={!desktop}
+          topBar={
+            <TopBar
+              onList={onList}
+              onGraph={onGraph}
+              listActive={desktop && rightTab === 'month'}
+              graphActive={desktop && rightTab === 'graph'}
+            />
+          }
+          afterPanel={
+            <>
+              <StatusBanner />
+              <DemoBadge />
+            </>
+          }
+        />
         {!desktop && <Fabs />}
       </main>
       {desktop && (

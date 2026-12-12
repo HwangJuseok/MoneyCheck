@@ -1458,3 +1458,273 @@ button.row.muted:disabled {
   outline: 2.5px solid var(--accent-fill);
   outline-offset: 3px;
 }
+
+/* ----- 첫 화면 구성 (SettingsHomeLayoutPage) ----- */
+
+/* Preview card: helper line over the scaled-down live main screen (HomeScreenPreview). */
+.homePreviewCard {
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 14px 16px 18px;
+}
+
+.card.homePreviewCard > * + *::before {
+  display: none;
+}
+
+.homePreviewText {
+  align-self: stretch;
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-body);
+  color: var(--text-secondary);
+  word-break: keep-all;
+}
+
+/* Phone frame: the canvas is drawn at 390px and scaled down from its top-left corner. */
+.homePreview {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--bg);
+}
+
+.homePreviewCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Frame edge above the drawn screen. */
+.homePreview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rule-strong) 60%, transparent);
+  pointer-events: none;
+}
+
+/* Layout cards (radio): drawing + name + caption; the chosen one gets a thick accent edge and a check. */
+.layoutCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.layoutCard {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-1) 10px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--text);
+  transition: box-shadow var(--dur-state) var(--ease-out);
+}
+
+.layoutCard[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--accent-fill);
+}
+
+.layoutCard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.layoutCardName {
+  margin-top: 6px;
+  max-width: 100%;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layoutCardCaption {
+  max-width: 100%;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-tight);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layoutCardCheck {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--accent-fill);
+}
+
+.layoutCustomNote {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-body);
+  color: var(--accent);
+  word-break: keep-all;
+}
+
+/* Card drawing (decorative, 58×72): ink lines for the summary, 7-dot rows for the calendar, a list card. */
+.scheme {
+  width: 58px;
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--control) 60%, transparent);
+}
+
+.scheme i {
+  display: block;
+}
+
+.schemeSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schemeSummary i {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.schemeDots {
+  display: grid;
+  grid-template-columns: repeat(7, 4px);
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.schemeDots i {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--faded);
+}
+
+.schemeDots i[data-on] {
+  background: var(--spend);
+}
+
+.schemeList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.schemeList i {
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--text-secondary);
+}
+
+/* Block order rows: number, title + detail, up / down arrows, drag handle. */
+.orderRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 58px;
+  padding: 8px 2px 8px var(--sp-3);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.list[data-dragging] .orderRow {
+  transition: transform var(--dur-state) var(--ease-out);
+}
+
+.list[data-dragging] .orderRow[data-dragged] {
+  z-index: 1;
+  transition: none;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.list[data-dragging] .orderRow[data-dragged]::before {
+  display: none;
+}
+
+.orderIndex {
+  flex-shrink: 0;
+  width: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pointer / touch only (the arrow buttons are the keyboard way). touch-action: none keeps the page still. */
+.dragHandle {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.list[data-dragging] .dragHandle {
+  cursor: grabbing;
+}
+
+/* "직접 구성: 보통에서 1개를 바꿨어요 · 보통으로 되돌리기" */
+.customNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.customNoteButton {
+  min-height: 44px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--accent);
+  border-radius: var(--r-sm);
+}
+
+.customNoteButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.homeSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}

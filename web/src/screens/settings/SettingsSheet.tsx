@@ -9,6 +9,7 @@ import { SettingsCalendarPage, SettingsFontPage, SettingsNumberFontPage, Setting
 import { SettingsCategoriesPage } from './SettingsCategoriesPage'
 import { SettingsChildrenPage } from './SettingsChildrenPage'
 import { SettingsGroupsPage } from './SettingsGroupsPage'
+import { SettingsHomeLayoutPage } from './SettingsHomeLayoutPage'
 import { SettingsHub } from './SettingsHub'
 import { SettingsPaymentSourcesPage } from './SettingsPaymentSourcesPage'
 import { SettingsPlanPage } from './SettingsPlanPage'
@@ -40,6 +41,7 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
       {page === 'theme' && <SettingsThemePage onBack={back} />}
       {page === 'font' && <SettingsFontPage onBack={back} />}
       {page === 'numberFont' && <SettingsNumberFontPage onBack={back} />}
+      {page === 'homeLayout' && <SettingsHomeLayoutPage onBack={back} />}
       {page === 'calendar' && <SettingsCalendarPage onBack={back} />}
       {page === 'categories' && <SettingsCategoriesPage onBack={back} />}
       {page === 'groups' && <SettingsGroupsPage onBack={back} />}

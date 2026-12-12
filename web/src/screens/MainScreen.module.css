@@ -1,11 +1,7 @@
 /* Phone (<768px): full-width single column like the iPhone app.
    Tablet (768–1023px): same column, centered at 560px.
    Desktop (>=1024px): left column (header panel, group tabs, chips, calendar) + right panel.
-
-   The header panel (top bar + month summary, design comp D) starts at the very top — behind the status bar
-   on a phone (safe-area inset inside the panel). Square bottom edge, no shadow (client change on top of D):
-   it is set apart from the ground below by color only (basic: white on #F1F2F4, dark #282C33 on #1D2025).
-   Its colors are the 상단 색상 pref (--p-*).
+   The column itself (header panel + 첫 화면 구성 blocks) is components/HomeColumn.tsx.
 
    Single column: the whole page scrolls (no fixed 100dvh box). A fixed-height box squeezed the
    selected-day list to ~0px on short phone viewports (Safari with its address bar), hiding the rows.
@@ -32,14 +28,6 @@
   .screen[data-layout='single'] {
     max-width: 560px;
   }
-}
-
-.panel {
-  position: relative;
-  z-index: 2; /* the month picker popover opens over the tabs and calendar below */
-  padding: calc(env(safe-area-inset-top) + 6px) var(--sp-4) 20px;
-  background: var(--p-bg);
-  color: var(--p-fg);
 }
 
 /* Status-bar strip (useStatusBarColor in MainScreen.tsx): fixed, as tall as the top safe area, in the panel color,

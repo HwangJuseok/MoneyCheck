@@ -74,7 +74,7 @@ export function SettingsHeaderColorCard() {
           상단 색상
         </h4>
         <p id={descId} className={styles.headerColorText}>
-          달력 위 요약 칸에만 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.
+          첫 화면 맨 위와 요약 칸에 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.
         </p>
         <HeaderPreview color={value} dark={dark} />
         <div

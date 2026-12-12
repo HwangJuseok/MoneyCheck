@@ -1,0 +1,55 @@
+/* Main screen column (components/HomeColumn.tsx): the header panel, then the 첫 화면 구성 blocks in order.
+
+   The header panel (top bar + group capsules + month summary when 요약 is first, design comp D) starts at the
+   very top — behind the status bar on a phone (safe-area inset inside the panel). Square bottom edge, no shadow
+   (client change on top of D): it is set apart from the ground below by color only (basic: white on #F1F2F4,
+   dark #282C33 on #1D2025). Its colors are the 상단 색상 pref (--p-*). Without the summary the panel ends a
+   little under the top bar / group capsules. */
+.panel {
+  position: relative;
+  z-index: 2; /* the month picker popover opens over the tabs and calendar below */
+  padding: calc(env(safe-area-inset-top) + 6px) var(--sp-4) 12px;
+  background: var(--p-bg);
+  color: var(--p-fg);
+}
+
+.panel[data-summary] {
+  padding-bottom: 20px;
+}
+
+/* Settings preview: a phone frame without a status bar inset. */
+.panel[data-preview] {
+  padding-top: 14px;
+}
+
+/* 요약 away from the top: a band in the same header colors (square corners, full width), not a white card. */
+.band {
+  margin: 10px 0;
+  padding: 0 var(--sp-4) 18px;
+  background: var(--p-bg);
+  color: var(--p-fg);
+}
+
+.calendarBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Calendar without the chip row above it (chips off, or no 분류) under the summary band or the day list: a little
+   air. Right under the panel it starts at the panel edge, as before. */
+.band + .calendarBlock > section:first-child,
+.dayListBlock + .calendarBlock > section:first-child {
+  margin-top: 10px;
+}
+
+.dayListBlock {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  margin-top: 10px;
+}
+
+/* Right under the calendar the list keeps its usual 2px gap. */
+.calendarBlock + .dayListBlock {
+  margin-top: 0;
+}

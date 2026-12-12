@@ -1,4 +1,5 @@
-// 테마 설정 / 글자 스타일 / 숫자 글꼴 / 캘린더 설정 (device-local prefs, applied immediately).
+// 테마 설정 / 글자 스타일 / 숫자 글꼴 / 캘린더 설정 (device-local prefs, applied immediately). 첫 화면 구성 is
+// SettingsHomeLayoutPage.tsx.
 
 import { useRef, type ReactNode } from 'react'
 import { LoaderCircle, Smile } from 'lucide-react'
@@ -14,7 +15,7 @@ import {
   type DownloadableFontStyle,
   type FontStyle,
 } from '../../data/prefs'
-import { SettingsCheckRow, SettingsGroup, SettingsPageHeader, SettingsRow, SettingsToggle } from './SettingsUI'
+import { SettingsCheckRow, SettingsGroup, SettingsPageHeader } from './SettingsUI'
 import styles from './Settings.module.css'
 
 interface PageProps {
@@ -177,9 +178,9 @@ export function SettingsNumberFontPage({ onBack }: PageProps) {
   )
 }
 
+/** 캘린더 설정. The former "연간 합계 표시" switch moved to 첫 화면 구성 (same pref), as on iOS. */
 export function SettingsCalendarPage({ onBack }: PageProps) {
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
-  const showYearly = useApp((s) => s.prefs.showYearlyTotal)
   return (
     <>
       <SettingsPageHeader title="캘린더 설정" onBack={onBack} />
@@ -188,14 +189,6 @@ export function SettingsCalendarPage({ onBack }: PageProps) {
           <SettingsCheckRow title="일요일" selected={startWeekday === 1} onSelect={() => actions().setPref('calendarStartWeekday', 1)} />
           <SettingsCheckRow title="월요일" selected={startWeekday === 2} onSelect={() => actions().setPref('calendarStartWeekday', 2)} />
         </div>
-      </SettingsGroup>
-      <SettingsGroup title="요약 표시" footer="메인 화면 요약에 연간 합계를 함께 보여줘요.">
-        <SettingsRow
-          title="연간 합계 표시"
-          trailing={
-            <SettingsToggle label="연간 합계 표시" checked={showYearly} onChange={(v) => actions().setPref('showYearlyTotal', v)} />
-          }
-        />
       </SettingsGroup>
     </>
   )

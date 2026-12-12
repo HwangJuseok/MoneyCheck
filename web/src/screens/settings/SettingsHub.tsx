@@ -6,6 +6,7 @@ import {
   Hash,
   Info,
   Layers,
+  LayoutDashboard,
   LayoutGrid,
   Palette,
   Repeat,
@@ -16,8 +17,9 @@ import {
 import { won } from '../../domain'
 import { useApp } from '../../data/appStore'
 import { paymentsEnabled } from '../../data/payments'
+import { homeLayoutSummary } from '../../data/homeLayout'
 import { NUMBER_FONT_LABELS } from '../../data/numberFont'
-import { FONT_STYLE_LABELS, THEME_LABELS } from '../../data/prefs'
+import { FONT_STYLE_LABELS, homeVisibility, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
@@ -46,6 +48,7 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
   const fontStyle = useApp((s) => s.prefs.fontStyle)
   const numberFont = useApp((s) => s.prefs.numberFont)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
+  const prefs = useApp((s) => s.prefs)
   const categoryCount = useApp((s) => s.categories.filter((c) => !c.deleted).length)
   const sourceCount = useApp((s) => s.paymentSources.filter((p) => !p.deleted).length)
   const groupCount = useApp((s) => s.paymentGroups.filter((g) => !g.deleted).length)
@@ -62,6 +65,16 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
       </SettingsGroup>
 
       <SettingsHeaderColorCard />
+
+      {/* 첫 화면 구성: under 테마·글자 스타일·숫자 글꼴·상단 색상, like iOS. Device-local, not synced. */}
+      <SettingsGroup label="첫 화면 구성">
+        <SettingsRow
+          icon={LayoutDashboard}
+          title="첫 화면 구성"
+          value={homeLayoutSummary(prefs.homeLayout, homeVisibility(prefs))}
+          onClick={() => onOpen('homeLayout')}
+        />
+      </SettingsGroup>
 
       <SettingsGroup label="달력과 알림">
         <SettingsRow

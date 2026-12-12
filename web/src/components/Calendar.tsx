@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import {
   calendarGrid42,
   dailyTotals,
@@ -9,11 +10,13 @@ import {
   isSameDay,
   isSameMonth,
   koreanDateAndWeekday,
+  parseDayKey,
   weekdayHeaders,
   yearMonth,
   type DailyTotal,
 } from '../domain'
 import { actions, useApp } from '../data/appStore'
+import { shiftWeek, weekAnchorDate, weekDates, weekRangeTitle } from '../data/homeLayout'
 import { useScopedTransactions } from '../data/selectors'
 import styles from './Calendar.module.css'
 import { dailySpendBasis, spendDotSize } from './spendDot'
@@ -30,31 +33,57 @@ function cellLabel(date: Date, total: DailyTotal | undefined): string {
   return parts.join(', ')
 }
 
+interface CalendarProps {
+  /** 날짜별 금액 (첫 화면 구성). */
+  showAmounts?: boolean
+  /** 지출 원 (첫 화면 구성). */
+  showSpendCircles?: boolean
+  /** 주간 달력 layout: folds to the week of the selected day, with "한 달 보기" to expand. */
+  weekly?: boolean
+  /** Whether the weekly calendar is expanded to the month (not stored; back to a week on reload). */
+  weekExpanded?: boolean
+  onToggleWeek?: () => void
+}
+
 /**
  * Month calendar (iOS CustomCalendarView), payment-source filtered — the 씀씀이 지도 of design comp D. Each day
  * stacks date → amounts → a spending circle sized against the daily budget (spendDot.ts). A trailing week made
- * only of next-month days is left out.
+ * only of next-month days is left out. Amounts and circles can be turned off (첫 화면 구성); the cell height
+ * follows (68 / 52 amounts only / 54 circles only / 40 neither). In the 주간 달력 layout only the week of the
+ * selected day shows, with ‹ › to move a week and "한 달 보기" to expand.
  */
-export function Calendar() {
+export function Calendar({ showAmounts = true, showSpendCircles = true, weekly = false, weekExpanded = false, onToggleWeek }: CalendarProps = {}) {
   const currentDate = useApp((s) => s.currentDate)
   const selectedDate = useApp((s) => s.selectedDate)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
   const scoped = useScopedTransactions()
+  const showingWeek = weekly && !weekExpanded
 
   const { status } = useMonthSummary()
-  const dates = useMemo(() => {
+  const monthDates = useMemo(() => {
     const grid = calendarGrid42(currentDate, startWeekday)
     // Drop trailing weeks that hold no day of this month (a 4- or 5-week month).
     while (grid.length > 28 && grid.slice(-7).every((d) => !isSameMonth(d, currentDate))) grid.splice(-7)
     return grid
   }, [currentDate, startWeekday])
-  const totals = useMemo(() => dailyTotals(scoped, dates), [scoped, dates])
-  const dailyBasis = useMemo(() => {
-    const monthExpenses = dates.filter((d) => isSameMonth(d, currentDate)).map((d) => totals.get(dayKey(d))?.expense ?? 0)
-    return dailySpendBasis(status.budget, daysInMonth(currentDate.getFullYear(), currentDate.getMonth() + 1), monthExpenses)
-  }, [dates, totals, currentDate, status.budget])
-  const headers = weekdayHeaders(startWeekday)
   const today = new Date()
+  // Day of the shown week, as a key (a fresh Date, so nothing below can change it).
+  const anchorKey = dayKey(weekAnchorDate(currentDate, selectedDate, new Date()))
+  const week = useMemo(
+    () => (showingWeek ? weekDates(parseDayKey(anchorKey), startWeekday) : null),
+    [showingWeek, anchorKey, startWeekday],
+  )
+  const dates = week ?? monthDates
+  const totals = useMemo(() => dailyTotals(scoped, [...monthDates, ...(week ?? [])]), [scoped, monthDates, week])
+  // The circle basis is the whole month even while one week shows, so expanding keeps the sizes.
+  const dailyBasis = useMemo(() => {
+    const monthExpenses = monthDates.filter((d) => isSameMonth(d, currentDate)).map((d) => totals.get(dayKey(d))?.expense ?? 0)
+    return dailySpendBasis(status.budget, daysInMonth(currentDate.getFullYear(), currentDate.getMonth() + 1), monthExpenses)
+  }, [monthDates, totals, currentDate, status.budget])
+  const headers = weekdayHeaders(startWeekday)
+
+  // 한 주 앞뒤로: the selected day moves 7 days; another month becomes the shown month (selectDay).
+  const moveWeek = (delta: number) => actions().selectDay(shiftWeek(parseDayKey(anchorKey), delta))
 
   // 좌우로 밀면 달이 바뀝니다(왼쪽 = 다음 달). 세로 드래그는 페이지 스크롤에 양보합니다.
   // 마우스 휠로 달을 넘기는 것은 페이지가 스크롤되지 않는 데스크탑 2열 화면에서만 합니다.
@@ -74,7 +103,9 @@ export function Calendar() {
     const dx = e.clientX - start.x
     if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.2) {
       swiped.current = true
-      actions().moveMonth(dx < 0 ? 1 : -1)
+      // One week showing: the swipe moves a week.
+      if (showingWeek) moveWeek(dx < 0 ? 1 : -1)
+      else actions().moveMonth(dx < 0 ? 1 : -1)
     }
   }
   const onClickCapture = (e: React.MouseEvent) => {
@@ -98,7 +129,35 @@ export function Calendar() {
   }
 
   return (
-    <section className={styles.calendar} aria-label="달력">
+    <section
+      className={styles.calendar}
+      aria-label="달력"
+      data-amounts={showAmounts || undefined}
+      data-circles={showSpendCircles || undefined}
+    >
+      {weekly && (
+        <div className={styles.weekControls}>
+          {showingWeek && week && (
+            <div className={styles.weekNav}>
+              <button type="button" className={styles.weekArrow} aria-label="이전 주" onClick={() => moveWeek(-1)}>
+                <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+              <span className={styles.weekTitle}>{weekRangeTitle(week)}</span>
+              <button type="button" className={styles.weekArrow} aria-label="다음 주" onClick={() => moveWeek(1)}>
+                <ChevronRight size={18} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <button type="button" className={styles.weekToggle} aria-expanded={!showingWeek} onClick={onToggleWeek}>
+            {showingWeek ? '한 달 보기' : '한 주 보기'}
+            {showingWeek ? (
+              <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
+            ) : (
+              <ChevronUp size={16} strokeWidth={2.4} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      )}
       <div className={styles.header} aria-hidden="true">
         {headers.map((day) => (
           <span key={day} data-weekday={day === '일' ? 'sun' : day === '토' ? 'sat' : undefined}>
@@ -108,7 +167,7 @@ export function Calendar() {
       </div>
 
       <div
-        key={yearMonth(currentDate)}
+        key={week ? `week-${dayKey(week[0])}` : yearMonth(currentDate)}
         className={styles.grid}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
@@ -139,19 +198,23 @@ export function Calendar() {
               onClick={() => actions().selectDay(date)}
             >
               <span className={styles.day}>{date.getDate()}</span>
-              <span className={styles.amounts} aria-hidden="true">
-                {total && total.income > 0 && <span className={styles.income}>+{formatCompact(total.income)}</span>}
-                {total && total.expense > 0 && <span className={styles.expense}>-{formatCompact(total.expense)}</span>}
-              </span>
-              <span className={styles.pit} aria-hidden="true">
-                {dot && (
-                  <span
-                    className={styles.dot}
-                    data-capped={dot.capped || undefined}
-                    style={{ width: dot.diameter, height: dot.diameter }}
-                  />
-                )}
-              </span>
+              {showAmounts && (
+                <span className={styles.amounts} aria-hidden="true">
+                  {total && total.income > 0 && <span className={styles.income}>+{formatCompact(total.income)}</span>}
+                  {total && total.expense > 0 && <span className={styles.expense}>-{formatCompact(total.expense)}</span>}
+                </span>
+              )}
+              {showSpendCircles && (
+                <span className={styles.pit} aria-hidden="true">
+                  {dot && (
+                    <span
+                      className={styles.dot}
+                      data-capped={dot.capped || undefined}
+                      style={{ width: dot.diameter, height: dot.diameter }}
+                    />
+                  )}
+                </span>
+              )}
             </button>
           )
         })}

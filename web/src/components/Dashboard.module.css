@@ -1,6 +1,7 @@
-/* Month summary on the header panel (design comp D). Four equal figures in a 2×2 grid — 수입 | 월간 합계 /
-   지출 | 연간 합계 — label 13 (--p-sec) over amount 21 (--p-fg), the right column right-aligned. Without
-   연간 합계, 월간 합계 spans both rows, centered between 수입 and 지출.
+/* Month summary on the header panel (design comp D). The visible figures (첫 화면 구성) are laid out by count:
+   4 = 2×2 — 수입 | 월간 합계 / 지출 | 연간 합계 — amounts 21; 3 = one row of three (start / center / end), 18;
+   2 = one row of two (start / end), 21; 1 = one big figure, 34. Label 13 (--p-sec) over the amount (--p-fg).
+   Detached (a band below the panel when 요약 is not the first block): amounts 18 / 16.5 / 19 / 28, bar 6.
    Budget: "남은 예산 N원" (15/700, number 17) left, "예산 97% 사용" (13, --p-sec) right, then an 8px bar
    (--p-track / --p-fill). Over budget: fill to 100%, 2px gap, hatched overflow in --p-warn, warning icon. */
 .dashboard {
@@ -26,10 +27,17 @@
   text-align: right;
 }
 
-/* No 연간 합계: 월간 합계 takes the right column of both rows. */
-.figures:not([data-yearly]) .figure[data-align='end'] {
-  grid-row: span 2;
-  align-self: center;
+.figure[data-align='center'] {
+  text-align: center;
+}
+
+.figures[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--sp-2);
+}
+
+.figures[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .figureTitle {
@@ -42,7 +50,7 @@
 
 .figureAmount {
   margin: 0;
-  font-size: 21px;
+  font-size: var(--amount);
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -53,11 +61,54 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Amount size by count (--amount), detached band slightly smaller. */
+.figures {
+  --amount: 21px;
+}
+
+.figures[data-count='3'] {
+  --amount: 18px;
+}
+
+.figures[data-count='1'] {
+  --amount: 34px;
+}
+
+.dashboard[data-detached] .figures[data-count='4'] {
+  --amount: 18px;
+}
+
+.dashboard[data-detached] .figures[data-count='3'] {
+  --amount: 16.5px;
+}
+
+.dashboard[data-detached] .figures[data-count='2'] {
+  --amount: 19px;
+}
+
+.dashboard[data-detached] .figures[data-count='1'] {
+  --amount: 28px;
+}
+
 /* 360px-class phones: the longest amounts still fit two columns. */
 @media (max-width: 369.98px) {
-  .figureAmount {
-    font-size: 19px;
+  .figures[data-count='2'],
+  .figures[data-count='4'] {
+    --amount: 19px;
   }
+
+  .figures[data-count='3'] {
+    --amount: 16px;
+  }
+}
+
+.dashboard[data-detached] {
+  gap: 14px;
+}
+
+.dashboard[data-detached] .track {
+  height: 6px;
+  border-radius: 3px;
 }
 
 .budget {

@@ -3,7 +3,9 @@
      Sunday / Saturday use --sunday / --saturday (header too); other-month days fade to 45%;
    - amount lines (10.5): +income in --income, -expense in --expense;
    - the spending circle (--spend), sized against the daily budget (spendDot.ts); a capped day gets a thin
-     outer ring. Income has no circle. The circle sits below the text, so it never covers an amount. */
+     outer ring. Income has no circle. The circle sits below the text, so it never covers an amount.
+   첫 화면 구성 can turn the amounts and / or the circles off; the cell height follows (design comp L):
+   68 both, 52 amounts only, 54 circles only, 40 neither (desktop 76 / 58 / 60 / 46). */
 .calendar {
   display: flex;
   flex-direction: column;
@@ -54,6 +56,18 @@
   align-items: center;
   min-width: 0;
   border-radius: var(--r-sm);
+}
+
+.calendar:not([data-circles]) .cell {
+  height: 52px;
+}
+
+.calendar:not([data-amounts]) .cell {
+  height: 54px;
+}
+
+.calendar:not([data-amounts]):not([data-circles]) .cell {
+  height: 40px;
 }
 
 .cell[data-outside] {
@@ -163,6 +177,18 @@
     padding-top: 2px;
   }
 
+  .calendar:not([data-circles]) .cell {
+    height: 58px;
+  }
+
+  .calendar:not([data-amounts]) .cell {
+    height: 60px;
+  }
+
+  .calendar:not([data-amounts]):not([data-circles]) .cell {
+    height: 46px;
+  }
+
   .day {
     width: 28px;
     height: 28px;
@@ -172,4 +198,62 @@
   .amounts {
     font-size: 11px;
   }
+}
+
+/* 주간 달력: ‹ 11월 29일 – 12월 5일 › on the left, "한 달 보기 ⌄" / "한 주 보기 ⌃" on the right. */
+.weekControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 44px;
+  margin: 0 calc(-1 * var(--sp-2)) 2px;
+}
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.weekArrow {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full);
+  color: var(--text-secondary);
+}
+
+.weekTitle {
+  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekToggle {
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.weekArrow:focus-visible,
+.weekToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

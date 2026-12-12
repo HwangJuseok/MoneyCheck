@@ -1,8 +1,21 @@
 // Device-local preferences (contract §3: theme, font, calendar start weekday, yearly total, header color,
-// payment-source filter, selected group tab and last used payment source are never synced).
+// 첫 화면 구성, payment-source filter, selected group tab and last used payment source are never synced).
 
 import { ALL_GROUP_KEY, APP_THEMES, type AppTheme } from '../domain'
 import { DEFAULT_HEADER_COLOR, parseHeaderColor, type HeaderColor } from './headerColors'
+import {
+  DEFAULT_BLOCK_ORDER,
+  DEFAULT_HOME_LAYOUT,
+  normalizeVisibility,
+  parseBlockOrder,
+  parseHomeLayout,
+  parseHomePreset,
+  resolveBlockOrder,
+  type HomeBlock,
+  type HomeLayout,
+  type HomePreset,
+  type HomeVisibility,
+} from './homeLayout'
 import { DEFAULT_NUMBER_FONT, parseNumberFont, type NumberFont } from './numberFont'
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
@@ -52,7 +65,21 @@ export interface Prefs {
   fontStyle: FontStyle
   /** 1 = Sunday, 2 = Monday */
   calendarStartWeekday: 1 | 2
+  /** 연간 합계: also the 연간 합계 switch of 첫 화면 구성 (the older key is kept, as on iOS). */
   showYearlyTotal: boolean
+  /** 첫 화면 구성 (data/homeLayout.ts), stored under the iOS @AppStorage names with the mc. prefix. */
+  homeLayout: HomeLayout
+  /** Order dragged by hand; the screen uses it only for 직접 배치 (resolveHomeOrder). */
+  homeBlockOrder: HomeBlock[]
+  homeShowIncome: boolean
+  homeShowExpense: boolean
+  homeShowMonthlyTotal: boolean
+  homeShowBudgetBar: boolean
+  homeShowSourceChips: boolean
+  homeShowDayAmounts: boolean
+  homeShowSpendCircles: boolean
+  /** Preset tapped last (base of the "직접 구성" note); null = none. */
+  homeLastPreset: HomePreset | null
   /** 상단 색상: month summary panel colors, independent of the theme (data/headerColors.ts). */
   headerColor: HeaderColor
   /** 숫자 글꼴 (data/numberFont.ts), device-local like iOS. */
@@ -65,6 +92,16 @@ export const DEFAULT_PREFS: Prefs = {
   fontStyle: 'system',
   calendarStartWeekday: 1,
   showYearlyTotal: true,
+  homeLayout: DEFAULT_HOME_LAYOUT,
+  homeBlockOrder: [...DEFAULT_BLOCK_ORDER],
+  homeShowIncome: true,
+  homeShowExpense: true,
+  homeShowMonthlyTotal: true,
+  homeShowBudgetBar: true,
+  homeShowSourceChips: true,
+  homeShowDayAmounts: true,
+  homeShowSpendCircles: true,
+  homeLastPreset: null,
   headerColor: DEFAULT_HEADER_COLOR,
   numberFont: DEFAULT_NUMBER_FONT,
   lastPaymentSourceID: null,
@@ -75,6 +112,16 @@ export const PREF_KEYS = {
   fontStyle: 'mc.fontStyle',
   calendarStartWeekday: 'mc.calendarStartWeekday',
   showYearlyTotal: 'mc.showYearlyTotal',
+  homeLayout: 'mc.homeLayout',
+  homeBlockOrder: 'mc.homeBlockOrder',
+  homeShowIncome: 'mc.homeShowIncome',
+  homeShowExpense: 'mc.homeShowExpense',
+  homeShowMonthlyTotal: 'mc.homeShowMonthlyTotal',
+  homeShowBudgetBar: 'mc.homeShowBudgetBar',
+  homeShowSourceChips: 'mc.homeShowSourceChips',
+  homeShowDayAmounts: 'mc.homeShowDayAmounts',
+  homeShowSpendCircles: 'mc.homeShowSpendCircles',
+  homeLastPreset: 'mc.homeLastPreset',
   headerColor: 'mc.headerColor',
   numberFont: 'mc.numberFont',
   lastPaymentSourceID: 'mc.lastPaymentSourceID',
@@ -98,11 +145,23 @@ export function loadPrefs(storage: KeyValueStorage): Prefs {
   const last = storage.getItem(PREF_KEYS.lastPaymentSourceID)
   const header = storage.getItem(PREF_KEYS.headerColor)
   const numberFont = storage.getItem(PREF_KEYS.numberFont)
+  // Switches are on unless stored as 'false' (all on by default, like iOS @AppStorage).
+  const flag = (key: keyof typeof PREF_KEYS) => storage.getItem(PREF_KEYS[key]) !== 'false'
   return {
     theme: (APP_THEMES as readonly string[]).includes(theme ?? '') ? (theme as AppTheme) : DEFAULT_PREFS.theme,
     fontStyle: parseFontStyle(font),
     calendarStartWeekday: weekday === '2' ? 2 : 1,
     showYearlyTotal: yearly == null ? DEFAULT_PREFS.showYearlyTotal : yearly === 'true',
+    homeLayout: parseHomeLayout(storage.getItem(PREF_KEYS.homeLayout)),
+    homeBlockOrder: parseBlockOrder(storage.getItem(PREF_KEYS.homeBlockOrder)) ?? [...DEFAULT_BLOCK_ORDER],
+    homeShowIncome: flag('homeShowIncome'),
+    homeShowExpense: flag('homeShowExpense'),
+    homeShowMonthlyTotal: flag('homeShowMonthlyTotal'),
+    homeShowBudgetBar: flag('homeShowBudgetBar'),
+    homeShowSourceChips: flag('homeShowSourceChips'),
+    homeShowDayAmounts: flag('homeShowDayAmounts'),
+    homeShowSpendCircles: flag('homeShowSpendCircles'),
+    homeLastPreset: parseHomePreset(storage.getItem(PREF_KEYS.homeLastPreset)),
     headerColor: parseHeaderColor(header),
     numberFont: parseNumberFont(numberFont),
     lastPaymentSourceID: last ? last.toLowerCase() : null,
@@ -112,10 +171,64 @@ export function loadPrefs(storage: KeyValueStorage): Prefs {
 export function savePref<K extends keyof Prefs>(storage: KeyValueStorage, key: K, value: Prefs[K]): void {
   try {
     if (value == null) storage.removeItem(PREF_KEYS[key])
-    else storage.setItem(PREF_KEYS[key], String(value))
+    else storage.setItem(PREF_KEYS[key], Array.isArray(value) ? value.join(',') : String(value))
   } catch {
     // best effort
   }
+}
+
+// ---------------------------------------------------------------------------
+// 첫 화면 구성 (data/homeLayout.ts)
+
+type HomeVisibilityPrefs = Pick<
+  Prefs,
+  | 'showYearlyTotal'
+  | 'homeShowIncome'
+  | 'homeShowExpense'
+  | 'homeShowMonthlyTotal'
+  | 'homeShowBudgetBar'
+  | 'homeShowSourceChips'
+  | 'homeShowDayAmounts'
+  | 'homeShowSpendCircles'
+>
+
+/** The eight switches as stored (before normalizing). */
+export function rawHomeVisibility(prefs: HomeVisibilityPrefs): HomeVisibility {
+  return {
+    income: prefs.homeShowIncome,
+    expense: prefs.homeShowExpense,
+    monthlyTotal: prefs.homeShowMonthlyTotal,
+    yearlyTotal: prefs.showYearlyTotal,
+    budgetBar: prefs.homeShowBudgetBar,
+    sourceChips: prefs.homeShowSourceChips,
+    dayAmounts: prefs.homeShowDayAmounts,
+    spendCircles: prefs.homeShowSpendCircles,
+  }
+}
+
+/** Switches used on screen (지출 is turned on when every summary figure is off). */
+export function homeVisibility(prefs: HomeVisibilityPrefs): HomeVisibility {
+  return normalizeVisibility(rawHomeVisibility(prefs))
+}
+
+/** Prefs to store for a set of switches (normalized first). */
+export function homeVisibilityPrefs(visibility: HomeVisibility): HomeVisibilityPrefs {
+  const v = normalizeVisibility(visibility)
+  return {
+    showYearlyTotal: v.yearlyTotal,
+    homeShowIncome: v.income,
+    homeShowExpense: v.expense,
+    homeShowMonthlyTotal: v.monthlyTotal,
+    homeShowBudgetBar: v.budgetBar,
+    homeShowSourceChips: v.sourceChips,
+    homeShowDayAmounts: v.dayAmounts,
+    homeShowSpendCircles: v.spendCircles,
+  }
+}
+
+/** Block order on screen for the stored layout and order. */
+export function resolveHomeOrder(prefs: Pick<Prefs, 'homeLayout' | 'homeBlockOrder'>): HomeBlock[] {
+  return resolveBlockOrder(prefs.homeLayout, prefs.homeBlockOrder)
 }
 
 export function loadHiddenKeys(storage: KeyValueStorage): string[] {
