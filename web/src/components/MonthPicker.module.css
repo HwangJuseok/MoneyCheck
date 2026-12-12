@@ -1,11 +1,11 @@
-/* Year/month popover under the top bar title. Centered on the month group (chevron · title · chevron).
+/* Year/month popover under the top bar title. Left-aligned with the month group (‹ 12월 ⌄ ›, which sits at the
+   left of the top bar), so it stays on screen on a phone.
    Popover paper: paper-fresh + 1px rule + popover shadow, radius 12. */
 
 .popover {
   position: absolute;
   top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
   z-index: 30;
   width: 272px;
   max-width: calc(100vw - 24px);
@@ -21,7 +21,7 @@
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-4px);
+    transform: translateY(-4px);
   }
 }
 

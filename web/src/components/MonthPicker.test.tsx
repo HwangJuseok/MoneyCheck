@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { makeDate } from '../domain'
@@ -16,6 +17,7 @@ import {
   stepPickerYear,
 } from './monthPickerLogic'
 import { TopBar } from './TopBar'
+import { monthTitle, splitMonthTitle } from './uiText'
 
 const today = makeDate(2026, 12, 12)
 const noop = () => undefined
@@ -137,5 +139,48 @@ describe('TopBar title', () => {
     expect(html).toContain(', 연도와 월 선택"')
     expect(html).not.toContain('오늘 날짜로 이동')
     expect(html).not.toContain('role="dialog"')
+  })
+})
+
+describe('TopBar layout (1안 아이콘만)', () => {
+  const labels = (html: string) => [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1])
+
+  it('puts ‹ month › first, then bare icons 검색 · 그래프 · 목록 · 설정', () => {
+    const html = renderToStaticMarkup(<TopBar onList={noop} onGraph={noop} />)
+    expect(labels(html)).toEqual(['이전 달', expect.stringContaining(', 연도와 월 선택'), '다음 달', '검색', '그래프', '목록', '설정'])
+    expect(html).toContain('title="연도와 월 선택 (오늘로 이동: T)"')
+    expect(html).toContain('title="검색"')
+    expect(html).not.toContain('aria-pressed="true"')
+  })
+
+  it('marks the open right-panel view as pressed', () => {
+    const html = renderToStaticMarkup(<TopBar onList={noop} onGraph={noop} listActive graphActive={false} />)
+    expect(html).toMatch(/aria-label="목록" title="목록" aria-pressed="true" data-active="true"/)
+    expect(html).toMatch(/aria-label="그래프" title="그래프" aria-pressed="false"/)
+  })
+
+  it('splits another year into a year part and a month part (two-line form on a narrow bar)', () => {
+    expect(splitMonthTitle(monthTitle(makeDate(2025, 12, 1), today))).toEqual({ year: '2025년', month: '12월' })
+    expect(splitMonthTitle(monthTitle(makeDate(2026, 3, 1), today))).toEqual({ month: '3월' })
+    const thisYear = renderToStaticMarkup(<TopBar onList={noop} onGraph={noop} />)
+    expect(thisYear).not.toContain('data-long')
+    expect(thisYear).toMatch(/aria-live="polite"><span class="[^"]*titleMonth[^"]*">\d{1,2}월<\/span><\/span>/)
+  })
+})
+
+describe('TopBar styles', () => {
+  const css = readFileSync(new URL('./TopBar.module.css', import.meta.url), 'utf8')
+
+  it('never wraps the month title and steps it down by the bar width', () => {
+    expect(css).toMatch(/\n\.title {[^}]*white-space: nowrap;/)
+    expect(css).toMatch(/\n\.title {[^}]*flex-shrink: 0;/)
+    expect(css).toContain('container: topbar / inline-size;')
+    expect(css).toMatch(/@container topbar \(max-width: [\d.]+px\) {\s*\.title\[data-long\] \.titleText {\s*flex-direction: column;/)
+  })
+
+  it('draws the icons bare: no circle ground, a capsule only when active', () => {
+    const rule = css.slice(css.indexOf('\n.icon {'), css.indexOf('}', css.indexOf('\n.icon {')))
+    expect(rule).not.toContain('background')
+    expect(css).toMatch(/\.icon\[data-active\]::before {\s*background: var\(--p-btn\);/)
   })
 })

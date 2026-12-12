@@ -8,6 +8,12 @@ export function monthTitle(date: Date, today: Date = new Date()): string {
   return date.getFullYear() === today.getFullYear() ? `${month}월` : `${date.getFullYear()}년 ${month}월`
 }
 
+/** monthTitle split for the top bar: "2025년 12월" → year "2025년" + month "12월"; "12월" has no year part. */
+export function splitMonthTitle(title: string): { year?: string; month: string } {
+  const match = /^(\d+년) (.+)$/.exec(title)
+  return match ? { year: match[1], month: match[2] } : { month: title }
+}
+
 /**
  * iOS DashboardView.budgetCaption. `groupName` (group tab) prefixes the caption: "주석 예산 64% 사용 · …".
  * A budget of 0 (not set) reads "예산이 설정되지 않았어요" either way.
