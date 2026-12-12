@@ -1,96 +1,224 @@
-/* Theme variables, ported from MoneyCheck/Helpers/AppAppearance.swift. Set via <html data-theme="…">.
-   --income / --expense / --fixed are also written at runtime from domain transactionTypeColor(theme). */
+/* Design tokens (docs/design-redesign-plan.md 2-1). Set via <html data-theme="…" data-font="…">.
+   Colors are defined per theme here only — no runtime overrides. Component css should use the role tokens
+   (--bg --surface --control --text --text-secondary --faded --rule --rule-strong --accent --on-accent
+   --income --expense --fixed --danger --recurring --shadow-1/2/3). The old names at the bottom of each block
+   (--divider --track --emerald --shadow --accent-2 --sunday --saturday) are aliases kept until W2–W5. */
 
-:root,
-[data-theme='Light'] {
-  color-scheme: light;
-  --bg: #f7f2e6;
-  --surface: #ffffff;
-  --text: #000000;
-  --text-secondary: rgba(60, 60, 67, 0.6);
-  --accent: #007aff;
-  --accent-2: rgba(0, 122, 255, 0.7);
-  --divider: rgba(60, 60, 67, 0.13);
-  --track: rgba(60, 60, 67, 0.11);
-  --income: #007aff;
-  --expense: #ff3b30;
-  --fixed: #ff9500;
-  --danger: #ff3b30;
-  --emerald: #10b981;
-  --sunday: #e64d4d;
-  --saturday: #4d80e6;
-  --faded: rgba(60, 60, 67, 0.3);
-  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  --backdrop: rgba(0, 0, 0, 0.35);
-  --on-accent: #ffffff;
+/* ---------- Scales shared by every theme ---------- */
+:root {
+  /* Type scale (px) — amount-xl / title / heading / body / input / label / caption / micro. Nothing under 11. */
+  --fs-amount-xl: 28px;
+  --fs-title: 20px;
+  --fs-heading: 17px;
+  --fs-input: 16px; /* inputs stay 16px so iOS Safari does not zoom */
+  --fs-body: 15px;
+  --fs-label: 13px;
+  --fs-caption: 12px;
+  --fs-micro: 11px;
+  --lh-tight: 1.25; /* single-line amounts and titles */
+  --lh-label: 1.4;
+  --lh-body: 1.5;
+
+  /* Spacing (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radius */
+  --r-xs: 4px; /* badges */
+  --r-sm: 8px; /* calendar day marker, small buttons */
+  --r-md: 12px; /* cards, buttons, inputs, keypad */
+  --r-lg: 20px; /* sheets, dialogs, side panel */
+  --r-full: 999px;
+
+  /* Motion */
+  --dur-press: 120ms;
+  --dur-state: 180ms;
+  --dur-sheet: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* System: iOS keeps the warm beige palette in light mode, dark palette when the OS is dark. */
-[data-theme='System'] {
-  color-scheme: light dark;
-  --surface: #ebe3d4;
-}
-
-@media (prefers-color-scheme: dark) {
-  [data-theme='System'] {
-    --bg: #2b2e33;
-    --surface: #3b3d45;
-    --text: #ffffff;
-    --text-secondary: rgba(235, 235, 245, 0.6);
-    --accent: #0a84ff;
-    --accent-2: rgba(10, 132, 255, 0.7);
-    --divider: rgba(235, 235, 245, 0.13);
-    --track: rgba(235, 235, 245, 0.11);
-    --faded: rgba(235, 235, 245, 0.3);
-    --backdrop: rgba(0, 0, 0, 0.55);
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-press: 0ms;
+    --dur-state: 0ms;
+    --dur-sheet: 0ms;
   }
 }
 
-[data-theme='Dark'] {
-  color-scheme: dark;
-  --bg: #2b2e33;
-  --surface: #3b3d45;
-  --text: #ffffff;
-  --text-secondary: rgba(235, 235, 245, 0.6);
-  --accent: #0a84ff;
-  --accent-2: rgba(10, 132, 255, 0.7);
-  --divider: rgba(235, 235, 245, 0.13);
-  --track: rgba(235, 235, 245, 0.11);
-  --faded: rgba(235, 235, 245, 0.3);
-  --backdrop: rgba(0, 0, 0, 0.55);
+/* ---------- Light (also System in light appearance): paper + ink ---------- */
+:root,
+[data-theme='Light'],
+[data-theme='System'] {
+  color-scheme: light;
+  --bg: #f7f2e6; /* paper */
+  --surface: #fffcf5; /* paper-fresh: cards, popovers, inputs */
+  --control: #ede6d6; /* paper-pressed: chips, circle buttons, segment tracks, keypad */
+  --text: #2a2520; /* ink */
+  --text-secondary: #6b6257; /* ink-soft */
+  --faded: #a39a8c; /* ink-faded: disabled / other-month dates only */
+  --rule: #e3dac7;
+  --rule-strong: #8a7f6e; /* ledger total double rule */
+  --accent: #2b4fa0; /* pen-blue */
+  --on-accent: #fffcf5;
+  --income: #2b4fa0;
+  --expense: #b93a2a; /* red-ink */
+  --danger: #b93a2a;
+  --fixed: #8f5a0a; /* ochre-ink */
+  --recurring: #2a7354; /* green-ink */
+  --sunday: #b93a2a;
+  --saturday: #2b4fa0;
+  --shadow-1: 0 2px 6px rgba(58, 44, 20, 0.1), 0 8px 24px rgba(58, 44, 20, 0.12); /* popover, toast */
+  --shadow-2: 0 2px 4px rgba(58, 44, 20, 0.14), 0 6px 16px rgba(58, 44, 20, 0.18); /* floating button */
+  --shadow-3: 0 16px 48px rgba(40, 30, 12, 0.24); /* sheet, dialog */
+  --backdrop: rgba(33, 30, 26, 0.4);
+
+  /* aliases */
+  --accent-2: rgba(43, 79, 160, 0.7);
+  --divider: var(--rule);
+  --track: var(--control);
+  --emerald: var(--recurring);
+  --shadow: var(--shadow-2);
 }
 
+[data-theme='System'] {
+  color-scheme: light dark;
+}
+
+/* ---------- Dark (also System in dark appearance): night paper ---------- */
+[data-theme='Dark'] {
+  color-scheme: dark;
+  --bg: #211e1a;
+  --surface: #2b2722;
+  --control: #37322b;
+  --text: #f2ecdf;
+  --text-secondary: #b3a998;
+  --faded: #6f675b;
+  --rule: #3a352e;
+  --rule-strong: #8c8273;
+  --accent: #8fb0f0;
+  --on-accent: #1b1916;
+  --income: #8fb0f0;
+  --expense: #f08a7c;
+  --danger: #f08a7c;
+  --fixed: #e2b15b;
+  --recurring: #7fc8a4;
+  --sunday: #f08a7c;
+  --saturday: #8fb0f0;
+  --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.4);
+  --backdrop: rgba(0, 0, 0, 0.55);
+
+  --accent-2: rgba(143, 176, 240, 0.7);
+  --divider: var(--rule);
+  --track: var(--control);
+  --emerald: var(--recurring);
+  --shadow: var(--shadow-2);
+}
+
+/* Same values as [data-theme='Dark'] — keep the two blocks in sync. */
+@media (prefers-color-scheme: dark) {
+  [data-theme='System'] {
+    --bg: #211e1a;
+    --surface: #2b2722;
+    --control: #37322b;
+    --text: #f2ecdf;
+    --text-secondary: #b3a998;
+    --faded: #6f675b;
+    --rule: #3a352e;
+    --rule-strong: #8c8273;
+    --accent: #8fb0f0;
+    --on-accent: #1b1916;
+    --income: #8fb0f0;
+    --expense: #f08a7c;
+    --danger: #f08a7c;
+    --fixed: #e2b15b;
+    --recurring: #7fc8a4;
+    --sunday: #f08a7c;
+    --saturday: #8fb0f0;
+    --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.4);
+    --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.4);
+    --backdrop: rgba(0, 0, 0, 0.55);
+
+    --accent-2: rgba(143, 176, 240, 0.7);
+    --divider: var(--rule);
+    --track: var(--control);
+    --emerald: var(--recurring);
+    --shadow: var(--shadow-2);
+  }
+}
+
+/* ---------- Pink: pastel paper, rose inks darkened to reach 4.5:1 as text ---------- */
 [data-theme='Pink'] {
   color-scheme: light;
   --bg: #fff5f7;
   --surface: #ffffff;
+  --control: #fce8ee;
   --text: #2c1a2c;
-  --text-secondary: #8a7b8c;
-  --accent: #ff6b8b;
-  --accent-2: #ffb7c5;
-  --divider: rgba(138, 123, 140, 0.22);
-  --track: rgba(138, 123, 140, 0.18);
-  --income: #ffb7c5;
-  --expense: #ff6b8b;
-  --fixed: rgba(255, 107, 139, 0.78);
-  --faded: rgba(138, 123, 140, 0.35);
+  --text-secondary: #6f5f71;
+  --faded: #b09caa;
+  --rule: #f0dde3;
+  --rule-strong: #9e8a98;
+  --accent: #c2255a;
+  --on-accent: #ffffff;
+  --income: #9e3c7a; /* berry */
+  --expense: #c2255a; /* rose (= accent, as before) */
+  --danger: #b8322f;
+  --fixed: #a34a63; /* dusty rose */
+  --recurring: #2a7354;
+  --sunday: #b8322f;
+  --saturday: #3a66c4;
+  --shadow-1: 0 2px 6px rgba(44, 26, 44, 0.08), 0 8px 24px rgba(44, 26, 44, 0.1);
+  --shadow-2: 0 2px 4px rgba(44, 26, 44, 0.12), 0 6px 16px rgba(44, 26, 44, 0.16);
+  --shadow-3: 0 16px 48px rgba(44, 26, 44, 0.22);
+  --backdrop: rgba(44, 26, 44, 0.35);
+
+  --accent-2: #ffb7c5; /* pastel pink, decoration only (never text) */
+  --divider: var(--rule);
+  --track: var(--control);
+  --emerald: var(--recurring);
+  --shadow: var(--shadow-2);
 }
 
+/* ---------- BlackPink: black + hot pink, inks lightened to reach 4.5:1 on surfaces ---------- */
 [data-theme='BlackPink'] {
   color-scheme: dark;
   --bg: #000000;
   --surface: #18181c;
+  --control: #222026;
   --text: #ffffff;
   --text-secondary: #9e8c99;
-  --accent: #ff1778;
-  --accent-2: #ff85b3;
-  --divider: rgba(158, 140, 153, 0.22);
-  --track: rgba(158, 140, 153, 0.18);
-  --faded: rgba(158, 140, 153, 0.35);
+  --faded: #6b5e67;
+  --rule: #2c282e;
+  --rule-strong: #8a7a86;
+  --accent: #ff2a85;
+  --on-accent: #000000; /* white on hot pink is only 3.7:1 */
+  --income: #4c9aff;
+  --expense: #ff453a;
+  --danger: #ff453a;
+  --fixed: #ff9500;
+  --recurring: #10b981;
+  --sunday: #ff5c5c;
+  --saturday: #5c8ff0;
+  --shadow-1: 0 0 0 1px var(--rule), 0 8px 24px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 0 0 1px var(--rule), 0 6px 16px rgba(0, 0, 0, 0.6);
+  --shadow-3: 0 0 0 1px var(--rule), 0 16px 48px rgba(0, 0, 0, 0.6);
   --backdrop: rgba(0, 0, 0, 0.6);
+
+  --accent-2: #ff85b3;
+  --divider: var(--rule);
+  --track: var(--control);
+  --emerald: var(--recurring);
+  --shadow: var(--shadow-2);
 }
 
-/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. */
+/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. No web fonts. */
 :root {
   --font-base: system-ui, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR',
     'Malgun Gothic', sans-serif;

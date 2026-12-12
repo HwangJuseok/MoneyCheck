@@ -12,11 +12,11 @@ interface PageProps {
 }
 
 const THEME_PREVIEW: Record<AppTheme, { bg: string; accent: string; subtitle?: string }> = {
-  System: { bg: 'linear-gradient(135deg, #F7F2E6 50%, #2B2E33 50%)', accent: '#007AFF', subtitle: '기기 설정에 따라 밝게 / 어둡게' },
-  Light: { bg: '#F7F2E6', accent: '#007AFF' },
-  Dark: { bg: '#2B2E33', accent: '#0A84FF' },
-  Pink: { bg: '#FFF5F7', accent: '#FF6B8B' },
-  BlackPink: { bg: '#000000', accent: '#FF1778' },
+  System: { bg: 'linear-gradient(135deg, #F7F2E6 50%, #211E1A 50%)', accent: '#2B4FA0', subtitle: '기기 설정에 따라 밝게 / 어둡게' },
+  Light: { bg: '#F7F2E6', accent: '#2B4FA0' },
+  Dark: { bg: '#211E1A', accent: '#8FB0F0' },
+  Pink: { bg: '#FFF5F7', accent: '#C2255A' },
+  BlackPink: { bg: '#000000', accent: '#FF2A85' },
 }
 
 export function SettingsThemePage({ onBack }: PageProps) {

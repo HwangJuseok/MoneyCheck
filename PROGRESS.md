@@ -28,7 +28,10 @@
 
 ### ▶ 진행 중: 전체 디자인 개편 (2026-12-12 요청)
 - 사용자 결정: 웹+iOS 둘 다, '따뜻한 종이·장부 느낌 다듬기'. Impeccable 스킬은 이 세션에 안 켜져 있어 문서를 직접 따름(실행기 미사용).
-- [ ] planner 계획(PRODUCT.md·DESIGN.md 초안, 현재 UI 진단, 단계별 계획) → 연·월 팝업 병합 뒤 단계별 implementer 구현 → 스크린샷 재촬영
+- [x] planner 계획 → `docs/design-redesign-plan.md`(토큰·규칙·진단·단계 W1~W6, I1~I7). PRODUCT.md 저장. 사용자 답: 강조색 #2B4FA0, Pink 유지+글자색 보정, iPad 2열 포함.
+- 브랜치: feature/redesign (feature/month-picker 위. main 병합은 사용자 승인 대기 중인 cron·picker 커밋 포함)
+- [~] W1 웹 토큰 + I1 iOS 토큰(System 다크 결함 수정) 동시 진행 중(implementer 2개, 파일 안 겹침)
+- [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
 
 ### ▶ 진행 중: 메인 상단 연·월 선택 팝업 (feature/month-picker, 2026-12-12)
 - 브랜치 위치: feature/cron-rotation(622de51, 아직 main 병합 전 — 사용자 승인 대기) 위에서 시작.

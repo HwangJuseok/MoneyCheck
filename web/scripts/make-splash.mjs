@@ -18,7 +18,7 @@ const OUT_DIR = PUBLIC_DIR + 'splash/'
 /** 실행 화면 색. index.html(#launch-splash)과 같아야 합니다. */
 const SCHEMES = {
   light: { bg: '#F7F2E6', text: '#1C1C1E' },
-  dark: { bg: '#2B2E33', text: '#FFFFFF' }, // 앱 다크 테마 배경(--bg)과 같음
+  dark: { bg: '#211E1A', text: '#FFFFFF' }, // 앱 다크 테마 배경(--bg)과 같음
 }
 
 /** 세로 방향 기기 CSS 크기 @ 배율 */

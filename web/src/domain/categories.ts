@@ -183,7 +183,17 @@ export function availableCategories(
   return [...builtIns, ...customs]
 }
 
-/** iOS TransactionType.color */
+/** Ink colors for transaction types (light appearance; docs/design-redesign-plan.md 2-1). */
+const TYPE_INK = {
+  income: '#2B4FA0', // pen-blue
+  expense: '#B93A2A', // red-ink
+  fixed: '#8F5A0A', // ochre-ink
+} as const
+
+/**
+ * iOS TransactionType.color. The web UI reads the theme-aware --income / --expense / --fixed variables
+ * (styles/themes.css) instead; this is the plain value for non-CSS uses.
+ */
 export function transactionTypeColor(type: TransactionType, theme: AppTheme = 'System'): string {
   if (theme === 'Pink') {
     switch (type) {
@@ -197,10 +207,10 @@ export function transactionTypeColor(type: TransactionType, theme: AppTheme = 'S
   }
   switch (type) {
     case '수입':
-      return SYSTEM_COLORS.blue
+      return TYPE_INK.income
     case '지출':
-      return SYSTEM_COLORS.red
+      return TYPE_INK.expense
     case '고정 지출':
-      return SYSTEM_COLORS.orange
+      return TYPE_INK.fixed
   }
 }

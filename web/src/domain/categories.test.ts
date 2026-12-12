@@ -36,7 +36,7 @@ describe('categories', () => {
     expect(resolveCategory('의료비', [], 'Pink').color).toBe('rgba(255, 107, 139, 0.82)')
     expect(resolveCategory('기타', [], 'Pink').color).toBe('#8A7B8C')
     expect(resolveCategory('월급', [], 'BlackPink').color).toBe('#10B981')
-    expect(transactionTypeColor('수입')).toBe('#007AFF')
+    expect(transactionTypeColor('수입')).toBe('#2B4FA0')
     expect(transactionTypeColor('고정 지출', 'Pink')).toBe('rgba(255, 107, 139, 0.78)')
   })
 
