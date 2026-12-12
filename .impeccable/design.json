@@ -1,0 +1,781 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T07:53:24+00:00",
+  "title": "Design System: MoneyCheck",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "종이 (Paper)",
+        "canonical": "#f7f2e6",
+        "oklch": "oklch(96.2% 0.017 88.0)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#23211d",
+          "#3d3a33",
+          "#59554b",
+          "#7b776c",
+          "#a29e94",
+          "#cac7c0",
+          "#efeeec"
+        ]
+      },
+      "paper-fresh": {
+        "role": "neutral",
+        "displayName": "새 종이 (Paper Fresh)",
+        "canonical": "#fffcf5",
+        "oklch": "oklch(99.1% 0.010 87.5)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#23211f",
+          "#3c3a36",
+          "#575550",
+          "#7a7771",
+          "#a19e98",
+          "#c9c7c3",
+          "#efeeed"
+        ]
+      },
+      "paper-pressed": {
+        "role": "neutral",
+        "displayName": "눌린 종이 (Paper Pressed)",
+        "canonical": "#ede6d6",
+        "oklch": "oklch(92.6% 0.023 87.2)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#24211b",
+          "#3f3a30",
+          "#5a5548",
+          "#7d7769",
+          "#a49e91",
+          "#cbc7bd",
+          "#f0eeeb"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "먹 (Ink)",
+        "canonical": "#2a2520",
+        "oklch": "oklch(26.8% 0.012 67.3)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#24211e",
+          "#3e3a35",
+          "#5a544f",
+          "#7c7670",
+          "#a39d98",
+          "#cbc6c2",
+          "#f0eeed"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "옅은 먹 (Ink Soft)",
+        "canonical": "#6b6257",
+        "oklch": "oklch(50.1% 0.021 72.9)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#25211c",
+          "#403931",
+          "#5c544a",
+          "#7f766a",
+          "#a69d92",
+          "#ccc6bf",
+          "#f0eeeb"
+        ]
+      },
+      "ink-faded": {
+        "role": "neutral",
+        "displayName": "바랜 먹 (Ink Faded)",
+        "canonical": "#a39a8c",
+        "oklch": "oklch(69.0% 0.023 79.0)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#25211b",
+          "#403a30",
+          "#5c5448",
+          "#7f7669",
+          "#a59d91",
+          "#ccc6bd",
+          "#f0eeeb"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "선 (Rule)",
+        "canonical": "#e3dac7",
+        "oklch": "oklch(89.0% 0.027 85.7)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#252119",
+          "#403a2e",
+          "#5c5445",
+          "#7f7765",
+          "#a59e8e",
+          "#ccc7bb",
+          "#f0eeea"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "진한 선 (Rule Strong)",
+        "canonical": "#8a7f6e",
+        "oklch": "oklch(60.1% 0.028 78.8)",
+        "tonalRamp": [
+          "#0d0b08",
+          "#262119",
+          "#41392d",
+          "#5e5445",
+          "#817665",
+          "#a79d8d",
+          "#cdc6bb",
+          "#f1eeea"
+        ]
+      },
+      "pen-blue": {
+        "role": "primary",
+        "displayName": "만년필 청색 (Pen Blue)",
+        "canonical": "#2b4fa0",
+        "oklch": "oklch(44.8% 0.138 263.7)",
+        "tonalRamp": [
+          "#060b17",
+          "#0e1f46",
+          "#1b3673",
+          "#2e509d",
+          "#4c74c8",
+          "#779deb",
+          "#adc8fd",
+          "#e6efff"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "강조색 위 글자 (On Accent)",
+        "canonical": "#fffcf5",
+        "oklch": "oklch(99.1% 0.010 87.5)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#23211f",
+          "#3c3a36",
+          "#575550",
+          "#7a7771",
+          "#a19e98",
+          "#c9c7c3",
+          "#efeeed"
+        ]
+      },
+      "red-ink": {
+        "role": "secondary",
+        "displayName": "붉은 잉크 (Red Ink)",
+        "canonical": "#b93a2a",
+        "oklch": "oklch(53.2% 0.166 30.5)",
+        "tonalRamp": [
+          "#170504",
+          "#440602",
+          "#700d04",
+          "#9a2214",
+          "#c64736",
+          "#ec7765",
+          "#fdb1a4",
+          "#ffe9e5"
+        ]
+      },
+      "ochre-ink": {
+        "role": "tertiary",
+        "displayName": "황토 잉크 (Ochre Ink)",
+        "canonical": "#8f5a0a",
+        "oklch": "oklch(51.5% 0.109 69.0)",
+        "tonalRamp": [
+          "#110903",
+          "#321c00",
+          "#533202",
+          "#784900",
+          "#a06a23",
+          "#c69359",
+          "#e4c099",
+          "#f9ecdf"
+        ]
+      },
+      "green-ink": {
+        "role": "tertiary",
+        "displayName": "녹색 잉크 (Green Ink)",
+        "canonical": "#2a7354",
+        "oklch": "oklch(50.1% 0.088 162.2)",
+        "tonalRamp": [
+          "#050e09",
+          "#05291a",
+          "#0a462f",
+          "#1e6447",
+          "#408868",
+          "#70ae90",
+          "#a9d3bd",
+          "#e4f3eb"
+        ]
+      },
+      "paper-night": {
+        "role": "neutral",
+        "displayName": "종이 · 밤 (Paper Night)",
+        "canonical": "#211e1a",
+        "oklch": "oklch(23.7% 0.009 75.2)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#23211f",
+          "#3d3a37",
+          "#585550",
+          "#7a7772",
+          "#a19e99",
+          "#c9c7c3",
+          "#efeeed"
+        ]
+      },
+      "paper-fresh-night": {
+        "role": "neutral",
+        "displayName": "새 종이 · 밤 (Paper Fresh Night)",
+        "canonical": "#2b2722",
+        "oklch": "oklch(27.5% 0.011 73.5)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#23211f",
+          "#3d3a36",
+          "#59544f",
+          "#7b7771",
+          "#a29e98",
+          "#cac7c3",
+          "#efeeed"
+        ]
+      },
+      "paper-pressed-night": {
+        "role": "neutral",
+        "displayName": "눌린 종이 · 밤 (Paper Pressed Night)",
+        "canonical": "#37322b",
+        "oklch": "oklch(32.0% 0.014 76.4)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#24211e",
+          "#3e3a34",
+          "#5a544d",
+          "#7c766e",
+          "#a39e96",
+          "#cac7c1",
+          "#efeeec"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "먹 · 밤 (Ink Night)",
+        "canonical": "#f2ecdf",
+        "oklch": "oklch(94.4% 0.018 86.1)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#24211c",
+          "#3e3a32",
+          "#5a554a",
+          "#7c776b",
+          "#a39e93",
+          "#cac7bf",
+          "#efeeec"
+        ]
+      },
+      "ink-soft-night": {
+        "role": "neutral",
+        "displayName": "옅은 먹 · 밤 (Ink Soft Night)",
+        "canonical": "#b3a998",
+        "oklch": "oklch(73.8% 0.026 81.1)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#25211a",
+          "#403a2e",
+          "#5d5446",
+          "#7f7666",
+          "#a69d8e",
+          "#cdc6bc",
+          "#f0eeea"
+        ]
+      },
+      "ink-faded-night": {
+        "role": "neutral",
+        "displayName": "바랜 먹 · 밤 (Ink Faded Night)",
+        "canonical": "#6f675b",
+        "oklch": "oklch(51.8% 0.021 78.1)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#25211b",
+          "#3f3a31",
+          "#5b5449",
+          "#7e766a",
+          "#a59d92",
+          "#ccc6be",
+          "#f0eeeb"
+        ]
+      },
+      "rule-night": {
+        "role": "neutral",
+        "displayName": "선 · 밤 (Rule Night)",
+        "canonical": "#3a352e",
+        "oklch": "oklch(33.2% 0.014 76.4)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#24211e",
+          "#3e3a34",
+          "#5a544d",
+          "#7c766e",
+          "#a39e96",
+          "#cac7c1",
+          "#efeeec"
+        ]
+      },
+      "rule-strong-night": {
+        "role": "neutral",
+        "displayName": "진한 선 · 밤 (Rule Strong Night)",
+        "canonical": "#8c8273",
+        "oklch": "oklch(61.1% 0.025 78.1)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#25211a",
+          "#40392f",
+          "#5d5447",
+          "#807667",
+          "#a69d8f",
+          "#cdc6bc",
+          "#f0eeeb"
+        ]
+      },
+      "pen-blue-night": {
+        "role": "primary",
+        "displayName": "만년필 청색 · 밤 (Pen Blue Night)",
+        "canonical": "#8fb0f0",
+        "oklch": "oklch(75.7% 0.100 263.2)",
+        "tonalRamp": [
+          "#070b14",
+          "#13213c",
+          "#243964",
+          "#39548a",
+          "#5876b2",
+          "#829ed6",
+          "#b3c8f0",
+          "#e7effd"
+        ]
+      },
+      "on-accent-night": {
+        "role": "primary",
+        "displayName": "강조색 위 글자 · 밤 (On Accent Night)",
+        "canonical": "#1b1916",
+        "oklch": "oklch(21.5% 0.007 78.2)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#232120",
+          "#3c3a37",
+          "#575551",
+          "#797773",
+          "#a09e9a",
+          "#c9c7c4",
+          "#efeeed"
+        ]
+      },
+      "red-ink-night": {
+        "role": "secondary",
+        "displayName": "붉은 잉크 · 밤 (Red Ink Night)",
+        "canonical": "#f08a7c",
+        "oklch": "oklch(74.0% 0.127 28.7)",
+        "tonalRamp": [
+          "#150705",
+          "#3d110c",
+          "#652019",
+          "#8c352c",
+          "#b6564b",
+          "#dc8276",
+          "#f6b5ab",
+          "#fee9e5"
+        ]
+      },
+      "ochre-ink-night": {
+        "role": "tertiary",
+        "displayName": "황토 잉크 · 밤 (Ochre Ink Night)",
+        "canonical": "#e2b15b",
+        "oklch": "oklch(78.8% 0.118 79.7)",
+        "tonalRamp": [
+          "#110a02",
+          "#2e1e01",
+          "#4e3604",
+          "#704e04",
+          "#9c6e00",
+          "#c1974c",
+          "#e1c392",
+          "#f8eddc"
+        ]
+      },
+      "green-ink-night": {
+        "role": "tertiary",
+        "displayName": "녹색 잉크 · 밤 (Green Ink Night)",
+        "canonical": "#7fc8a4",
+        "oklch": "oklch(77.5% 0.090 161.9)",
+        "tonalRamp": [
+          "#050e09",
+          "#04291a",
+          "#08462f",
+          "#1c6446",
+          "#3f8867",
+          "#6fae8f",
+          "#a8d3bc",
+          "#e4f3eb"
+        ]
+      },
+      "backdrop": {
+        "role": "neutral",
+        "displayName": "덮개 (Backdrop)",
+        "canonical": "rgba(33, 30, 26, 0.4)"
+      },
+      "backdrop-night": {
+        "role": "neutral",
+        "displayName": "덮개 · 밤 (Backdrop Night)",
+        "canonical": "rgba(0, 0, 0, 0.55)"
+      }
+    },
+    "typographyMeta": {
+      "amount-xl": {
+        "displayName": "Amount XL",
+        "purpose": "입력 금액, 계산기 값, 웹 저축 총 자산. iOS MCTextRole.amountXL (.title, 28pt)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "상단 월 제목, 로그인 앱 이름. iOS .title (.title3, 20pt)."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "시트 제목, 선택한 날짜, 섹션 제목, 월간 합계 행. iOS .heading (.headline, 17pt)."
+      },
+      "input": {
+        "displayName": "Input",
+        "purpose": "웹 입력칸(iOS Safari 확대 방지 16px), 웹 주요 버튼 글자(700). iOS는 .body (17pt)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "본문, 요약 라벨, 웹 그룹 탭, 빈 상태 문구. iOS .body (17pt, 설정 행·입력칸) / .subhead (.subheadline 15pt, 목록 행)."
+      },
+      "body-strong": {
+        "displayName": "Body Strong",
+        "purpose": "행 제목·행 금액·요약 금액·텍스트 버튼. iOS .bodyStrong (.subheadline 15pt, 600, 고정폭 숫자)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "칩, iOS 그룹 탭, 작은 버튼, 필드 라벨, 설정 묶음 제목. iOS .label (.footnote, 13pt)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "메모, 보조 설명, 예산 문구, 연간 합계, 요일 머리. iOS .caption (12pt)."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "달력 칸 금액, 배지, 행 날짜. 11 미만 금지. iOS .micro (.caption2, 11pt)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-1 (popover)",
+        "value": "0 2px 6px rgba(58,44,20,.10), 0 8px 24px rgba(58,44,20,.12)",
+        "purpose": "연·월 팝업, 토스트, 로그인 앱 아이콘. iOS MCShadow.popover."
+      },
+      {
+        "name": "shadow-2 (floating)",
+        "value": "0 2px 4px rgba(58,44,20,.14), 0 6px 16px rgba(58,44,20,.18)",
+        "purpose": "떠 있는 버튼(내역 추가, 영수증). iOS MCShadow.floating."
+      },
+      {
+        "name": "shadow-3 (sheet)",
+        "value": "0 16px 48px rgba(40,30,12,.24)",
+        "purpose": "웹 시트·대화상자. iOS MCShadow.sheet."
+      },
+      {
+        "name": "shadow-1 (dark)",
+        "value": "0 0 0 1px var(--rule), 0 8px 24px rgba(0,0,0,.4)",
+        "purpose": "Dark / System 어둡게. BlackPink는 .6."
+      },
+      {
+        "name": "shadow-2 (dark)",
+        "value": "0 0 0 1px var(--rule), 0 6px 16px rgba(0,0,0,.4)",
+        "purpose": "Dark / System 어둡게. BlackPink는 .6."
+      },
+      {
+        "name": "shadow-3 (dark)",
+        "value": "0 0 0 1px var(--rule), 0 16px 48px rgba(0,0,0,.4)",
+        "purpose": "Dark / System 어둡게. BlackPink는 .6."
+      },
+      {
+        "name": "shadow-1 (pink)",
+        "value": "0 2px 6px rgba(44,26,44,.08), 0 8px 24px rgba(44,26,44,.1)",
+        "purpose": "Pink 테마 팝오버."
+      },
+      {
+        "name": "shadow-2 (pink)",
+        "value": "0 2px 4px rgba(44,26,44,.12), 0 6px 16px rgba(44,26,44,.16)",
+        "purpose": "Pink 테마 떠 있는 버튼."
+      },
+      {
+        "name": "shadow-3 (pink)",
+        "value": "0 16px 48px rgba(44,26,44,.22)",
+        "purpose": "Pink 테마 시트."
+      }
+    ],
+    "motion": [
+      {
+        "name": "dur-press",
+        "value": "120ms",
+        "purpose": "누름 크기 변화. iOS MCMotion.press. 움직임 줄이기 0ms."
+      },
+      {
+        "name": "dur-state",
+        "value": "180ms",
+        "purpose": "색·밑줄·달 넘김 등 상태 변화. iOS MCMotion.state. 움직임 줄이기 0ms."
+      },
+      {
+        "name": "dur-sheet",
+        "value": "240ms",
+        "purpose": "시트·팝오버·토스트 등장, 예산 막대 폭. iOS MCMotion.sheet. 움직임 줄이기 0ms."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "모든 전환의 곡선. iOS .timingCurve(0.22, 1, 0.36, 1)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-360",
+        "value": "max-width: 369.98px"
+      },
+      {
+        "name": "narrow",
+        "value": "max-width: 419.98px"
+      },
+      {
+        "name": "tablet",
+        "value": "768px"
+      },
+      {
+        "name": "desktop",
+        "value": "1024px"
+      },
+      {
+        "name": "short-phone",
+        "value": "max-height: 720px (below 1024px wide)"
+      },
+      {
+        "name": "ios-regular",
+        "value": "horizontalSizeClass == .regular"
+      }
+    ],
+    "themes": {
+      "Pink": {
+        "bg": "#FFF5F7",
+        "surface": "#FFFFFF",
+        "control": "#FCE8EE",
+        "text": "#2C1A2C",
+        "text-secondary": "#6F5F71",
+        "faded": "#B09CAA",
+        "rule": "#F0DDE3",
+        "rule-strong": "#9E8A98",
+        "accent": "#C2255A",
+        "on-accent": "#FFFFFF",
+        "income": "#9E3C7A",
+        "expense": "#C2255A",
+        "danger": "#B8322F",
+        "fixed": "#A34A63",
+        "recurring": "#2A7354",
+        "sunday": "#B8322F",
+        "saturday": "#3A66C4",
+        "backdrop": "rgba(44, 26, 44, 0.35)",
+        "accent-2": "#FFB7C5"
+      },
+      "BlackPink": {
+        "bg": "#000000",
+        "surface": "#18181C",
+        "control": "#222026",
+        "text": "#FFFFFF",
+        "text-secondary": "#9E8C99",
+        "faded": "#6B5E67",
+        "rule": "#2C282E",
+        "rule-strong": "#8A7A86",
+        "accent": "#FF2A85",
+        "on-accent": "#000000",
+        "income": "#4C9AFF",
+        "expense": "#FF453A",
+        "danger": "#FF453A",
+        "fixed": "#FF9500",
+        "recurring": "#10B981",
+        "sunday": "#FF5C5C",
+        "saturday": "#5C8FF0",
+        "backdrop": "rgba(0, 0, 0, 0.6)",
+        "accent-2": "#FF85B3"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "주요 동작(저장하기). pen-blue 채움, 48 높이, 16/700. 화면마다 하나.",
+      "html": "<button class=\"ds-btn-primary\">저장하기</button>",
+      "css": ".ds-btn-primary { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; width: 100%; height: 48px; border: none; border-radius: 12px; background: var(--accent, #2b4fa0); color: var(--on-accent, #fffcf5); font-size: 16px; font-weight: 700; line-height: 1.25; cursor: pointer; transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: color-mix(in srgb, var(--text, #2a2520) 6%, var(--accent, #2b4fa0)); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "보조 동작(연·월 팝업의 \"오늘\"). paper-pressed + 먹 글자.",
+      "html": "<button class=\"ds-btn-secondary\">오늘</button>",
+      "css": ".ds-btn-secondary { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; width: 100%; height: 44px; border: none; border-radius: 12px; background: var(--control, #ede6d6); color: var(--text, #2a2520); font-size: 15px; font-weight: 600; cursor: pointer; transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-secondary:hover { background: color-mix(in srgb, var(--text, #2a2520) 6%, var(--control, #ede6d6)); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Circle Button",
+      "kind": "button",
+      "refersTo": "circle-button",
+      "description": "상단 바 원형 아이콘 버튼 40(paper-pressed). 패널이 열려 있으면 pen-blue 채움.",
+      "html": "<span class=\"ds-circle-row\"><button class=\"ds-circle\" aria-label=\"검색\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg></button><button class=\"ds-circle\" data-active aria-label=\"그래프\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/></svg></button></span>",
+      "css": ".ds-circle-row { display: inline-flex; gap: 8px; } .ds-circle { width: 40px; height: 40px; border: none; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--control, #ede6d6); color: var(--text, #2a2520); cursor: pointer; transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-circle:hover { background: color-mix(in srgb, var(--text, #2a2520) 6%, var(--control, #ede6d6)); } .ds-circle:active { transform: scale(0.94); } .ds-circle:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: 2px; } .ds-circle[data-active] { background: var(--accent, #2b4fa0); color: var(--on-accent, #fffcf5); }"
+    },
+    {
+      "name": "Floating Buttons",
+      "kind": "button",
+      "refersTo": "fab-add",
+      "description": "오른쪽 아래 떠 있는 버튼: 보조 \"영수증\"(48, paper-fresh + rule) + 주 동작 \"내역 추가\"(56, pen-blue). --shadow-2.",
+      "html": "<span class=\"ds-fabs\"><button class=\"ds-fab ds-fab-ocr\" aria-label=\"영수증 OCR 가져오기\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><path d=\"M7 8h8\"/><path d=\"M7 12h10\"/><path d=\"M7 16h6\"/></svg></button><button class=\"ds-fab ds-fab-add\" aria-label=\"내역 추가\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/></svg></button></span>",
+      "css": ".ds-fabs { display: inline-flex; align-items: center; gap: 12px; padding: 16px; } .ds-fab { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(58,44,20,.14), 0 6px 16px rgba(58,44,20,.18); transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-fab:active { transform: scale(0.94); } .ds-fab:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: 3px; } .ds-fab-ocr { width: 48px; height: 48px; background: var(--surface, #fffcf5); border: 1px solid var(--rule, #e3dac7); color: var(--text, #2a2520); } .ds-fab-ocr:hover { background: color-mix(in srgb, var(--text, #2a2520) 6%, var(--surface, #fffcf5)); } .ds-fab-add { width: 56px; height: 56px; border: none; background: var(--accent, #2b4fa0); color: var(--on-accent, #fffcf5); } .ds-fab-add:hover { background: color-mix(in srgb, var(--text, #2a2520) 10%, var(--accent, #2b4fa0)); }"
+    },
+    {
+      "name": "Payment Source Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "분류 필터 캡슐 34. 선택 = 분류 색 채움 + readableOn 글자, 숨김 = paper-pressed + 색 점.",
+      "html": "<span class=\"ds-chips\"><button class=\"ds-chip\" data-active style=\"background:#2b4fa0;color:#fffcf5\">전체</button><button class=\"ds-chip\" data-active style=\"background:#FF6B6B;color:#2a2520\"><i class=\"ds-chip-dot\" style=\"background:#2a2520\"></i>신용카드</button><button class=\"ds-chip\"><i class=\"ds-chip-dot\" style=\"background:#2E86DE\"></i>체크카드</button></span>",
+      "css": ".ds-chips { display: flex; gap: 8px; } .ds-chip { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; height: 34px; padding: 0 12px; border: none; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: var(--control, #ede6d6); color: var(--text-secondary, #6b6257); font-size: 13px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-chip:not([data-active]):hover { color: var(--text, #2a2520); } .ds-chip:active { transform: scale(0.98); } .ds-chip:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: 2px; } .ds-chip-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "입력칸 48, 반경 12, paper-fresh + 1px rule, 16px. 포커스 = 강조색 테두리 + 2px 링.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">메모</span><input class=\"ds-input\" placeholder=\"메모를 입력하세요\"></label>",
+      "css": ".ds-field { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; display: flex; flex-direction: column; gap: 6px; } .ds-field-label { font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--text-secondary, #6b6257); } .ds-input { font: inherit; height: 48px; padding: 0 12px; border: 1px solid var(--rule, #e3dac7); border-radius: 12px; background: var(--surface, #fffcf5); color: var(--text, #2a2520); font-size: 16px; caret-color: var(--accent, #2b4fa0); outline: none; transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-input::placeholder { color: var(--text-secondary, #6b6257); opacity: 1; } .ds-input:focus-visible { border-color: var(--accent, #2b4fa0); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2b4fa0) 35%, transparent); }"
+    },
+    {
+      "name": "Group Tabs",
+      "kind": "nav",
+      "refersTo": "group-tab",
+      "description": "글자 탭 + 선택한 탭 아래 2px 먹 밑줄, 줄 아래 1px rule. 그룹 색은 이름 앞 점.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\">전체</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\"><i class=\"ds-tab-dot\" style=\"background:#10B981\"></i>생활비</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\"><i class=\"ds-tab-dot\" style=\"background:#E84393\"></i>개인</button></div>",
+      "css": ".ds-tabs { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; display: flex; gap: 4px; border-bottom: 1px solid var(--rule, #e3dac7); } .ds-tab { position: relative; height: 44px; padding: 0 12px; border: none; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--text-secondary, #6b6257); cursor: pointer; transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tab:first-child { padding-left: 0; } .ds-tab::after { content: \"\"; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 1px; background: var(--text, #2a2520); transform: scaleX(0); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tab:first-child::after { left: 0; } .ds-tab[aria-selected=\"true\"] { font-weight: 600; color: var(--text, #2a2520); } .ds-tab[aria-selected=\"true\"]::after { transform: scaleX(1); } .ds-tab:hover { color: var(--text, #2a2520); } .ds-tab:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: -2px; border-radius: 8px; } .ds-tab-dot { width: 8px; height: 8px; border-radius: 999px; }"
+    },
+    {
+      "name": "Ledger Summary",
+      "kind": "custom",
+      "refersTo": "ledger-total",
+      "description": "시그니처: 장부식 월 요약. 라벨 ink-soft / 금액 먹 고정폭 오른쪽 정렬, 월간 합계 위 rule-strong 3px 겹줄, 아래 예산 막대.",
+      "html": "<section class=\"ds-ledger\"><dl><div class=\"ds-line\"><dt>수입</dt><dd>3,250,000원</dd></div><div class=\"ds-line\"><dt>지출</dt><dd>968,250원</dd></div><div class=\"ds-line\" data-kind=\"total\"><dt>월간 합계</dt><dd>2,281,750원</dd></div><div class=\"ds-line\" data-kind=\"yearly\"><dt>연간 합계</dt><dd>4,786,150원</dd></div></dl><div class=\"ds-track\"><div class=\"ds-fill\" style=\"width:72%\"></div></div><p class=\"ds-caption\">예산 72% 사용 · 남은 금액 431,750원</p></section>",
+      "css": ".ds-ledger { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; display: flex; flex-direction: column; gap: 12px; color: var(--text, #2a2520); } .ds-ledger dl { margin: 0; } .ds-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; } .ds-line dt { font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--text-secondary, #6b6257); } .ds-line dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; } .ds-line[data-kind=\"total\"] { margin-top: 6px; padding-top: 8px; border-top: 3px double var(--rule-strong, #8a7f6e); } .ds-line[data-kind=\"total\"] dt, .ds-line[data-kind=\"total\"] dd { font-size: 17px; font-weight: 600; color: var(--text, #2a2520); letter-spacing: -0.01em; } .ds-line[data-kind=\"yearly\"] { padding-top: 0; } .ds-line[data-kind=\"yearly\"] dt, .ds-line[data-kind=\"yearly\"] dd { font-size: 12px; font-weight: 500; color: var(--text-secondary, #6b6257); } .ds-track { height: 6px; border-radius: 999px; background: var(--control, #ede6d6); overflow: hidden; } .ds-fill { height: 100%; border-radius: 999px; background: var(--text, #2a2520); transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-caption { margin: -6px 0 0; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--text-secondary, #6b6257); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Calendar Week",
+      "kind": "custom",
+      "refersTo": "calendar-day",
+      "description": "달력 한 주: 주 사이 1px rule, 날짜 16 고정폭, 선택 = 먹 채움, 오늘 = 1.5px pen-blue 테두리, 금액 micro(+청 / -적), 일·토 잉크.",
+      "html": "<div class=\"ds-week\"><div class=\"ds-cell\" data-sun><span class=\"ds-day\">6</span><span class=\"ds-amt ds-exp\">-8.9K</span></div><div class=\"ds-cell\"><span class=\"ds-day\">7</span><span class=\"ds-amt ds-inc\">+50K</span><span class=\"ds-amt ds-exp\">-15K</span></div><div class=\"ds-cell\" data-today><span class=\"ds-day\">8</span></div><div class=\"ds-cell\" data-selected><span class=\"ds-day\">9</span></div><div class=\"ds-cell\" data-sat><span class=\"ds-day\">10</span></div></div>",
+      "css": ".ds-week { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; display: grid; grid-template-columns: repeat(5, 56px); border-top: 1px solid var(--rule, #e3dac7); } .ds-cell { height: 62px; padding-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; } .ds-day { width: 36px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 16px; font-weight: 400; line-height: 1; color: var(--text, #2a2520); font-variant-numeric: tabular-nums; transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-cell:hover .ds-day { background: var(--control, #ede6d6); } .ds-cell[data-sun] .ds-day { color: var(--sunday, #b93a2a); } .ds-cell[data-sat] .ds-day { color: var(--saturday, #2b4fa0); } .ds-cell[data-today] .ds-day { font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent, #2b4fa0); } .ds-cell[data-selected] .ds-day { font-weight: 600; background: var(--text, #2a2520); color: var(--bg, #f7f2e6); box-shadow: none; } .ds-amt { font-size: 11px; font-weight: 600; line-height: 13px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; } .ds-inc { color: var(--income, #2b4fa0); } .ds-exp { color: var(--expense, #b93a2a); }"
+    },
+    {
+      "name": "Transaction Row",
+      "kind": "card",
+      "refersTo": "transaction-row",
+      "description": "내역 한 줄: 카테고리 원 44(12% 틴트), 제목 body-strong, 메모 caption, 금액(종류 잉크 + 부호), 날짜 micro, 배지 반경 4.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-cat\" style=\"color:#FF9F43;background:color-mix(in srgb,#FF9F43 12%,transparent)\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/></svg></span><span class=\"ds-titles\"><span class=\"ds-titleline\"><span class=\"ds-name\">장보기</span><span class=\"ds-badge ds-badge-fixed\">고정</span></span><span class=\"ds-memo\">동네 마트</span></span><span class=\"ds-amounts\"><span class=\"ds-amount\">-42,300원</span><span class=\"ds-date\">12.09</span></span></button>",
+      "css": ".ds-row { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: none; background: transparent; border-radius: 12px; text-align: left; color: var(--text, #2a2520); cursor: pointer; transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-row:hover { background: color-mix(in srgb, var(--text, #2a2520) 4%, transparent); } .ds-row:active { background: color-mix(in srgb, var(--text, #2a2520) 6%, transparent); } .ds-row:focus-visible { outline: 2px solid var(--accent, #2b4fa0); outline-offset: -2px; } .ds-cat { width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; } .ds-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ds-titleline { display: flex; align-items: center; gap: 6px; } .ds-name { font-size: 15px; font-weight: 600; line-height: 1.4; } .ds-badge { font-size: 11px; font-weight: 600; line-height: 1.2; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 8%, transparent); } .ds-badge-fixed { color: var(--fixed, #8f5a0a); } .ds-memo { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--text-secondary, #6b6257); } .ds-amounts { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; } .ds-amount { font-size: 15px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--expense, #b93a2a); white-space: nowrap; } .ds-date { font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--text-secondary, #6b6257); font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "잘 쓴 가계부 한 장",
+    "overview": "새 종이 위에 먹과 세 가지 잉크(청·적·황토)로 또박또박 적은 장부 한 장이다. 화면의 구조와 컨트롤은 각 플랫폼의 표준(웹은 평범한 버튼·시트, iOS는 시스템 시트·내비게이션 바·`.insetGrouped` 목록)을 그대로 쓰고, 장부 느낌은 네 곳에서만 나온다: 따뜻한 베이지 종이 색, 뜻이 있을 때만 쓰는 잉크 색, 고정폭으로 오른쪽 정렬한 숫자, 그리고 합계 행 위의 겹줄. 줄 쳐진 종이 배경, 손글씨, 세리프 제목, 종이 질감 같은 흉내는 쓰지 않는다.\n\n밀도는 \"한 손으로 하루에 여러 번 짧게 여는\" 사용에 맞춘다. 첫 화면은 위에서부터 상단 바 → 장부식 요약(수입·지출·겹줄·월간 합계) → 예산 막대 → 그룹 탭 → 분류 칩 → 달력 → 선택한 날 내역 순서이고, 주 동작 \"내역 추가\"는 오른쪽 아래 강조색 원 하나다. 면은 평평하다. 깊이는 종이 3단(바탕·새 종이·눌린 종이)의 색 차이와 1px 선으로 만들고, 그림자는 실제로 떠 있는 것(떠 있는 버튼, 팝오버·토스트, 시트·대화상자)에만 쓴다.\n\n밝게·어둡게 둘 다 1급이다. 어둡게는 차가운 회청색이 아니라 같은 종이를 밤에 본 색(#211E1A 계열)이고, Pink·BlackPink는 분위기를 유지하되 글자로 쓰는 색만 4.5:1 이상으로 보정한 별도 팔레트다. 웹과 iPhone/iPad는 같은 가계부라 색·용어·위계는 같고, 조작 방식만 각 플랫폼을 따른다.",
+    "keyCharacteristics": [
+      "따뜻한 베이지 종이(#F7F2E6) 바탕, 먹색(#2A2520) 글자, 만년필 청색(#2B4FA0) 강조.",
+      "종이 3단: 바탕 paper / 내용 면 paper-fresh / 누르는 것 paper-pressed.",
+      "잉크 색은 수입·지출·고정 지출·반복과 상태에만.",
+      "금액·날짜·퍼센트는 모두 고정폭 숫자, 금액은 오른쪽 정렬, 부호(+/-)와 색을 함께.",
+      "카드는 그림자 없이 paper-fresh + 1px rule.",
+      "시그니처는 합계 겹줄 하나: 메인 요약의 \"월간 합계\"와 저축의 \"총 자산\" 위에만.",
+      "웹폰트 없음. 사용자가 고른 글자 스타일 5종(시스템·명조·둥근 고딕·고정폭·얇은 캡션)이 글꼴을 정한다."
+    ],
+    "rules": [
+      {
+        "name": "The Three Papers Rule",
+        "body": "바탕은 paper, 내용 면은 paper-fresh, 누르는 것은 paper-pressed다. 한 요소에 두 역할을 섞지 않는다. 카드 안 입력칸이 카드와 같은 색이 되면 iOS처럼 한 단 아래(paper)로 내린다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Means Something Rule",
+        "body": "청·적·황토·녹 잉크는 수입·지출·고정 지출·반복과 상태(오늘, 포커스, 초과, 삭제)에만 쓴다. 요약의 수입·지출 금액과 합계는 먹색이고, 색은 달력 칸·내역 행처럼 종류를 구별해야 하는 곳에만 들어간다. 장식으로 강조색을 칠하지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data Colors Rule",
+        "body": "분류·카테고리 24색 팔레트(`web/src/domain/palette.ts`, `MoneyCheck/Helpers/ColorPalette.swift`)와 기본 카테고리 색은 두 플랫폼이 동기화하는 사용자 데이터라 바꾸지 않는다. 그 색을 채운 면 위 글자는 `readableOn`(웹 `palette.ts`, iOS `Color.readableOn`)이 먹(#2A2520)과 새 종이(#FFFCF5) 중 대비가 높은 쪽을 고른다. 옅은 틴트로 쓸 때는 12% 섞음(카테고리 원) 위에 원래 색 아이콘을 얹는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign-and-Color Rule",
+        "body": "금액의 종류는 색만으로 알리지 않는다. 수입은 \"+\", 지출·고정 지출은 \"-\" 부호를 색과 함께 붙인다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "금액·날짜·퍼센트·건수는 고정폭 숫자다(웹 `font-variant-numeric: tabular-nums`, iOS `.monospacedDigit()` 또는 `usesTabularDigits` 역할). 금액은 오른쪽 정렬하고, 두 열(퍼센트·금액)이면 각 열을 따로 오른쪽 정렬한다.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hangul Rule",
+        "body": "본문 줄 높이 1.5, 라벨 1.4 이상. 자간은 17px 이상(heading·title·amount-xl)에서만 -0.01em(iOS -0.2~-0.4pt)으로 좁힌다. 웹 `body`에 `word-break: keep-all`, 문단 `p`에 `text-wrap: pretty`, 대화상자 제목에 `text-wrap: balance`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight Rule",
+        "body": "700은 amount-xl·title·주요 버튼(저장하기, 계산기 \"입력 완료\", 로그인 버튼)에만 쓴다. 나머지 강조는 600. \"얇은 캡션\" 글자 스타일에서도 caption·micro는 400 아래로 내리지 않는다(웹 메모·행 날짜는 `font-weight: 400` 명시, iOS `MCTextRole.weight(for:)`가 `.regular`로 고정).",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "카드·패널·목록 묶음에는 그림자를 쓰지 않는다. 카드는 paper-fresh + 1px rule + 반경 12(웹 `.card`, iOS `View.mcCard()`), 오른쪽 패널은 같은 처리에 반경 20. 카드 안에 카드를 넣지 않는다.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Only-What-Floats Rule",
+        "body": "그림자가 있다는 것은 \"이것은 종이 위에 떠 있다\"는 뜻이다. 떠 있는 버튼·팝오버·토스트·시트·대화상자 밖에서는 그림자를 쓰지 않는다(예외: 로그인 화면 앱 아이콘 타일의 `--shadow-1`).",
+        "section": "elevation"
+      },
+      {
+        "name": "The Ledger Double Rule (signature)",
+        "body": "합계 행 위의 rule-strong 겹줄은 이 시스템의 유일한 장식이다. 메인 요약의 \"월간 합계\"와 저축 계좌 목록 끝의 \"총 자산\" 두 곳에만 쓴다(웹 `.line[data-kind='total']`, `.totalRuled`; iOS `LedgerTotalRule`). 더할 행이 없으면(계좌 0개) 겹줄도 긋지 않는다.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** 색은 역할 변수(`--bg --surface --control --text --text-secondary --faded --rule --rule-strong --accent --on-accent --income --expense --fixed --danger --recurring --sunday --saturday`)와 iOS `Theme.*`로만 쓴다. hex는 `themes.css`와 `DesignTokens.swift`에만 둔다.",
+      "**Do** 금액·날짜·퍼센트는 고정폭 숫자로, 금액은 오른쪽 정렬하고 \"+\"/\"-\" 부호를 색과 함께 붙인다.",
+      "**Do** 카드·패널은 paper-fresh + 1px rule(반경 12, 패널 20)로 평평하게 만든다(웹 `.card`, iOS `mcCard()`).",
+      "**Do** 사용자 색으로 채운 면 위 글자는 `readableOn`으로 고른다.",
+      "**Do** 새 글자는 정해진 역할(`--fs-*` / `mcFont(.역할)`)에서 고르고, iOS는 텍스트 스타일에 묶어 Dynamic Type을 따르게 한다.",
+      "**Do** 누르는 것은 눌림 영역 44 이상으로 만들고, 키보드 포커스에 2px pen-blue 링 + 2px 간격을 준다.",
+      "**Do** 애니메이션은 `--dur-*` + `--ease-out`, iOS는 `withMCAnimation`/`mcAnimation`으로 걸어 움직임 줄이기를 따르게 한다.",
+      "**Do** 새 테마 값을 넣으면 웹 `themes.css`(Dark 블록과 System 어둡게 블록 둘 다)와 iOS `MCPalette`를 같은 값으로 고친다."
+    ],
+    "donts": [
+      "**Don't** 컴포넌트 css나 SwiftUI 화면에 hex·rgba를 직접 쓰지 않는다(Google/Apple 로그인 버튼 규격색만 예외).",
+      "**Don't** 카드에 그림자를 넣거나 카드 안에 카드를 넣지 않는다.",
+      "**Don't** 둥근 상자 한쪽에 색 띠를 붙이지 않는다(오류는 전체 테두리 + 아이콘).",
+      "**Don't** 제목 위에 작은 머리말을 얹지 않는다(\"선택한 날짜\"는 접근성 이름으로만 둔다).",
+      "**Don't** 그라데이션 글자, 줄 쳐진 종이 배경, 손글씨 글꼴, 종이 질감 이미지를 쓰지 않는다.",
+      "**Don't** 11px(pt) 미만 글자, iOS 고정 pt 글자(`.font(.system(size:))`), 4.5:1 미만 본문 대비를 쓰지 않는다.",
+      "**Don't** 강조색·잉크 색을 장식으로 칠하지 않는다. 수입·지출·고정 지출·반복과 상태가 아니면 먹과 종이로 해결한다.",
+      "**Don't** 합계 겹줄을 월간 합계·저축 총 자산 밖에 쓰지 않는다.",
+      "**Don't** 분류·카테고리 24색 팔레트와 기본 카테고리 색을 바꾸지 않는다(동기화 계약).",
+      "**Don't** ink-faded를 읽어야 하는 글자에 쓰지 않는다."
+    ]
+  }
+}
