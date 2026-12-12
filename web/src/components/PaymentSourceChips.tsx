@@ -8,31 +8,37 @@ import {
   useTabSources,
 } from '../data/selectors'
 import { openGroupSettings } from './groupSettings'
-import { textOnFill } from './fillText'
 import styles from './PaymentSourceChips.module.css'
 
 interface ChipProps {
   title: string
   active: boolean
-  activeColor: string
+  /** Source color, shown only as the dot (filled while shown, hollow while hidden). */
   dotColor?: string
+  /** "전체": the all-toggle — no dot, an accent ring while every chip is shown. */
+  variant?: 'all'
   onClick: () => void
 }
 
-function Chip({ title, active, activeColor, dotColor, onClick }: ChipProps) {
-  const onFill = textOnFill(activeColor)
+function Chip({ title, active, dotColor, variant, onClick }: ChipProps) {
   return (
     <button
       type="button"
       className={styles.chip}
       data-active={active || undefined}
-      style={active ? { background: activeColor, color: onFill } : undefined}
+      data-variant={variant}
       aria-pressed={active}
       aria-label={`${title} ${active ? '표시 중' : '숨김'}`}
       onClick={onClick}
     >
-      {dotColor && <span className={styles.dot} style={{ background: active ? onFill : dotColor }} aria-hidden="true" />}
-      {title}
+      {dotColor && (
+        <span
+          className={styles.dot}
+          style={active ? { background: dotColor } : undefined}
+          aria-hidden="true"
+        />
+      )}
+      <span className={styles.title}>{title}</span>
     </button>
   )
 }
@@ -61,11 +67,12 @@ export function PaymentSourceChips() {
     )
   }
 
-  const accent = 'var(--accent)'
+  // Neutral dot for "미지정" (no source color), so it never reads as the "전체" toggle.
+  const unassignedDot = 'var(--rule-strong)'
 
   return (
     <nav className={styles.bar} aria-label="분류 필터">
-      <Chip title="전체" active={hidden.size === 0} activeColor={accent} onClick={() => actions().toggleAllSources()} />
+      <Chip title="전체" variant="all" active={hidden.size === 0} onClick={() => actions().toggleAllSources()} />
       {sources.map((source) => {
         const key = source.id.toLowerCase()
         return (
@@ -73,7 +80,6 @@ export function PaymentSourceChips() {
             key={key}
             title={source.name}
             dotColor={source.colorHex}
-            activeColor={source.colorHex}
             active={!hidden.has(key)}
             onClick={() => actions().toggleSourceKey(key)}
           />
@@ -82,7 +88,7 @@ export function PaymentSourceChips() {
       {isAllTab && hasUnassigned && (
         <Chip
           title="미지정"
-          activeColor={accent}
+          dotColor={unassignedDot}
           active={!hidden.has(UNASSIGNED_KEY)}
           onClick={() => actions().toggleSourceKey(UNASSIGNED_KEY)}
         />

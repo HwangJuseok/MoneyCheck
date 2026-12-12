@@ -8,7 +8,7 @@ export interface ChipProps {
   onClick: () => void
   /** Background when selected (label color is computed for contrast). Default: theme accent. */
   color?: string
-  /** Small dot before the label (label-colored while selected). */
+  /** Small color dot before the label while unselected; once selected the fill carries the color, so no dot. */
   dotColor?: string
   /** Icon before the label (e.g. a lucide icon element). */
   icon?: ReactNode
@@ -25,7 +25,7 @@ export function Chip({ label, selected, onClick, color = 'var(--accent)', dotCol
       style={selected ? { background: color, color: onFill } : undefined}
       onClick={onClick}
     >
-      {dotColor && <span className={styles.dot} style={{ background: selected ? onFill : dotColor }} aria-hidden="true" />}
+      {dotColor && !selected && <span className={styles.dot} style={{ background: dotColor }} aria-hidden="true" />}
       {icon && (
         <span className={styles.icon} aria-hidden="true">
           {icon}

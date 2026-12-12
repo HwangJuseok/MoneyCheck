@@ -1,5 +1,9 @@
-/* Payment-source (분류) filter: capsules, 34 high, paper-pressed. A shown source = its color fill with a
-   computed label color (set inline); a hidden source = paper-pressed with the color as a dot. */
+/* Payment-source (분류) filter: capsules, 34 high, always paper-pressed; the source color lives only in the dot.
+   Shown = ink label + filled dot (source color, set inline). Hidden = ink-soft label (still readable, 4.8:1 on
+   paper-pressed, so the chip can be found and turned back on) + hollow dot drawn in that ink-soft (>=3:1):
+   state reads by shape, not only by color.
+   "전체" (all-toggle) has no dot: on = ink label inside a 1.5px accent ring. "미지정" is a normal chip whose
+   dot is neutral rule-strong. */
 
 .bar {
   display: flex;
@@ -30,9 +34,17 @@
   color: var(--text-secondary);
   background: var(--control);
   transition:
-    background var(--dur-state) var(--ease-out),
     color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out),
     transform var(--dur-press) var(--ease-out);
+}
+
+.chip[data-active] {
+  color: var(--text);
+}
+
+.chip[data-variant='all'][data-active] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 @media (hover: hover) {
@@ -51,10 +63,24 @@
 }
 
 .dot {
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
   border-radius: var(--r-full);
   flex-shrink: 0;
+  /* Hidden: hollow ring in the label's ink-soft. */
+  border: 1.5px solid currentColor;
+  transition: background var(--dur-state) var(--ease-out);
+}
+
+/* Shown: filled with the source color (inline); a faint ink edge keeps pale colors visible on the paper. */
+.chip[data-active] .dot {
+  border: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.title {
+  min-width: 0;
 }
 
 /* Group tab without sources: one line, tap → group management. */

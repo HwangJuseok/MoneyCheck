@@ -99,17 +99,17 @@
   outline-offset: 0;
 }
 
+/* Demo notice: a small pill in the flow under the top bar (status banner spot). It used to float at the
+   bottom-left, over the selected-day heading on phones. */
 .demoBadge {
-  position: fixed;
-  left: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 20;
-  padding: var(--sp-1) 10px;
+  align-self: flex-start;
+  margin: 0 var(--sp-4);
+  padding: 2px 10px;
   border-radius: var(--r-full);
   font-size: var(--fs-micro);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
   background: var(--surface);
   border: 1px solid var(--rule);
-  pointer-events: auto;
 }

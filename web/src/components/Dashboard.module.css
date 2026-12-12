@@ -1,6 +1,7 @@
 /* Month summary as a ledger: label (ink-soft) left, amount (tabular, ink) right. The 월간 합계 line sits
    under a 3px double rule-strong rule at heading weight; 연간 합계 follows at caption size.
-   Below: a 6px budget bar (track paper-pressed, fill ink, over budget red-ink) and its caption. */
+   Below: a 6px budget bar (track paper-pressed, fill ink, over budget red-ink), a "남은 예산" ledger line
+   (amount red-ink with "N원 초과" over budget) and the usage caption ("예산 97% 사용"). */
 .dashboard {
   display: flex;
   flex-direction: column;
@@ -104,7 +105,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.caption[data-over] {
+/* "남은 예산" line: same ledger line as 수입/지출, set just under the bar. */
+.remaining {
+  margin: 2px 0 0;
+}
+
+.line[data-over] .lineAmount {
   color: var(--expense);
 }
 

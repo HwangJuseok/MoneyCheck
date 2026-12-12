@@ -68,6 +68,7 @@ function StatusBanner() {
   return null
 }
 
+/** Demo notice, in the page flow under the top bar (where the status banner goes), so it covers nothing. */
 function DemoBadge() {
   const mode = useApp((s) => s.mode)
   if (mode !== 'demo') return null
@@ -96,6 +97,7 @@ export function MainScreen() {
           graphActive={desktop && rightTab === 'graph'}
         />
         <StatusBanner />
+        <DemoBadge />
         <Dashboard />
         <GroupTabs />
         <PaymentSourceChips />
@@ -109,7 +111,6 @@ export function MainScreen() {
           <Fabs />
         </div>
       )}
-      <DemoBadge />
     </div>
   )
 }

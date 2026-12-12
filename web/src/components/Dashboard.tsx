@@ -4,7 +4,7 @@ import { useApp } from '../data/appStore'
 import { useBudgetBasis, usePaymentGroups, useScopedTransactions, useSelectedGroupKey } from '../data/selectors'
 import styles from './Dashboard.module.css'
 import { openGroupSettings } from './groupSettings'
-import { budgetCaption } from './uiText'
+import { budgetRemainingText, budgetUsageText } from './uiText'
 
 /** One ledger line: label on the left, amount right-aligned. */
 function Line({ title, amount, kind }: { title: string; amount: number; kind?: 'total' | 'yearly' }) {
@@ -70,9 +70,18 @@ export function Dashboard() {
             </button>
           </span>
         ) : (
-          <span className={styles.caption} data-over={over || undefined}>
-            {budgetCaption(status, group?.name)}
-          </span>
+          <>
+            {/* Ledger line under the bar: what is left (or "N원 초과", red-ink, over budget). */}
+            {status.budget > 0 && (
+              <dl className={styles.remaining}>
+                <div className={styles.line} data-over={over || undefined}>
+                  <dt className={styles.lineTitle}>남은 예산</dt>
+                  <dd className={styles.lineAmount}>{budgetRemainingText(status)}</dd>
+                </div>
+              </dl>
+            )}
+            <span className={styles.caption}>{budgetUsageText(status, group?.name)}</span>
+          </>
         )}
       </div>
     </section>

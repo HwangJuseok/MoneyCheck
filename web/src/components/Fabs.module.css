@@ -73,27 +73,44 @@
   }
 }
 
-/* OCR data downloading in the background */
-.badge {
+/* OCR recognition data downloading in the background: an accent arc on the button's edge (over the 1px rule),
+   starting at 12 o'clock and growing with the percent. Unknown progress spins a quarter arc. */
+.ring {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 9px;
-  height: 9px;
-  border-radius: var(--r-full);
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
-  animation: pulse 1.6s ease-in-out infinite;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  transform: rotate(-90deg);
+  pointer-events: none;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
+.ringArc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-sheet) var(--ease-out);
+}
+
+.ring[data-indeterminate] {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .badge {
+  .ring[data-indeterminate] {
     animation: none;
+  }
+
+  .ringArc {
+    transition: none;
   }
 }

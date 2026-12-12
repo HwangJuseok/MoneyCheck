@@ -11,13 +11,27 @@ export function monthTitle(date: Date, today: Date = new Date()): string {
 /**
  * iOS DashboardView.budgetCaption. `groupName` (group tab) prefixes the caption: "주석 예산 64% 사용 · …".
  * A budget of 0 (not set) reads "예산이 설정되지 않았어요" either way.
+ * The web dashboard shows the two halves apart: budgetUsageText as the caption under the bar,
+ * budgetRemainingText as the amount of the "남은 예산" ledger line.
  */
 export function budgetCaption(status: BudgetStatus, groupName?: string): string {
+  if (status.budget <= 0) return budgetUsageText(status, groupName)
+  const remaining = budgetRemainingText(status)
+  return `${budgetUsageText(status, groupName)} · ${status.remaining >= 0 ? `남은 금액 ${remaining}` : remaining}`
+}
+
+/** "예산 97% 사용" / "주석 예산 64% 사용"; "예산이 설정되지 않았어요" when the budget is 0. */
+export function budgetUsageText(status: BudgetStatus, groupName?: string): string {
   if (status.budget <= 0) return '예산이 설정되지 않았어요'
   const percent = Math.round(status.progress * 100)
   const title = groupName ? `${groupName} 예산` : '예산'
-  if (status.remaining >= 0) return `${title} ${percent}% 사용 · 남은 금액 ${formatNumber(status.remaining)}원`
-  return `${title} ${percent}% 사용 · ${formatNumber(-status.remaining)}원 초과`
+  return `${title} ${percent}% 사용`
+}
+
+/** Amount of the "남은 예산" line: "31,750원", or "20,000원 초과" over budget. */
+export function budgetRemainingText(status: BudgetStatus): string {
+  if (status.remaining >= 0) return `${formatNumber(status.remaining)}원`
+  return `${formatNumber(-status.remaining)}원 초과`
 }
 
 /** "+12,000원" / "-12,000원" (iOS TransactionListRow.amountText). */
