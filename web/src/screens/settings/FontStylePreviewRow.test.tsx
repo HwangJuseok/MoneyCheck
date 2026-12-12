@@ -19,12 +19,23 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
   })
 
   it('uses the data-font stack for built-in styles, no second line, and the checkmark when selected', () => {
-    const html = renderToStaticMarkup(<FontStylePreviewRow style="serif" selected onSelect={noop} />)
+    const html = renderToStaticMarkup(<FontStylePreviewRow style="rounded" selected onSelect={noop} />)
     expect(html).toContain('aria-checked="true"')
-    expect(html).toContain('data-font="serif"')
+    expect(html).toContain('data-font="rounded"')
     expect(html).not.toContain('font-family:')
-    expect(html).toContain('>명조체</span>')
+    expect(html).toContain('>둥근 고딕</span>')
+    expect(html).not.toContain('내려받')
     expect(html.match(/<svg/g)).toHaveLength(1) // the settings checkmark
+  })
+
+  it('draws 명조체 with 고운바탕 (preview subset until downloaded) and shows its download line', () => {
+    const html = renderToStaticMarkup(<FontStylePreviewRow style="serif" selected={false} onSelect={noop} />)
+    expect(html).toContain('data-font="serif"')
+    expect(html).toContain(
+      'font-family:&#x27;MC Gowun Batang&#x27;, &#x27;MC Preview Gowun Batang&#x27;, var(--font-serif-fallback)',
+    )
+    expect(html).toContain('>명조체</span>')
+    expect(html).toContain('부드러운 바탕 · 처음 고를 때 1.0MB를 내려받아요')
   })
 
   it('is a plain row other font lists can reuse', () => {

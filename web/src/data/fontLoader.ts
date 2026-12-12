@@ -6,10 +6,11 @@
 // saved one before the first paint. Picking one in settings first waits for document.fonts.load, so the screen
 // does not switch to the fallback and then swap.
 //
-// Downloadable free fonts (Pretendard, 주아, 개구, 고운돋움) live on our own origin under /fonts/<family>/ (each with
-// its OFL text) and are fetched only when a user picks one, or on app start when the saved style is one of them.
-// Loaded faces are added to document.fonts under an "MC …" family name (styles/themes.css lists that name first,
-// with a system stack as fallback, so text renders in the fallback until the font is ready and then swaps).
+// Downloadable free fonts (명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움) live on our own origin under
+// /fonts/<family>/ (each with its OFL text) and are fetched only when a user picks one, or on app start when the saved
+// style is one of them. Loaded faces are added to document.fonts under an "MC …" family name (styles/themes.css lists
+// that name first, with a system stack as fallback, so text renders in the fallback until the font is ready and then
+// swaps). 명조체 falls back to the device serif stack (AppleMyungjo on macOS), the others to --font-download-fallback.
 //
 // Nothing is fetched for the system styles. The browser HTTP cache keeps the files (vercel.json sets
 // Cache-Control for /fonts/); there is no service worker, so nothing is precached.
@@ -39,6 +40,17 @@ export interface WebFontSpec {
 }
 
 export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
+  // 명조체: 고운바탕 (Gowun Batang). iOS ships no Korean myeongjo, so the device serif stack alone drew Hangul in
+  // gothic on iPhone. WOFF2 converted losslessly from the official TTFs (8.4 + 8.2 MB → 0.5 + 0.5 MB); iOS downloads
+  // the TTFs from the same folder (CTFontManager takes TTF / OTF only).
+  serif: {
+    family: 'MC Gowun Batang',
+    faces: [
+      { url: '/fonts/gowunbatang/GowunBatang-Regular.woff2', format: 'woff2', weight: '400' },
+      { url: '/fonts/gowunbatang/GowunBatang-Bold.woff2', format: 'woff2', weight: '700' },
+    ],
+    sizeLabel: '1.0MB',
+  },
   pretendard: {
     family: 'MC Pretendard',
     faces: [

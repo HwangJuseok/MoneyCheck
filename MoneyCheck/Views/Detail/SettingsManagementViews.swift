@@ -539,7 +539,7 @@ struct FontSettingsView: View {
             } header: {
                 Text("글꼴 선택")
             } footer: {
-                Text("고른 글꼴은 글자와 숫자 모두에 쓰여요. \(handmadeNames)은 MoneyCheck가 직접 만든 글꼴이에요. Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
+                Text("고른 글꼴은 글자와 숫자 모두에 쓰여요. \(handmadeNames)은 MoneyCheck가 직접 만든 글꼴이에요. 명조체, Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
             }
         }.screenSettingsStyle(title: "글꼴")
     }

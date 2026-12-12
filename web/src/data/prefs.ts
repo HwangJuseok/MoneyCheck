@@ -20,7 +20,8 @@ import { readJson, writeJson, type KeyValueStorage } from './storage'
 
 /**
  * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). The five handmade MoneyCheck fonts come first
- * (동글 is the default), then the system styles and the four downloadable free fonts.
+ * (동글 is the default), then the system styles and the downloadable free fonts. 명조체 (serif) is also downloaded
+ * (고운바탕, as no Korean myeongjo ships with iOS); its stored value stays 'serif'.
  */
 export const HANDMADE_FONT_STYLES = ['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'] as const
 export type HandmadeFontStyle = (typeof HANDMADE_FONT_STYLES)[number]
@@ -51,10 +52,10 @@ export function isFontStyle(value: string | null | undefined): value is FontStyl
 
 /**
  * Styles whose font files are downloaded from our own /fonts/ the first time they are used
- * (data/fontLoader.ts). Nothing is fetched for the system styles. The handmade fonts are declared in
+ * (data/fontLoader.ts): 명조체 (Gowun Batang) and the four free fonts. Nothing is fetched for the system styles. The handmade fonts are declared in
  * styles/handmadeFonts.css instead (fetched by the browser when used, preloaded by index.html).
  */
-export const DOWNLOADABLE_FONT_STYLES = ['pretendard', 'jua', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
+export const DOWNLOADABLE_FONT_STYLES = ['serif', 'pretendard', 'jua', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
 export type DownloadableFontStyle = (typeof DOWNLOADABLE_FONT_STYLES)[number]
 
 export function isDownloadableFontStyle(style: string): style is DownloadableFontStyle {

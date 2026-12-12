@@ -2,7 +2,7 @@ import Foundation
 import CoreText
 import Combine
 
-/// 처음 고를 때 내려받는 글자 스타일(Pretendard, 주아, 개구, 고운돋움)의 글꼴 파일.
+/// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움)의 글꼴 파일.
 /// 앱에 넣지 않고 우리 웹 주소의 /fonts/ 아래(web/public/fonts, 글꼴마다 OFL 사용권 문서 포함)에서 받는다.
 struct DownloadableFontSpec {
     /// /fonts/ 아래 폴더 이름 (웹과 같은 경로)
@@ -21,6 +21,10 @@ extension AppFontStyle {
     /// 내려받는 글자 스타일이면 받을 파일 정보, 기기에 있는 글꼴을 쓰는 스타일이면 nil
     var downloadSpec: DownloadableFontSpec? {
         switch self {
+        case .serif:
+            // iOS에는 기본 설치된 한글 명조가 없어 고운바탕(OFL)을 받는다. 받기 전에는 시스템 세리프(New York)로 보인다.
+            return DownloadableFontSpec(directory: "gowunbatang", fileNames: ["GowunBatang-Regular.ttf", "GowunBatang-Bold.ttf"],
+                                        familyName: "Gowun Batang", summary: "부드러운 바탕", sizeLabel: "16.6MB")
         case .pretendard:
             return DownloadableFontSpec(directory: "pretendard", fileNames: ["Pretendard-Regular.otf", "Pretendard-Bold.otf"],
                                         familyName: "Pretendard", summary: "깔끔한 고딕", sizeLabel: "3.2MB")
@@ -33,7 +37,7 @@ extension AppFontStyle {
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
                                         familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
-        case .system, .serif, .rounded, .monospaced, .caption,
+        case .system, .rounded, .monospaced, .caption,
              .dongle, .ttunggle, .malang, .sseukssak, .kongal:
             return nil
         }

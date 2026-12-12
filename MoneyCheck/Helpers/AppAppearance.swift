@@ -52,7 +52,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case rounded = "둥근 고딕"
     case monospaced = "고정폭 폰트"
     case caption = "얇은 캡션"
-    // 아래 넷은 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
+    // 아래 넷과 명조체(고운바탕)는 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
     // rawValue는 웹 FONT_STYLE_LABELS와 같다. 이 값을 모르는 이전 버전은 시스템 폰트로 읽는다.
     case pretendard = "Pretendard"
     case jua = "주아"
@@ -74,14 +74,13 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     public var family: String? {
         switch self {
         case .system: return nil
-        // Georgia에는 한글이 없어 한글이 고딕으로 섞여 보였다. iOS에는 기본 설치된 한글 명조가 없어서
-        // 시스템 세리프(New York, systemDesign .serif)를 쓴다(한글은 시스템이 Apple SD Gothic Neo로 이어 그림).
-        case .serif: return nil
+        // 명조체: iOS에는 기본 설치된 한글 명조가 없어 처음 고를 때 고운바탕을 내려받는다(downloadSpec).
+        // 받기 전에는 시스템 세리프(New York, systemDesign .serif)로 보인다(한글은 Apple SD Gothic Neo로 이어 그림).
         case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return nil
         case .rounded: return "Avenir Next"
         case .monospaced: return "Menlo"
         case .caption: return "Helvetica Neue"
-        case .pretendard, .jua, .gaegu, .gowunDodum: return downloadSpec?.familyName
+        case .serif, .pretendard, .jua, .gaegu, .gowunDodum: return downloadSpec?.familyName
         }
     }
 

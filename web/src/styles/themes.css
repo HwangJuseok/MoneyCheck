@@ -245,9 +245,10 @@
 
 /* 글꼴 (iOS AppFontStyle): one choice for letters and numbers, set by <html data-font> (index.html before the first
    paint, then useThemeEffect). The five handmade fonts (styles/handmadeFonts.css) draw everything themselves,
-   digits included. System styles use only fonts already on the device. The four downloadable styles (Pretendard,
-   주아, 개구, 고운돋움) name an "MC …" family that data/fontLoader.ts adds to document.fonts after the first download.
-   Until a handmade or downloaded font is ready (or if its file is missing) the --font-download-fallback stack shows. */
+   digits included. System styles use only fonts already on the device. The five downloadable styles (명조체 =
+   고운바탕, Pretendard, 주아, 개구, 고운돋움) name an "MC …" family that data/fontLoader.ts adds to document.fonts after
+   the first download. Until a handmade or downloaded font is ready (or if its file is missing) the
+   --font-download-fallback stack shows (명조체: --font-serif-fallback). */
 :root {
   /* 시스템 폰트: Futura for numerals and Latin, Apple SD Gothic Neo for Korean (design comp D).
      Both ship with macOS / iOS; elsewhere the stack falls through to Pretendard / Noto Sans KR / Malgun Gothic. */
@@ -255,6 +256,9 @@
     sans-serif;
   /* Stack used under a handmade / downloadable font while it loads. */
   --font-download-fallback: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+  /* Stack under 명조체 (Gowun Batang) while it loads: the device serifs (AppleMyungjo on macOS; iOS has no Korean
+     myeongjo, so Hangul there shows in gothic until the download finishes). */
+  --font-serif-fallback: Georgia, 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', 'Batang', serif;
 }
 
 /* --font: all text. --font-amount: number elements (amounts, day numbers, date headers, counts; iOS mcNumberFont /
@@ -291,7 +295,7 @@
 }
 
 [data-font='serif'] {
-  --font-text: Georgia, 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', 'Batang', serif;
+  --font-text: 'MC Gowun Batang', var(--font-serif-fallback);
 }
 
 [data-font='rounded'] {

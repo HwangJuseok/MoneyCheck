@@ -78,7 +78,7 @@ export function SettingsFontPage({ onBack }: PageProps) {
       <SettingsPageHeader title="글꼴" onBack={onBack} />
       <SettingsGroup
         title="글꼴 선택"
-        footer="고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. 기기에 없는 글꼴은 비슷한 글꼴로 보이고, Pretendard·주아·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
+        footer="고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. 기기에 없는 글꼴은 비슷한 글꼴로 보이고, 명조체·Pretendard·주아·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
       >
         <div role="radiogroup" aria-label="글꼴" style={{ display: 'contents' }}>
           {FONT_STYLES.map((f) => (

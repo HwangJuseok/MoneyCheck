@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFontLoader, WEB_FONTS, type FontEnvironment, type LoadableFace } from './fontLoader'
 import {
@@ -64,10 +66,11 @@ afterEach(() => {
 })
 
 describe('font style prefs', () => {
-  it('lists the handmade fonts first, then the former 글자 스타일 values and the four downloadable styles', () => {
+  it('lists the handmade fonts first, then the former 글자 스타일 values and the downloadable styles', () => {
     expect(FONT_STYLES.slice(0, 5)).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
     expect(FONT_STYLES.slice(5, 10)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
-    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['pretendard', 'jua', 'gaegu', 'gowundodum'])
+    // 명조체 keeps its stored value 'serif' but is downloaded too (고운바탕)
+    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['serif', 'pretendard', 'jua', 'gaegu', 'gowundodum'])
     expect(DOWNLOADABLE_FONT_STYLES.every((s) => (FONT_STYLES as readonly string[]).includes(s))).toBe(true)
     expect(FONT_STYLE_LABELS).toMatchObject({ pretendard: 'Pretendard', jua: '주아', gaegu: '개구', gowundodum: '고운돋움' })
   })
@@ -98,7 +101,9 @@ describe('font style prefs', () => {
 
   it('knows which styles are downloadable', () => {
     expect(isDownloadableFontStyle('jua')).toBe(true)
+    expect(isDownloadableFontStyle('serif')).toBe(true)
     expect(isDownloadableFontStyle('system')).toBe(false)
+    expect(isDownloadableFontStyle('rounded')).toBe(false)
     expect(isDownloadableFontStyle('nope')).toBe(false)
   })
 
@@ -110,6 +115,30 @@ describe('font style prefs', () => {
       for (const face of spec.faces) expect(face.url).toMatch(/^\/fonts\/[a-z]+\/[A-Za-z-]+\.(woff2|ttf|otf)$/)
     }
   })
+
+  it('downloads 고운바탕 (Regular + Bold) for 명조체, and ships its files with the OFL text', () => {
+    const spec = WEB_FONTS.serif
+    expect(spec.family).toBe('MC Gowun Batang')
+    expect(spec.faces.map((f) => [f.url, f.weight])).toEqual([
+      ['/fonts/gowunbatang/GowunBatang-Regular.woff2', '400'],
+      ['/fonts/gowunbatang/GowunBatang-Bold.woff2', '700'],
+    ])
+    const dir = new URL('../../public/fonts/gowunbatang/', import.meta.url)
+    let total = 0
+    for (const face of spec.faces) {
+      const file = new URL(face.url.split('/').pop()!, dir)
+      expect(readFileSync(file).toString('latin1', 0, 4)).toBe('wOF2')
+      total += statSync(file).size
+    }
+    // the row's "처음 고를 때 …를 내려받아요" size
+    expect(spec.sizeLabel).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
+    // iOS downloads the official TTFs from the same folder (FontDownloadManager)
+    for (const name of ['GowunBatang-Regular.ttf', 'GowunBatang-Bold.ttf', 'OFL.txt']) expect(existsSync(new URL(name, dir)), name).toBe(true)
+    // the page stack names 고운바탕 first, the device serifs (AppleMyungjo on macOS) while it downloads
+    const css = readFileSync(new URL('../styles/themes.css', import.meta.url), 'utf8')
+    expect(css).toContain("[data-font='serif'] {\n  --font-text: 'MC Gowun Batang', var(--font-serif-fallback);")
+    expect(css).toMatch(/--font-serif-fallback: Georgia, [^;]*'AppleMyungjo'[^;]*serif;/)
+  })
 })
 
 describe('createFontLoader', () => {
@@ -118,7 +147,7 @@ describe('createFontLoader', () => {
     const { env, created } = mockEnvironment()
     const getEnv = vi.fn(() => env)
     const loader = createFontLoader(getEnv)
-    for (const style of ['system', 'serif', 'rounded', 'monospace', 'light', 'unknown']) {
+    for (const style of ['system', 'rounded', 'monospace', 'light', 'unknown']) {
       await loader.load(style)
       expect(loader.status(style)).toBe('loaded')
     }
