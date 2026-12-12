@@ -369,14 +369,14 @@ HTML: `D.html?g=1&show=inc,exp,mon,yr,bud,chips,amt,disc` (켤 것만 적음), `
 
 | 항목 | 웹 `Prefs` 키 / 저장 키 | iOS `@AppStorage` | 처음 값 |
 |---|---|---|---|
-| 수입 | `homeShowIncome` / `mc.home.income` | `homeShowIncome` | true |
-| 지출 | `homeShowExpense` / `mc.home.expense` | `homeShowExpense` | true |
-| 월간 합계 | `homeShowMonthlyTotal` / `mc.home.monthlyTotal` | `homeShowMonthlyTotal` | true |
+| 수입 | `homeShowIncome` / `mc.homeShowIncome` | `homeShowIncome` | true |
+| 지출 | `homeShowExpense` / `mc.homeShowExpense` | `homeShowExpense` | true |
+| 월간 합계 | `homeShowMonthlyTotal` / `mc.homeShowMonthlyTotal` | `homeShowMonthlyTotal` | true |
 | 연간 합계 | `showYearlyTotal` / `mc.showYearlyTotal` (기존 키 그대로) | `showYearlyTotal` (기존) | true |
-| 남은 예산 막대 | `homeShowBudgetBar` / `mc.home.budgetBar` | `homeShowBudgetBar` | true |
-| 결제수단 칩 | `homeShowSourceChips` / `mc.home.sourceChips` | `homeShowSourceChips` | true |
-| 날짜별 금액 | `homeShowDayAmounts` / `mc.home.dayAmounts` | `homeShowDayAmounts` | true |
-| 지출 원 | `homeShowSpendCircles` / `mc.home.spendCircles` | `homeShowSpendCircles` | true |
+| 남은 예산 막대 | `homeShowBudgetBar` / `mc.homeShowBudgetBar` | `homeShowBudgetBar` | true |
+| 결제수단 칩 | `homeShowSourceChips` / `mc.homeShowSourceChips` | `homeShowSourceChips` | true |
+| 날짜별 금액 | `homeShowDayAmounts` / `mc.homeShowDayAmounts` | `homeShowDayAmounts` | true |
+| 지출 원 | `homeShowSpendCircles` / `mc.homeShowSpendCircles` | `homeShowSpendCircles` | true |
 
 - 따로따로 참·거짓 값으로 두는 이유: 기존 `showYearlyTotal`을 그대로 이어 쓸 수 있고, iOS `@AppStorage`가 Bool을 바로 다루며, 나중에 항목이 늘어도 예전 백업이 깨지지 않습니다.
 - 지킬 규칙(웹·iOS 공통): 요약 숫자 넷이 모두 false로 읽히면(직접 고친 값, 오래된 백업) 지출을 켭니다. 결제수단 칩을 끄면 숨김 결제수단 목록(`mc.hiddenPaymentSourceKeys`)을 비웁니다.
@@ -450,12 +450,12 @@ HTML: `L2.html?layout=sum|cal|week&show=...`(설정), `D.html?g=1&layout=sum|cal
 
 | 키 | 값 | 처음 값 |
 |---|---|---|
-| `homeLayout` / `mc.home.layout` | `'summaryFirst' \| 'calendarFirst' \| 'weekly'` | `'summaryFirst'` |
+| `homeLayout` / `mc.homeLayout` | `'summaryFirst' \| 'calendarFirst' \| 'weekly'` | `'summaryFirst'` |
 | 스위치 8개 | 위 "첫 화면 구성" 표의 키 그대로(`homeShowIncome` … `homeShowSpendCircles`, 연간 합계는 기존 `showYearlyTotal`) | 모두 true |
 | `homePreset` | 저장하지 않음 | 스위치 값에서 계산 |
 
 - **`homePreset`은 저장하지 말고 계산하기를 권합니다.** 스위치 8개가 프리셋 하나와 정확히 같으면 그 이름, 아니면 "직접 구성"입니다. 저장하면 스위치와 프리셋 값이 어긋나는 경우(백업 복원, 다른 버전)가 생깁니다.
-- "보통에서 1개를 바꿨어요"의 기준 프리셋은 마지막으로 누른 프리셋입니다. 화면 상태일 뿐이라 기기에 `mc.home.lastPreset`으로만 둡니다. 없으면 차이가 가장 적은 프리셋을 기준으로 씁니다.
+- "보통에서 1개를 바꿨어요"의 기준 프리셋은 마지막으로 누른 프리셋입니다. 화면 상태일 뿐이라 기기에 `mc.homeLastPreset`으로만 둡니다. 없으면 차이가 가장 적은 프리셋을 기준으로 씁니다.
 - 주간 달력에서 펼친 상태("한 달 보기")는 저장하지 않습니다. 앱을 다시 열면 한 주로 돌아갑니다.
 - 웹과 iOS가 같은 키 이름과 값을 쓰고, 백업 설정 묶음에 함께 넣습니다. 모르는 `homeLayout` 값은 `summaryFirst`로 되돌립니다.
 
