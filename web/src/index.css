@@ -14,8 +14,10 @@ body {
 /* The page canvas is the status-bar color (data/statusBar.ts): the header panel color on the main screen
    (--status-bar-bg, set by MainScreen), the ground elsewhere. Safari 26 tints the area under the status bar and
    its top scroll-edge blur from the page (not from theme-color), so the canvas has to match the panel or a darker
-   blurred band shows over it. The body paints the ground over the page itself, so the canvas only shows above
-   it; no vertical rubber band (it would show the panel color under the last row). */
+   blurred band shows over it. Safari 26 samples the BODY background (checked in the iOS 26.2 simulator: a ground
+   body gave a #F1F2F4 band over a white panel even with the html canvas and a fixed top strip in the panel color),
+   so the body takes the same color and MainScreen's .screen paints the ground under the panel itself. No vertical
+   rubber band (it would show the panel color under the last row). */
 html {
   height: 100%;
   background-color: var(--status-bar-bg, var(--bg));
@@ -27,7 +29,7 @@ body {
   font-family: var(--font);
   font-weight: var(--font-weight-base);
   color: var(--text);
-  background: var(--bg);
+  background: var(--status-bar-bg, var(--bg));
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;

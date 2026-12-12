@@ -86,7 +86,7 @@ function DemoBadge() {
  * as the top safe area) keeps the panel color under the status bar of the home-screen app while the page is
  * scrolled, instead of the numbers running under the clock.
  */
-function useStatusBarColor(color: string): void {
+function useStatusBarColor(color: string | null): void {
   useEffect(() => {
     setStatusBarColor(color)
     return () => setStatusBarColor(null)
@@ -114,7 +114,8 @@ export function MainScreen() {
   // 주간 달력 "한 달 보기": not stored, a reload shows one week again.
   const [weekExpanded, setWeekExpanded] = useState(false)
   useMainKeyboard()
-  useStatusBarColor(headerPalette(headerColor, dark).bg)
+  // Desktop: no status bar to color, and a panel-colored body would show around the two columns.
+  useStatusBarColor(desktop ? null : headerPalette(headerColor, dark).bg)
   useClearFilterWithoutChips(home.visibility.sourceChips)
 
   const onList = desktop ? () => actions().setRightTab('month') : () => actions().openSheet({ kind: 'list' })
