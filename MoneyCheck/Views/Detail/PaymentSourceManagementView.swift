@@ -45,11 +45,12 @@ struct PaymentSourceManagementView: View {
         }
         .environment(\.editMode, $editMode)
         .scrollContentBackground(.hidden)
-        .background(Theme.backgroundColor.ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .listStyle(.insetGrouped)
+        .tint(Theme.accent)
         .navigationTitle("분류 관리")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.backgroundColor, for: .navigationBar)
+        .toolbarBackground(Theme.background, for: .navigationBar)
         .toolbar { toolbarContent }
         .sheet(isPresented: $showingAdd) {
             PaymentSourceEditorView(viewModel: viewModel, source: nil)
@@ -138,9 +139,9 @@ struct PaymentSourceManagementView: View {
         return Section {
             if sources.isEmpty {
                 Text("이 그룹에 분류가 없어요")
-                    .font(.footnote)
-                    .foregroundColor(Theme.secondaryTextColor)
-                    .listRowBackground(Theme.cardBackgroundColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
+                    .listRowBackground(Theme.surface)
             } else {
                 ForEach(sources) { source in
                     sourceRow(source)
@@ -181,25 +182,27 @@ struct PaymentSourceManagementView: View {
         Button {
             editingSource = source
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: MCSpace.sm) {
                 Circle()
                     .fill(source.color)
                     .frame(width: 14, height: 14)
                 Text(source.name)
-                    .foregroundColor(.primary)
+                    .mcFont(.body)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 Text("\(usageCount(of: source))건")
-                    .font(.caption)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .monospacedDigit()
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .foregroundStyle(Theme.textSecondary)
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     private func usageCount(of source: PaymentSource) -> Int {
@@ -209,21 +212,24 @@ struct PaymentSourceManagementView: View {
 
     private var emptyStateSection: some View {
         Section {
-            VStack(spacing: 10) {
+            // 빈 상태: 장식 아이콘(읽어 주지 않음) + 기존 문구, 최소 높이 96
+            VStack(spacing: MCSpace.xs) {
                 Image(systemName: "tag")
-                    .font(.system(size: 40))
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .font(.title2)
+                    .foregroundStyle(Theme.faded)
+                    .accessibilityHidden(true)
                 Text("등록된 분류가 없어요")
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
                 Text("아래 버튼으로 빠르게 추가하거나\n오른쪽 위 + 버튼으로 직접 추가해 보세요.")
-                    .font(.caption)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
-            .listRowBackground(Theme.backgroundColor)
+            .frame(maxWidth: .infinity, minHeight: 96)
+            .padding(.vertical, MCSpace.md)
+            .listRowBackground(Theme.background)
         }
     }
 
@@ -235,17 +241,18 @@ struct PaymentSourceManagementView: View {
                         _ = viewModel.addPaymentSource(name: name, colorHex: nil)
                     }
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: MCSpace.sm) {
                         Image(systemName: "plus.circle.fill")
-                            .foregroundColor(Theme.accentColor)
+                            .foregroundStyle(Theme.accent)
                         Text(name)
-                            .foregroundColor(.primary)
+                            .mcFont(.body)
+                            .foregroundStyle(Theme.text)
                         Spacer()
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             }
         }
     }
@@ -285,29 +292,35 @@ struct PaymentSourceEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(Color(hex: colorHex))
-                            .frame(width: 16, height: 16)
-                        TextField("분류 이름 (예: 공용 카드)", text: $name)
-                    }
-                }
-                groupSection
-                Section("색상") {
-                    PaletteColorPicker(selectedHex: $colorHex)
-                }
-                if source != nil {
+                Group {
                     Section {
-                        Button(role: .destructive) {
-                            showingDeleteConfirm = true
-                        } label: {
-                            Text("분류 삭제")
-                                .frame(maxWidth: .infinity)
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(Color(hex: colorHex))
+                                .frame(width: 16, height: 16)
+                            TextField("분류 이름 (예: 공용 카드)", text: $name)
+                        }
+                    }
+                    groupSection
+                    Section("색상") {
+                        PaletteColorPicker(selectedHex: $colorHex)
+                    }
+                    if source != nil {
+                        Section {
+                            Button(role: .destructive) {
+                                showingDeleteConfirm = true
+                            } label: {
+                                Text("분류 삭제")
+                                    .foregroundStyle(Theme.danger)
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
                     }
                 }
+                // 편집 시트 행 바탕도 종이 카드색 (설정 목록과 같음)
+                .listRowBackground(Theme.surface)
             }
+            .settingsFormStyle()
             .navigationTitle(source == nil ? "분류 추가" : "분류 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -406,25 +419,28 @@ struct PaletteColorPicker: View {
 
     private func swatch(_ hex: String) -> some View {
         let isSelected = selectedHex.uppercased() == hex.uppercased()
+        let swatchColor = Color(hex: hex)
         return Button {
             selectedHex = hex
         } label: {
             ZStack {
                 Circle()
-                    .fill(Color(hex: hex))
+                    .fill(swatchColor)
                     .frame(width: 34, height: 34)
                     // 아주 어둡거나(#2D3436) 밝은(#81ECEC) 색도 어떤 테마에서든 보이도록 얇은 테두리
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(Theme.text.opacity(0.18), lineWidth: 1))
                 if isSelected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(.footnote.weight(.bold))
+                        // 원 크기가 고정이라 체크 표시가 원 밖으로 커지지 않게 막는다.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .foregroundStyle(Color.readableOn(swatchColor))
                 }
             }
             .frame(width: 40, height: 40)
             .overlay(
                 Circle()
-                    .stroke(isSelected ? Color.primary.opacity(0.5) : Color.clear, lineWidth: 2)
+                    .stroke(isSelected ? Theme.text.opacity(0.5) : Color.clear, lineWidth: 2)
             )
         }
         .buttonStyle(.plain)

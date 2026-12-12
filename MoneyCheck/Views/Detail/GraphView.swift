@@ -89,7 +89,7 @@ public struct GraphView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBackground.ignoresSafeArea()
+                Theme.background.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     reportHeader
@@ -110,13 +110,11 @@ public struct GraphView: View {
         let summaries = chartData
 
         if summaries.isEmpty {
-            Text("작성된 내역이 없어요")
-                .font(.subheadline)
-                .foregroundColor(.appSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 100)
+            MCEmptyState(systemImage: "chart.pie", message: "작성된 내역이 없어요")
+                .padding(.horizontal, MCSpace.screen)
+                .padding(.top, 72)
         } else {
-            VStack(spacing: 24) {
+            VStack(spacing: MCSpace.xl) {
                 donutChart(summaries)
                 categoryList(summaries)
             }
@@ -125,16 +123,19 @@ public struct GraphView: View {
 
     // MARK: - Donut Chart
 
+    /// 도넛: 조각 사이 2pt 틈(양쪽 1pt씩 안으로 줄여 종이 바탕이 비쳐 보임),
+    /// 가운데 caption + 합계(heading, 고정폭 숫자)
     private func donutChart(_ summaries: [CategorySummary]) -> some View {
         let total = summaries.reduce(0.0) { $0 + $1.amount }
+        // 조각이 하나뿐이면 틈 없이 온전한 고리로 그린다.
+        let gapInset: CGFloat = summaries.count > 1 ? 1 : 0
 
         return Chart(summaries) { summary in
             SectorMark(
                 angle: .value("금액", summary.amount),
                 innerRadius: .ratio(0.6),
-                angularInset: 1.5
+                angularInset: gapInset
             )
-            .cornerRadius(3)
             .foregroundStyle(summary.category.color)
         }
         .chartLegend(.hidden)
@@ -142,18 +143,19 @@ public struct GraphView: View {
         .overlay {
             donutCenterLabel(total: total)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.horizontal, MCSpace.sheet)
+        .padding(.top, MCSpace.xs)
     }
 
     private func donutCenterLabel(total: Double) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: MCSpace.xxs) {
             Text(isIncomeMode ? "총 수입" : "총 지출")
-                .font(.caption)
-                .foregroundColor(.appSecondary)
+                .mcFont(.caption)
+                .foregroundStyle(Theme.textSecondary)
             Text("\(Int(total).formatted())원")
-                .font(.system(size: 17, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
+                .monospacedDigit()
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -162,49 +164,61 @@ public struct GraphView: View {
 
     // MARK: - Category List
 
+    /// 범례: 색 점 + 아이콘 + 이름 | 퍼센트 | 금액. 퍼센트·금액은 두 열로 오른쪽 정렬(고정폭 숫자).
     private func categoryList(_ summaries: [CategorySummary]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
             Text("카테고리별 상세 비율")
-                .font(.headline)
-                .fontWeight(.bold)
-                .foregroundColor(.primary)
-                .padding(.leading, 4)
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
 
-            ForEach(summaries) { summary in
-                categoryRow(summary)
-                Divider().background(Color.appDivider)
+            Grid(alignment: .leading, horizontalSpacing: MCSpace.sm, verticalSpacing: 0) {
+                ForEach(summaries) { summary in
+                    categoryRow(summary)
+                    if summary.id != summaries.last?.id {
+                        Rectangle()
+                            .fill(Theme.rule)
+                            .frame(height: 1)
+                            .gridCellUnsizedAxes(.horizontal)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, MCSpace.sheet)
     }
 
     private func categoryRow(_ summary: CategorySummary) -> some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(summary.category.color)
-                .frame(width: 12, height: 12)
+        GridRow {
+            HStack(spacing: MCSpace.sm) {
+                Circle()
+                    .fill(summary.category.color)
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
 
-            categorySymbol(summary.category)
+                categorySymbol(summary.category)
+                    .accessibilityHidden(true)
 
-            Text(summary.category.name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundColor(.primary)
-
-            Spacer()
+                Text(summary.category.name)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: MCSpace.minTap, alignment: .leading)
 
             Text("\(Int(summary.percentage * 100))%")
-                .font(.subheadline)
-                .fontWeight(.bold)
-                .foregroundColor(.gray)
+                .monospacedDigit()
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .gridColumnAlignment(.trailing)
 
             Text("\(Int(summary.amount).formatted())원")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.primary)
-                .frame(width: 90, alignment: .trailing)
+                .monospacedDigit()
+                .mcFont(.bodyStrong)
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .gridColumnAlignment(.trailing)
         }
-        .padding(.vertical, 4)
     }
 
     @ViewBuilder
@@ -218,14 +232,15 @@ public struct GraphView: View {
         } else {
             Image(systemName: category.iconName)
                 .font(.footnote)
-                .foregroundColor(category.color)
+                .foregroundStyle(category.color)
+                .frame(width: 18)
         }
     }
 
     // MARK: - Headers
 
     private var reportHeader: some View {
-        HStack {
+        HStack(spacing: 0) {
             CircularBackButton {
                 dismiss()
             }
@@ -239,17 +254,24 @@ public struct GraphView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: MCSpace.xxs) {
                     Text(selectedPeriod.rawValue)
+                        .mcFont(.label)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.weight(.bold))
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.primary)
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, MCSpace.sm)
+                .frame(minHeight: 34)
+                .background(Theme.control, in: Capsule())
+                .frame(minHeight: MCSpace.minTap)
+                .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+        // 보이는 원의 왼쪽 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
+        .padding(.leading, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.trailing, MCSpace.screen)
+        .padding(.top, MCSpace.xs)
     }
 
     private var modePicker: some View {
@@ -258,43 +280,46 @@ public struct GraphView: View {
             Text("수입").tag(true)
         }
         .pickerStyle(.segmented)
-        .tint(Color(red: 0.92, green: 0.45, blue: 0.38))
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
+        .padding(.horizontal, MCSpace.sheet)
+        .padding(.top, MCSpace.md)
     }
 
     private var periodNavigatorHeader: some View {
-        HStack {
-            Button {
+        HStack(spacing: 0) {
+            periodArrow(systemImage: "chevron.left") {
                 navigatePeriod(by: -1)
-            } label: {
-                Image(systemName: "chevron.left")
-                    .padding()
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
             }
 
-            Spacer()
+            Spacer(minLength: MCSpace.xs)
 
             Text(periodTitle)
-                .font(.headline)
-                .fontWeight(.bold)
-                .foregroundColor(.primary)
+                .monospacedDigit()
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
-            Spacer()
+            Spacer(minLength: MCSpace.xs)
 
-            Button {
+            periodArrow(systemImage: "chevron.right") {
                 navigatePeriod(by: 1)
-            } label: {
-                Image(systemName: "chevron.right")
-                    .padding()
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
             }
         }
-        .padding(.horizontal)
-        .padding(.top, 12)
-        .background(Color.appBackground)
+        .padding(.horizontal, MCSpace.xs)
+        .padding(.top, MCSpace.xs)
+        .background(Theme.background)
+    }
+
+    /// 이전/다음 기간 화살표: 눌림 영역 44
+    private func periodArrow(systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var periodTitle: String {
@@ -328,7 +353,9 @@ public struct GraphView: View {
         }
 
         if let newDate = weekCalendar.date(byAdding: dateComponent, to: current) {
-            viewModel.currentDate = newDate
+            withMCAnimation(.state) {
+                viewModel.currentDate = newDate
+            }
         }
     }
 }

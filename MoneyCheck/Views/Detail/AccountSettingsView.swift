@@ -155,10 +155,10 @@ struct AccountSettingsView: View {
     private var notConfiguredSection: some View {
         Section {
             Text("서버 설정이 필요해요. SETUP.md 9번을 참고해 SupabaseConfig.swift에 주소와 키를 넣어 주세요.")
-                .font(.subheadline)
-                .foregroundColor(Theme.secondaryTextColor)
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.textSecondary)
                 .padding(.vertical, 6)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
         }
     }
 
@@ -167,11 +167,11 @@ struct AccountSettingsView: View {
         if let notice = sync.ageGateNotice, !notice.isEmpty {
             Section {
                 Text(notice)
-                    .font(.subheadline)
-                    .foregroundColor(.primary)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 4)
-                    .listRowBackground(Theme.cardBackgroundColor)
+                    .listRowBackground(Theme.surface)
             }
         }
         ageQuestionSection
@@ -180,19 +180,19 @@ struct AccountSettingsView: View {
         }
         Section {
             Text(signInIntroText)
-                .font(.footnote)
-                .foregroundColor(Theme.secondaryTextColor)
+                .mcFont(.caption)
+                .foregroundStyle(Theme.textSecondary)
                 .padding(.vertical, 6)
-                .listRowBackground(Theme.backgroundColor)
+                .listRowBackground(Theme.background)
             signInButton
             if AppConfig.appleSignInEnabled {
                 appleSignInButton
             }
             if let lastError = auth.lastError, !lastError.isEmpty {
                 Text(lastError)
-                    .font(.footnote)
-                    .foregroundColor(.red)
-                    .listRowBackground(Theme.cardBackgroundColor)
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.danger)
+                    .listRowBackground(Theme.surface)
             }
         } footer: {
             legalAgreementNotice
@@ -222,7 +222,7 @@ struct AccountSettingsView: View {
         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
         .frame(height: 44)
         .disabled(auth.isSigningIn || !canStartSignIn)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     // MARK: - 만 14세 확인 (로그인 전)
@@ -244,31 +244,31 @@ struct AccountSettingsView: View {
         } label: {
             HStack {
                 Text(title)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 if ageAnswer == answer {
                     Image(systemName: "checkmark")
-                        .foregroundColor(Theme.accentColor)
+                        .foregroundStyle(Theme.accent)
                 }
             }
         }
         .disabled(auth.isSigningIn)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     private var childInviteSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(AgeGateText.childGuideTitle)
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
                 Text(AgeGateText.childGuideBody)
-                    .font(.subheadline)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             TextField("자녀 초대 코드 10자리", text: $childCodeInput)
                 .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.characters)
@@ -284,28 +284,28 @@ struct AccountSettingsView: View {
                     childCodeError = nil
                 }
                 .disabled(auth.isSigningIn)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 checkChildCode()
             } label: {
                 HStack {
                     Text("코드 확인")
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isCheckingChildCode {
                         ProgressView()
                     } else if verifiedChildCode != nil {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
+                            .foregroundStyle(Theme.accent)
                     }
                 }
             }
             .disabled(isCheckingChildCode || auth.isSigningIn || Self.normalizedChildCode(childCodeInput).count != 10)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } footer: {
             if let childCodeError, !childCodeError.isEmpty {
                 Text(childCodeError)
-                    .foregroundColor(.red)
+                    .foregroundStyle(Theme.danger)
             } else if verifiedChildCode != nil {
                 Text("코드를 확인했어요. 아래에서 로그인해 주세요.")
             }
@@ -382,7 +382,7 @@ struct AccountSettingsView: View {
                 }
             }
         }
-        .font(.footnote)
+        .mcFont(.caption)
         .padding(.top, 4)
     }
 
@@ -397,15 +397,15 @@ struct AccountSettingsView: View {
                 } else {
                     Image(systemName: "person.crop.circle.fill")
                         .frame(width: 24)
-                        .foregroundColor(.primary.opacity(0.8))
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 Text("Google로 로그인")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
                 Spacer()
             }
         }
         .disabled(auth.isSigningIn || !canStartSignIn)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     @ViewBuilder
@@ -454,16 +454,16 @@ struct AccountSettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "figure.and.child.holdinghands")
                             .frame(width: 24)
-                            .foregroundColor(.primary.opacity(0.8))
+                            .foregroundStyle(Theme.textSecondary)
                         Text("자녀 계정")
-                            .foregroundColor(.primary)
+                            .foregroundStyle(Theme.text)
                         Spacer()
                         Image(systemName: "arrow.up.right.square")
-                            .font(.footnote)
-                            .foregroundColor(Theme.secondaryTextColor)
+                            .mcFont(.caption)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             }
         } footer: {
             Text(AgeGateText.guardianChildrenFooter)
@@ -478,16 +478,16 @@ struct AccountSettingsView: View {
             HStack(spacing: 10) {
                 if let subscription = sync.subscription {
                     Text(subscription.statusText)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                 } else if sync.subscriptionLoadFailed {
                     Text(PlanText.loadFailed)
-                        .foregroundColor(Theme.secondaryTextColor)
+                        .foregroundStyle(Theme.textSecondary)
                 } else {
                     ProgressView()
                 }
                 Spacer()
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             // TODO(StoreKit 2): 실결제를 연결할 때 여기에 구독 버튼을 둡니다.
             // - Product.products(for:)로 월간·연간 상품을 읽고 product.purchase()로 구매
             // - 구매 결과 JWS를 POST /api/billing {action:"confirm", provider:"appstore", receipt}로 서버에 보내 확인
@@ -503,8 +503,8 @@ struct AccountSettingsView: View {
     private var childAIConsentSection: some View {
         Section {
             Text(AgeGateText.childAIByGuardian)
-                .foregroundColor(.primary)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .foregroundStyle(Theme.text)
+                .listRowBackground(Theme.surface)
         } header: {
             Text("영수증 인식")
         }
@@ -518,7 +518,7 @@ struct AccountSettingsView: View {
             } label: {
                 HStack {
                     Text(AgeGateText.selfConfirmButton)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isSelfConfirming {
                         ProgressView()
@@ -526,7 +526,7 @@ struct AccountSettingsView: View {
                 }
             }
             .disabled(isSelfConfirming)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } footer: {
             Text(AgeGateText.selfConfirmFooter)
         }
@@ -554,15 +554,15 @@ struct AccountSettingsView: View {
             Toggle(isOn: aiConsentBinding) {
                 HStack(spacing: 10) {
                     Text("AI 영수증 인식")
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     if isUpdatingAIConsent {
                         ProgressView()
                     }
                 }
             }
-            .tint(Theme.accentColor)
+            .tint(Theme.accent)
             .disabled(isUpdatingAIConsent)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } header: {
             Text("영수증 인식")
         } footer: {
@@ -609,10 +609,10 @@ struct AccountSettingsView: View {
                 requestDeleteAccount()
             } label: {
                 Text("계정 삭제")
-                    .foregroundColor(.red)
+                    .foregroundStyle(Theme.danger)
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } footer: {
             Text("계정과 로그인 정보를 지워요. 되돌릴 수 없어요.")
         }
@@ -643,20 +643,20 @@ struct AccountSettingsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "person.crop.circle.fill")
                     .font(.title2)
-                    .foregroundColor(.primary.opacity(0.8))
+                    .foregroundStyle(Theme.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(auth.userDisplayName ?? (auth.isAppleUser ? "Apple 계정" : "Google 계정"))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     if let email = auth.userEmail, !email.isEmpty, email != auth.userDisplayName {
                         Text(email)
-                            .font(.caption)
-                            .foregroundColor(Theme.secondaryTextColor)
+                            .mcFont(.caption)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Spacer()
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -665,9 +665,9 @@ struct AccountSettingsView: View {
             HStack(spacing: 10) {
                 ProgressView()
                 Text("가계부 정보를 불러오는 중…")
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -676,15 +676,15 @@ struct AccountSettingsView: View {
     private var createHouseholdSection: some View {
         Section {
             TextField("가계부 이름", text: $householdName)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 requestCreate()
             } label: {
                 Label("새 가계부 만들기", systemImage: "plus.circle.fill")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
             .disabled(isWorking || trimmedHouseholdName.isEmpty)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } header: {
             Text("새 가계부 만들기")
         } footer: {
@@ -704,15 +704,15 @@ struct AccountSettingsView: View {
                         inviteCodeInput = normalized
                     }
                 }
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 requestJoin()
             } label: {
                 Label("초대 코드로 참여", systemImage: "person.badge.plus")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
             .disabled(isWorking || inviteCodeInput.count != 8)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } header: {
             Text("초대 코드로 참여")
         } footer: {
@@ -727,24 +727,24 @@ struct AccountSettingsView: View {
             HStack {
                 Image(systemName: "book.closed.fill")
                     .frame(width: 24)
-                    .foregroundColor(.primary.opacity(0.8))
+                    .foregroundStyle(Theme.textSecondary)
                 Text(household.name.isEmpty ? "이름 없는 가계부" : household.name)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 Text(household.isOwner ? "소유자" : "구성원")
-                    .font(.caption)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             if !sync.isChildAccount {
                 Button(role: .destructive) {
                     requestLeave()
                 } label: {
                     Text("가계부 나가기")
-                        .foregroundColor(.red)
+                        .foregroundStyle(Theme.danger)
                 }
                 .disabled(isWorking)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             }
         }
     }
@@ -761,19 +761,19 @@ struct AccountSettingsView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.label)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
                 if let email = member.email, !email.isEmpty, email != member.label {
                     Text(email)
-                        .font(.caption)
-                        .foregroundColor(Theme.secondaryTextColor)
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             Spacer()
             Text(member.isOwner ? "소유자" : "구성원")
-                .font(.caption)
-                .foregroundColor(Theme.secondaryTextColor)
+                .mcFont(.caption)
+                .foregroundStyle(Theme.textSecondary)
         }
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     private func inviteSection(_ household: HouseholdInfo) -> some View {
@@ -786,7 +786,7 @@ struct AccountSettingsView: View {
             } label: {
                 HStack {
                     Label("초대 코드 만들기", systemImage: "ticket.fill")
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isWorking {
                         ProgressView()
@@ -794,7 +794,7 @@ struct AccountSettingsView: View {
                 }
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } header: {
             Text("초대 코드")
         } footer: {
@@ -805,13 +805,14 @@ struct AccountSettingsView: View {
     private func inviteCodeView(code: String, expiry: Date?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(code)
-                .font(.system(size: 32, weight: .bold, design: .monospaced))
-                .foregroundColor(.primary)
+                // 초대 코드는 글자를 하나씩 읽어야 해서 고정폭 글꼴 (Dynamic Type을 따름)
+                .font(.system(.largeTitle, design: .monospaced, weight: .bold))
+                .foregroundStyle(Theme.text)
                 .textSelection(.enabled)
             if let expiry {
                 Text("만료: \(expiry.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
             HStack(spacing: 12) {
                 Button {
@@ -826,10 +827,10 @@ struct AccountSettingsView: View {
                 }
                 .buttonStyle(.bordered)
             }
-            .tint(.primary)
+            .tint(Theme.text)
         }
         .padding(.vertical, 6)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     // MARK: - 동기화 상태 / 로그아웃
@@ -839,11 +840,11 @@ struct AccountSettingsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(sync.status.label)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     if let last = sync.lastSyncedAt {
                         Text("마지막 동기화: \(last.formatted(.relative(presentation: .named)))")
-                            .font(.caption)
-                            .foregroundColor(Theme.secondaryTextColor)
+                            .mcFont(.caption)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Spacer()
@@ -851,15 +852,15 @@ struct AccountSettingsView: View {
                     ProgressView()
                 }
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             Button {
                 Task { await sync.syncNow() }
             } label: {
                 Label("지금 동기화", systemImage: "arrow.triangle.2.circlepath")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
             .disabled(sync.isSyncing)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -870,7 +871,7 @@ struct AccountSettingsView: View {
             } label: {
                 HStack {
                     Text(isSigningOut ? "로그아웃하는 중…" : "로그아웃")
-                        .foregroundColor(.red)
+                        .foregroundStyle(Theme.danger)
                     Spacer()
                     if isSigningOut {
                         ProgressView()
@@ -878,7 +879,7 @@ struct AccountSettingsView: View {
                 }
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -1204,9 +1205,9 @@ struct AccountDeletionSheet: View {
             Text(text)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
-        .foregroundColor(.primary)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .mcFont(.subhead)
+        .foregroundStyle(Theme.text)
+        .listRowBackground(Theme.surface)
     }
 
     private var confirmSection: some View {
@@ -1215,7 +1216,7 @@ struct AccountDeletionSheet: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .disabled(isDeleting)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
         } header: {
             Text("확인을 위해 '\(Self.confirmPhrase)'를 입력해 주세요")
         }
@@ -1237,16 +1238,16 @@ struct AccountDeletionSheet: View {
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 44)
                 .disabled(isDeleting)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             case .authorized:
                 Label("Apple 확인을 마쳤어요.", systemImage: "checkmark.circle.fill")
-                    .foregroundColor(.primary)
-                    .listRowBackground(Theme.cardBackgroundColor)
+                    .foregroundStyle(Theme.text)
+                    .listRowBackground(Theme.surface)
             case .skipped:
                 Text(Self.appleManualRevokeNotice)
-                    .font(.subheadline)
-                    .foregroundColor(.primary)
-                    .listRowBackground(Theme.cardBackgroundColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.text)
+                    .listRowBackground(Theme.surface)
             }
         } header: {
             Text("Apple 계정 확인")
@@ -1262,7 +1263,7 @@ struct AccountDeletionSheet: View {
             } label: {
                 HStack {
                     Text(isDeleting ? "삭제하는 중…" : "계정 삭제")
-                        .foregroundColor(.red)
+                        .foregroundStyle(Theme.danger)
                     Spacer()
                     if isDeleting {
                         ProgressView()
@@ -1270,11 +1271,11 @@ struct AccountDeletionSheet: View {
                 }
             }
             .disabled(!canDelete)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } footer: {
             if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
-                    .foregroundColor(.red)
+                    .foregroundStyle(Theme.danger)
             }
         }
     }
@@ -1434,9 +1435,9 @@ struct AgeConfirmationSheet: View {
                     if let errorMessage, !errorMessage.isEmpty {
                         Section {
                             Text(errorMessage)
-                                .font(.subheadline)
-                                .foregroundColor(.red)
-                                .listRowBackground(Theme.cardBackgroundColor)
+                                .mcFont(.subhead)
+                                .foregroundStyle(Theme.danger)
+                                .listRowBackground(Theme.surface)
                         }
                     }
                 }
@@ -1506,7 +1507,7 @@ struct AgeConfirmationSheet: View {
             } label: {
                 HStack {
                     Text(AgeGateText.adultChoice)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isWorking {
                         ProgressView()
@@ -1514,16 +1515,16 @@ struct AgeConfirmationSheet: View {
                 }
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             Button {
                 errorMessage = nil
                 step = .childCode
             } label: {
                 Text(AgeGateText.childChoice)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         } header: {
             Text(AgeGateText.question)
         } footer: {
@@ -1538,15 +1539,15 @@ struct AgeConfirmationSheet: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(AgeGateText.childGuideTitle)
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
                 Text(AgeGateText.childGuideBody)
-                    .font(.subheadline)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             TextField("자녀 초대 코드 10자리", text: $codeInput)
                 .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.characters)
@@ -1558,13 +1559,13 @@ struct AgeConfirmationSheet: View {
                     }
                 }
                 .disabled(isWorking)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 claimWithCode()
             } label: {
                 HStack {
                     Text("코드 확인")
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isWorking {
                         ProgressView()
@@ -1572,27 +1573,27 @@ struct AgeConfirmationSheet: View {
                 }
             }
             .disabled(isWorking || AccountSettingsView.normalizedChildCode(codeInput).count != 10)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             // 이미 정지 중이면 "코드가 없어요"는 보이지 않습니다(정지 화면으로 돌아가면 됨).
             if sync.ageSuspension == nil {
                 Button {
                     startNoCode()
                 } label: {
                     Text("코드가 없어요")
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                 }
                 .disabled(isWorking)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             }
             Button {
                 errorMessage = nil
                 step = sync.ageSuspension != nil ? .suspended : .question
             } label: {
                 Text("돌아가기")
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .foregroundStyle(Theme.textSecondary)
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -1601,26 +1602,26 @@ struct AgeConfirmationSheet: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(AgeGateText.suspendedTitle)
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
                 Text(AgeGateText.suspendedBody)
-                    .font(.subheadline)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let daysLeftText = sync.ageSuspension?.daysLeftText {
                     Text(daysLeftText)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.red)
+                        .mcFont(.bodyStrong)
+                        .foregroundStyle(Theme.danger)
                 }
             }
             .padding(.vertical, 4)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             Button {
                 confirmAdult()
             } label: {
                 HStack {
                     Text(AgeGateText.suspendedAdultButton)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     if isWorking {
                         ProgressView()
@@ -1628,43 +1629,43 @@ struct AgeConfirmationSheet: View {
                 }
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             Button {
                 errorMessage = nil
                 step = .childCode
             } label: {
                 Text(AgeGateText.suspendedCodeButton)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
             Button(role: .destructive) {
                 signOut(force: false)
             } label: {
                 Text(AgeGateText.suspendedSignOutButton)
-                    .foregroundColor(.red)
+                    .foregroundStyle(Theme.danger)
             }
             .disabled(isWorking)
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
     private var childIntroSection: some View {
         Section {
             Text(AgeGateText.childIntro)
-                .font(.subheadline)
-                .foregroundColor(.primary)
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 4)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 sync.markChildIntroShown()
                 Task { await sync.finishAgeSheet() }
             } label: {
                 Text("확인")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 
@@ -1672,18 +1673,18 @@ struct AgeConfirmationSheet: View {
         Section {
             // 정지 기한이 지나 지웠으면 만료 안내, 아니면 가입하지 못했다는 안내 (SyncService가 ageGateNotice에 담음)
             Text(sync.ageGateNotice ?? AgeGateText.signupDenied)
-                .font(.subheadline)
-                .foregroundColor(.primary)
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 4)
-                .listRowBackground(Theme.cardBackgroundColor)
+                .listRowBackground(Theme.surface)
             Button {
                 Task { await sync.finishAgeSheet() }
             } label: {
                 Text("확인")
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.text)
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 

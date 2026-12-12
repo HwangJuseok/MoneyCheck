@@ -375,6 +375,118 @@ public struct LedgerTotalRule: View {
     }
 }
 
+// MARK: - 빈 상태
+
+/// 빈 상태: 장식 아이콘(ink-faded, 읽어 주지 않음) + 문구(ink-soft), 최소 높이 96.
+/// 메인 화면의 선택한 날짜 빈 상태와 같은 모양이다.
+public struct MCEmptyState: View {
+    private let systemImage: String
+    private let message: String
+
+    public init(systemImage: String, message: String) {
+        self.systemImage = systemImage
+        self.message = message
+    }
+
+    public var body: some View {
+        VStack(spacing: MCSpace.xs) {
+            Image(systemName: systemImage)
+                .font(.title2)
+                .foregroundStyle(Theme.faded)
+                .accessibilityHidden(true)
+            Text(message)
+                .mcFont(.subhead)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 96)
+    }
+}
+
+// MARK: - 카드
+
+public extension View {
+    /// 평평한 종이 카드: paper-fresh 바탕 + 1pt rule 테두리, 반경 12. 그림자 없음. 카드 안에 카드를 넣지 않는다.
+    func mcCard(radius: CGFloat = MCRadius.md) -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Theme.rule, lineWidth: 1)
+            )
+    }
+}
+
+// MARK: - 그림자
+
+/// 떠 있는 것에만 쓰는 그림자 (카드에는 쓰지 않는다: 카드는 surface + 1pt rule).
+/// 밝게: 따뜻한 갈색 그림자 두 겹 (웹 --shadow-1/2/3과 같은 값. CSS blur의 절반이 SwiftUI radius).
+/// 어둡게: 검정 40% 한 겹 + 1pt rule 테두리 (어두운 바탕에서는 그림자만으로 윤곽이 안 보여서).
+public enum MCShadow: Sendable {
+    /// 팝오버·토스트: 0 2px 6px rgba(58,44,20,.10), 0 8px 24px rgba(58,44,20,.12)
+    case popover
+    /// 떠 있는 버튼: 0 2px 4px rgba(58,44,20,.14), 0 6px 16px rgba(58,44,20,.18)
+    case floating
+    /// 시트·대화상자: 0 16px 48px rgba(40,30,12,.24)
+    case sheet
+
+    struct Layer {
+        let color: UIColor
+        let radius: CGFloat
+        let y: CGFloat
+    }
+
+    /// 밝게: 가까운 그림자 (없으면 nil)
+    var lightNear: Layer? {
+        switch self {
+        case .popover: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.10), radius: 3, y: 2)
+        case .floating: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.14), radius: 2, y: 2)
+        case .sheet: return nil
+        }
+    }
+
+    /// 밝게: 먼 그림자
+    var lightFar: Layer {
+        switch self {
+        case .popover: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.12), radius: 12, y: 8)
+        case .floating: return Layer(color: UIColor(mcHex: 0x3A2C14, alpha: 0.18), radius: 8, y: 6)
+        case .sheet: return Layer(color: UIColor(mcHex: 0x281E0C, alpha: 0.24), radius: 24, y: 16)
+        }
+    }
+
+    /// 어둡게: 검정 40%, 먼 그림자와 같은 거리
+    var dark: Layer {
+        Layer(color: UIColor(white: 0, alpha: 0.40), radius: lightFar.radius, y: lightFar.y)
+    }
+}
+
+private struct MCShadowModifier<S: InsettableShape>: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let level: MCShadow
+    let shape: S
+
+    func body(content: Content) -> some View {
+        let isDark = colorScheme == .dark
+        let near = isDark ? nil : level.lightNear
+        let far = isDark ? level.dark : level.lightFar
+        content
+            .overlay {
+                if isDark {
+                    shape.strokeBorder(Theme.rule, lineWidth: 1)
+                }
+            }
+            .shadow(color: near.map { Color(uiColor: $0.color) } ?? .clear, radius: near?.radius ?? 0, y: near?.y ?? 0)
+            .shadow(color: Color(uiColor: far.color), radius: far.radius, y: far.y)
+    }
+}
+
+public extension View {
+    /// 떠 있는 것의 그림자. shape는 어두운 화면에서 1pt rule 테두리를 그릴 모양(보통 그 요소의 바탕 모양).
+    func mcShadow<S: InsettableShape>(_ level: MCShadow, in shape: S) -> some View {
+        modifier(MCShadowModifier(level: level, shape: shape))
+    }
+}
+
 // MARK: - 움직임
 
 /// 움직임 길이와 곡선. 움직임 줄이기가 켜져 있으면 즉시 바뀐다(애니메이션 없음).

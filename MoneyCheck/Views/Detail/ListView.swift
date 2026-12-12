@@ -33,7 +33,7 @@ public struct ListView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBackground.ignoresSafeArea()
+                Theme.background.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     monthSelectorHeader
@@ -51,9 +51,8 @@ public struct ListView: View {
         let sections = daySections
 
         if sections.isEmpty {
-            Text("작성된 내역이 없어요")
-                .font(.subheadline)
-                .foregroundColor(.appSecondary)
+            MCEmptyState(systemImage: "list.bullet.rectangle", message: "작성된 내역이 없어요")
+                .padding(.horizontal, MCSpace.screen)
                 .frame(maxHeight: .infinity)
         } else {
             List {
@@ -68,7 +67,7 @@ public struct ListView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color.appBackground)
+            .background(Theme.background)
             .listStyle(.plain)
         }
     }
@@ -80,7 +79,8 @@ public struct ListView: View {
             TransactionListRow(transaction: transaction, viewModel: viewModel)
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.appBackground)
+        .listRowBackground(Theme.background)
+        .listRowSeparatorTint(Theme.rule)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
                 viewModel.deleteTransaction(transaction)
@@ -90,22 +90,33 @@ public struct ListView: View {
         }
     }
 
+    /// 날짜 머리: 왼쪽 날짜(label, ink-soft), 오른쪽 그날 합계(부호 + 색, 고정폭 숫자). 아래 1pt rule.
     private func sectionHeader(_ section: DaySection) -> some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text(section.id.koreanDayHeaderString)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.appSecondary)
+                .monospacedDigit()
+                .mcFont(.label)
+                .foregroundStyle(Theme.textSecondary)
 
-            Spacer()
+            Spacer(minLength: MCSpace.xs)
 
             Text(signedAmountString(section.netTotal))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(section.netTotal >= 0 ? TransactionType.income.color : TransactionType.expense.color)
+                .monospacedDigit()
+                .mcFont(.label)
+                .foregroundStyle(section.netTotal >= 0 ? TransactionType.income.color : TransactionType.expense.color)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 4)
+        .padding(.horizontal, MCSpace.xxs)
+        .padding(.top, MCSpace.sm)
+        .padding(.bottom, MCSpace.xs)
         .frame(maxWidth: .infinity)
-        .background(Color.appBackground)
+        .background(alignment: .bottom) {
+            Rectangle()
+                .fill(Theme.rule)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .background(Theme.background)
     }
 
     private func signedAmountString(_ value: Double) -> String {
@@ -113,50 +124,61 @@ public struct ListView: View {
         return "\(sign)\(Int(abs(value)).formatted())원"
     }
 
+    /// 뒤로 버튼 + 가운데 월 제목(heading) + 이전/다음 달 화살표(눌림 영역 44)
     private var monthSelectorHeader: some View {
-        HStack {
+        HStack(spacing: 0) {
             CircularBackButton {
                 dismiss()
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            HStack(spacing: 12) {
-                Button {
+            HStack(spacing: 0) {
+                monthArrow(systemImage: "chevron.left") {
                     changeMonth(by: -1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.secondary)
                 }
                 .accessibilityLabel("이전 달")
 
                 Text(viewModel.currentDate.koreanYearMonthString)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.primary)
+                    .monospacedDigit()
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
-                Button {
+                monthArrow(systemImage: "chevron.right") {
                     changeMonth(by: 1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.secondary)
                 }
                 .accessibilityLabel("다음 달")
             }
 
-            Spacer()
-            Color.clear.frame(width: 36, height: 36)
+            Spacer(minLength: 0)
+            Color.clear.frame(width: MCSpace.minTap, height: MCSpace.minTap)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
-        .background(Color.appBackground)
+        // 보이는 원의 왼쪽 끝이 화면 여백(16)에 오도록 눌림 영역 여유(2)만큼 줄인다.
+        .padding(.horizontal, MCSpace.screen - (MCSpace.minTap - CircleIconLabel.visibleSize) / 2)
+        .padding(.top, MCSpace.xs)
+        .padding(.bottom, MCSpace.xxs)
+        .background(Theme.background)
+    }
+
+    /// 이전/다음 달 화살표: 눌림 영역 44
+    private func monthArrow(systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func changeMonth(by amount: Int) {
         if let nextMonth = Calendar.current.date(byAdding: .month, value: amount, to: viewModel.currentDate) {
-            viewModel.currentDate = nextMonth
+            withMCAnimation(.state) {
+                viewModel.currentDate = nextMonth
+            }
         }
     }
 }

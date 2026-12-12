@@ -282,8 +282,7 @@ public struct MainView: View {
                     .frame(width: 48, height: 48)
                     .background(Theme.surface, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.rule, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
-                    .shadow(color: .black.opacity(0.12), radius: 8, y: 6)
+                    .mcShadow(.floating, in: Circle())
                     .contentShape(Circle())
             }
             .accessibilityLabel("영수증 OCR 가져오기")
@@ -297,8 +296,7 @@ public struct MainView: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(width: 56, height: 56)
                     .background(Theme.accent, in: Circle())
-                    .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
-                    .shadow(color: .black.opacity(0.18), radius: 8, y: 6)
+                    .mcShadow(.floating, in: Circle())
                     .contentShape(Circle())
             }
             .accessibilityLabel("내역 추가")
@@ -320,7 +318,7 @@ public struct MainView: View {
         if viewModel.isHidingAllSources {
             return "선택한 분류가 없어요"
         }
-        return "등록된 내역이 없습니다."
+        return "등록된 내역이 없어요."
     }
 
     /// 선택한 날짜의 내역 (지금 탭의 분류 필터 적용)

@@ -78,15 +78,21 @@ public struct OCRImportView: View {
                 thumbnailStrip
                 if let notice, !isProcessing {
                     Text(notice)
-                        .font(.caption)
-                        .foregroundColor(.appSecondary)
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 4)
+                        .padding(.horizontal, MCSpace.screen)
+                        .padding(.bottom, MCSpace.xxs)
                 }
                 if isProcessing {
-                    ProgressView(progressText)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView {
+                        Text(progressText)
+                            .monospacedDigit()
+                            .mcFont(.subhead)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .tint(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if ocrItems.isEmpty {
                     emptyState
                 } else {
@@ -94,8 +100,10 @@ public struct OCRImportView: View {
                 }
                 if !ocrItems.isEmpty { saveButton }
             }
+            .background(Theme.background.ignoresSafeArea())
             .navigationTitle("영수증 가져오기")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) { Button("닫기") { dismiss() } }
             }
@@ -127,65 +135,108 @@ public struct OCRImportView: View {
 
     private var thumbnailStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: MCSpace.xs) {
                 PhotosPicker(selection: $selectedPhotoItems, maxSelectionCount: 5, matching: .images) {
                     Image(systemName: "plus")
                         .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.text)
                         .frame(width: 64, height: 64)
-                        .background(Color.appSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.control, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
                 }
                 ForEach(Array(imageData.enumerated()), id: \.offset) { _, data in
                     if let image = UIImage(data: data) {
-                        Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 12))
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 64, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous)
+                                    .strokeBorder(Theme.rule, lineWidth: 1)
+                            )
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, MCSpace.screen)
+            .padding(.vertical, MCSpace.sm)
         }
     }
 
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "doc.text.viewfinder").font(.system(size: 52)).foregroundColor(.appSecondary)
-            Text("영수증 또는 카드 내역 사진을 최대 5장 선택해 주세요").font(.headline).multilineTextAlignment(.center)
+        VStack(spacing: MCSpace.md) {
+            // 장식 아이콘 (읽어 주지 않음)
+            Image(systemName: "doc.text.viewfinder")
+                .font(.largeTitle)
+                .foregroundStyle(Theme.faded)
+                .accessibilityHidden(true)
+            Text("영수증 또는 카드 내역 사진을 최대 5장 선택해 주세요")
+                .mcFont(.heading)
+                .foregroundStyle(Theme.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            // 주요 버튼: 강조색 채움 48
             PhotosPicker(selection: $selectedPhotoItems, maxSelectionCount: 5, matching: .images) {
                 Label("사진 선택", systemImage: "photo.on.rectangle.angled")
-                    .foregroundColor(.primary).padding(.horizontal, 20).frame(height: 48)
-                    .background(Color.appSurface).clipShape(Capsule())
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, MCSpace.lg)
+                    .frame(minHeight: 48)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
             }
-            Text(privacyCaption).font(.caption).foregroundColor(.appSecondary).multilineTextAlignment(.center)
+            Text(privacyCaption)
+                .mcFont(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
         }
-        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(MCSpace.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var resultList: some View {
         List {
             Section {
                 ForEach($ocrItems) { $item in
-                    HStack(spacing: 10) {
+                    HStack(spacing: MCSpace.sm) {
                         Button { item.isSelected.toggle() } label: {
                             Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
-                                .foregroundColor(item.isSelected ? .blue : .appSecondary)
+                                .font(.title3)
+                                .foregroundStyle(item.isSelected ? Theme.accent : Theme.textSecondary)
+                                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                                .contentShape(Rectangle())
                         }.buttonStyle(.plain)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.memo.isEmpty ? "인식된 거래" : item.memo).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(item.date.koreanDateAndWeekdayString).font(.caption).foregroundColor(.appSecondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.memo.isEmpty ? "인식된 거래" : item.memo)
+                                .mcFont(.bodyStrong)
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                            Text(item.date.koreanDateAndWeekdayString)
+                                .monospacedDigit()
+                                .mcFont(.caption)
+                                .foregroundStyle(Theme.textSecondary)
                         }
-                        Spacer()
+                        Spacer(minLength: MCSpace.xs)
                         Text("\(item.type == .income ? "+" : "-")\(Int(item.amount).formatted())원")
-                            .font(.subheadline.weight(.bold)).foregroundColor(item.type.color)
-                        Button("수정") { editingItem = item }.font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .mcFont(.bodyStrong)
+                            .foregroundStyle(item.type.color)
+                            .lineLimit(1)
+                        Button("수정") { editingItem = item }
+                            .mcFont(.label)
+                            .foregroundStyle(Theme.accent)
                     }
-                    .padding(.vertical, 5)
+                    .listRowBackground(Theme.surface)
+                    .listRowSeparatorTint(Theme.rule)
                 }
             } header: {
                 Text("인식된 내역")
+                    .foregroundStyle(Theme.textSecondary)
             } footer: {
                 Text(privacyCaption)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .listStyle(.insetGrouped)
     }
 
@@ -206,11 +257,19 @@ public struct OCRImportView: View {
             dismiss()
         } label: {
             Text("\(selectedCount)개 내역 선택하여 추가하기")
-                .font(.headline.weight(.bold)).foregroundColor(.primary)
-                .frame(maxWidth: .infinity).frame(height: 52)
-                .background(selectedCount > 0 ? Color.appSurface : Color.appSecondary)
-                .clipShape(RoundedRectangle(cornerRadius: 14)).padding()
+                .monospacedDigit()
+                .mcFont(.heading)
+                .fontWeight(.bold)
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 48)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+                .opacity(selectedCount > 0 ? 1 : 0.4)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, MCSpace.screen)
+        .padding(.vertical, MCSpace.sm)
         .disabled(selectedCount == 0)
     }
 
@@ -408,49 +467,55 @@ struct AIConsentSheet: View {
     let onDecline: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: MCSpace.md) {
             Text(AIConsentText.title)
-                .font(.title3.weight(.bold))
-                .foregroundColor(.primary)
-                .padding(.top, 8)
+                .mcFont(.title)
+                .foregroundStyle(Theme.text)
+                .padding(.top, MCSpace.xs)
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: MCSpace.sm) {
                     ForEach(AIConsentText.points, id: \.self) { point in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: MCSpace.xs) {
                             Text("•")
                             Text(point)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .font(.subheadline)
-                        .foregroundColor(.primary)
+                        .mcFont(.subhead)
+                        .foregroundStyle(Theme.text)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: MCSpace.xs) {
                 Button {
                     onAgree()
                 } label: {
                     Text(AIConsentText.agree)
-                        .font(.headline)
-                        .foregroundColor(.primary)
+                        .mcFont(.heading)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Theme.onAccent)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Color.appSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .frame(minHeight: 48)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 Button {
                     onDecline()
                 } label: {
                     Text(AIConsentText.decline)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.appSecondary)
+                        .mcFont(.subhead)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.accent)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(minHeight: MCSpace.minTap)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
-        .padding(24)
+        .padding(MCSpace.xl)
+        .background(Theme.background.ignoresSafeArea())
         .presentationDetents([.medium, .large])
     }
 }

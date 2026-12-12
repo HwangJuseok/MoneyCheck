@@ -30,11 +30,12 @@ struct PaymentGroupManagementView: View {
         }
         .environment(\.editMode, $editMode)
         .scrollContentBackground(.hidden)
-        .background(Theme.backgroundColor.ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .listStyle(.insetGrouped)
+        .tint(Theme.accent)
         .navigationTitle("그룹 관리")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.backgroundColor, for: .navigationBar)
+        .toolbarBackground(Theme.background, for: .navigationBar)
         .toolbar { toolbarContent }
         .sheet(isPresented: $showingAdd) {
             PaymentGroupEditorView(viewModel: viewModel, group: nil)
@@ -122,27 +123,29 @@ struct PaymentGroupManagementView: View {
         Button {
             editingGroup = group
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: MCSpace.sm) {
                 Circle()
                     .fill(group.color)
                     .frame(width: 14, height: 14)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.name)
-                        .foregroundColor(.primary)
+                        .mcFont(.body)
+                        .foregroundStyle(Theme.text)
                     Text("분류 \(viewModel.paymentSources(inGroup: group.id).count)개 · \(budgetText(for: group))")
-                        .font(.caption)
-                        .foregroundColor(Theme.secondaryTextColor)
+                        .monospacedDigit()
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .foregroundStyle(Theme.textSecondary)
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(Theme.cardBackgroundColor)
+        .listRowBackground(Theme.surface)
     }
 
     /// 보고 있는 달의 그룹 예산 (달별 지정 ?? 기본, 0 = 미설정)
@@ -155,21 +158,24 @@ struct PaymentGroupManagementView: View {
 
     private var emptyStateSection: some View {
         Section {
-            VStack(spacing: 10) {
+            // 빈 상태: 장식 아이콘(읽어 주지 않음) + 기존 문구, 최소 높이 96
+            VStack(spacing: MCSpace.xs) {
                 Image(systemName: "square.stack.3d.up")
-                    .font(.system(size: 40))
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .font(.title2)
+                    .foregroundStyle(Theme.faded)
+                    .accessibilityHidden(true)
                 Text("만든 그룹이 없어요")
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
                 Text("분류를 그룹으로 묶으면 메인 화면에서\n그룹별 달력과 예산을 볼 수 있어요.")
-                    .font(.caption)
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .mcFont(.subhead)
+                    .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
-            .listRowBackground(Theme.backgroundColor)
+            .frame(maxWidth: .infinity, minHeight: 96)
+            .padding(.vertical, MCSpace.md)
+            .listRowBackground(Theme.background)
         }
     }
 
@@ -179,10 +185,11 @@ struct PaymentGroupManagementView: View {
                 showingAdd = true
             } label: {
                 Label("그룹 추가", systemImage: "plus")
+                    .mcFont(.bodyStrong)
                     .frame(maxWidth: .infinity)
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundStyle(Theme.accent)
             }
-            .listRowBackground(Theme.cardBackgroundColor)
+            .listRowBackground(Theme.surface)
         }
     }
 }
@@ -244,16 +251,21 @@ struct PaymentGroupEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                nameSection
-                Section("색상") {
-                    PaletteColorPicker(selectedHex: $colorHex)
+                Group {
+                    nameSection
+                    Section("색상") {
+                        PaletteColorPicker(selectedHex: $colorHex)
+                    }
+                    budgetSection
+                    memberSection
+                    if group != nil {
+                        deleteSection
+                    }
                 }
-                budgetSection
-                memberSection
-                if group != nil {
-                    deleteSection
-                }
+                // 편집 시트 행 바탕도 종이 카드색 (설정 목록과 같음)
+                .listRowBackground(Theme.surface)
             }
+            .settingsFormStyle()
             .navigationTitle(group == nil ? "그룹 추가" : "그룹 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -303,7 +315,7 @@ struct PaymentGroupEditorView: View {
                         }
                     }
                 Text("원")
-                    .foregroundColor(Theme.secondaryTextColor)
+                    .foregroundStyle(Theme.textSecondary)
             }
         } footer: {
             Text("비워 두면 예산을 쓰지 않아요. 달마다 다른 예산은 설정의 재정 목표에서 정할 수 있어요.")
@@ -340,15 +352,16 @@ struct PaymentGroupEditorView: View {
                     .fill(source.color)
                     .frame(width: 12, height: 12)
                 Text(source.name)
-                    .foregroundColor(.primary)
+                    .mcFont(.body)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 if let otherName = otherGroupName(of: source), !isMember {
                     Text(otherName)
-                        .font(.caption)
-                        .foregroundColor(Theme.secondaryTextColor)
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 Image(systemName: isMember ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(isMember ? Theme.accentColor : Theme.secondaryTextColor)
+                    .foregroundStyle(isMember ? Theme.accent : Theme.textSecondary)
             }
             .contentShape(Rectangle())
         }
@@ -371,17 +384,18 @@ struct PaymentGroupEditorView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle")
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(pendingName)
-                        .foregroundColor(.primary)
+                        .mcFont(.body)
+                        .foregroundStyle(Theme.text)
                     Text("새 분류 · 저장하면 만들어져요")
-                        .font(.caption)
-                        .foregroundColor(Theme.secondaryTextColor)
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundColor(Theme.accentColor)
+                    .foregroundStyle(Theme.accent)
             }
             .contentShape(Rectangle())
         }
@@ -406,6 +420,7 @@ struct PaymentGroupEditorView: View {
                 showingDeleteConfirm = true
             } label: {
                 Text("그룹 삭제")
+                    .foregroundStyle(Theme.danger)
                     .frame(maxWidth: .infinity)
             }
         }

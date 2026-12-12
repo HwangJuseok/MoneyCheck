@@ -6,11 +6,36 @@ import PhotosUI
 import UIKit
 import Observation
 
+/// 설정 화면 색: 디자인 토큰(DesignTokens.swift)의 역할 색을 그대로 쓴다.
 private enum SettingsTheme {
-    static var background: Color { Theme.backgroundColor }
-    static var surface: Color { Theme.cardBackgroundColor }
-    static var secondary: Color { Theme.secondaryTextColor }
-    static var accent: Color { Theme.accentColor }
+    /// 바탕 (paper)
+    static var background: Color { Theme.background }
+    /// 묶음 카드·목록 행 (paper-fresh)
+    static var surface: Color { Theme.surface }
+    static var text: Color { Theme.text }
+    static var secondary: Color { Theme.textSecondary }
+    static var accent: Color { Theme.accent }
+    /// 카드 테두리·행 사이 1pt 선
+    static var rule: Color { Theme.rule }
+    /// 행 왼쪽 아이콘 칸 너비
+    static let iconColumn: CGFloat = 24
+    /// 행 좌우 안쪽 여백
+    static let rowPadding: CGFloat = MCSpace.sm
+    /// 행 최소 높이
+    static let rowMinHeight: CGFloat = 52
+}
+
+/// 테마 표시 이름 (웹 THEME_LABELS와 같음). 저장값(rawValue)은 그대로 두고 화면에만 쓴다.
+private extension AppTheme {
+    var displayName: String {
+        switch self {
+        case .system: return "시스템"
+        case .light: return "라이트"
+        case .dark: return "다크"
+        case .pink: return "핑크"
+        case .blackPink: return "블랙핑크"
+        }
+    }
 }
 
 struct SettingsHubView: View {
@@ -26,19 +51,19 @@ struct SettingsHubView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: MCSpace.xl) {
                 generalSection
                 managementSection
                 budgetSection
                 securitySection
                 legalSection
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 32)
+            .padding(.horizontal, MCSpace.screen)
+            .padding(.top, MCSpace.md)
+            .padding(.bottom, MCSpace.xxl)
         }
-        .background(Theme.backgroundColor.ignoresSafeArea())
-        .tint(.primary)
+        .background(Theme.background.ignoresSafeArea())
+        .tint(SettingsTheme.accent)
         .onAppear {
             notificationsEnabled = viewModel.userSettings?.notificationsEnabled ?? true
             notificationTime = viewModel.userSettings?.notificationTime ?? Date()
@@ -63,62 +88,75 @@ struct SettingsHubView: View {
 
     @ViewBuilder
     private var generalSection: some View {
-        VStack(spacing: 1) {
+        SettingsGroupStack {
             ToggleRow(title: "알림", icon: "bell.fill", isOn: $notificationsEnabled)
             DatePickerRow(title: "알림 시간", icon: "clock.fill", date: $notificationTime)
             NavigationLink { ThemeSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "테마 설정", icon: "circle.lefthalf.filled") }
             NavigationLink { FontSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "글자 스타일", icon: "textformat") }
         }
-        .settingsGroupCard()
     }
 
     @ViewBuilder
     private var managementSection: some View {
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
             settingsSectionTitle("관리")
-            VStack(spacing: 1) {
-            NavigationLink { CategoryManagementView(viewModel: viewModel) } label: { SettingsRow(title: "카테고리 관리", icon: "square.grid.2x2.fill") }
-            NavigationLink { PaymentGroupManagementView(viewModel: viewModel) } label: { SettingsRow(title: "그룹 관리", icon: "square.stack.3d.up.fill") }
-            NavigationLink { PaymentSourceManagementView(viewModel: viewModel) } label: { SettingsRow(title: "분류 관리", icon: "creditcard.fill") }
-            NavigationLink { RecurringManagementView(viewModel: viewModel) } label: { SettingsRow(title: "반복 관리", icon: "repeat") }
-            NavigationLink { SavingsManagementView(viewModel: viewModel) } label: { SettingsRow(title: "저축 관리", icon: "banknote.fill") }
-            NavigationLink { CalendarSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "캘린더 설정", icon: "calendar") }
+            SettingsGroupStack {
+                NavigationLink { CategoryManagementView(viewModel: viewModel) } label: { SettingsRow(title: "카테고리 관리", icon: "square.grid.2x2.fill") }
+                NavigationLink { PaymentGroupManagementView(viewModel: viewModel) } label: { SettingsRow(title: "그룹 관리", icon: "square.stack.3d.up.fill") }
+                NavigationLink { PaymentSourceManagementView(viewModel: viewModel) } label: { SettingsRow(title: "분류 관리", icon: "creditcard.fill") }
+                NavigationLink { RecurringManagementView(viewModel: viewModel) } label: { SettingsRow(title: "반복 관리", icon: "repeat") }
+                NavigationLink { SavingsManagementView(viewModel: viewModel) } label: { SettingsRow(title: "저축 관리", icon: "banknote.fill") }
+                NavigationLink { CalendarSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "캘린더 설정", icon: "calendar") }
             }
-            .settingsGroupCard()
         }
     }
 
     @ViewBuilder
     private var budgetSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
             settingsSectionTitle("\(viewModel.currentDate.month)월 재정 목표")
-            VStack(spacing: 8) {
+            VStack(spacing: MCSpace.sm) {
                 HStack {
-                    Text("목표 예산").foregroundColor(.primary)
+                    Text("목표 예산")
+                        .mcFont(.body)
+                        .foregroundStyle(SettingsTheme.text)
                     Spacer()
                     TextField("금액", value: $budgetAmount, format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .mcFont(.body)
+                        .foregroundStyle(SettingsTheme.text)
                         .frame(width: 120)
-                    Text("원").foregroundColor(SettingsTheme.secondary)
+                    Text("원")
+                        .mcFont(.body)
+                        .foregroundStyle(SettingsTheme.secondary)
                 }
+                .frame(minHeight: MCSpace.minTap)
                 DatePicker("기준 월급날", selection: $salaryDayDate, displayedComponents: .date)
                     .environment(\.locale, Locale(identifier: "ko_KR"))
+                    .mcFont(.body)
+                    .foregroundStyle(SettingsTheme.text)
                     .disabled(viewModel.budgetPeriodBasis == .calendar)
                 budgetBasisPicker
                 if !viewModel.paymentGroups.isEmpty {
                     groupBudgetRows
                 }
-                Button("설정 저장") {
+                Button {
                     viewModel.updateMonthlyConfig(yearMonth: viewModel.currentDate.yearMonthString, budget: budgetAmount, salaryDay: salaryDayDate)
                     saveGroupBudgets()
                     showingBudgetSaved = true
+                } label: {
+                    Text("설정 저장")
+                        .mcFont(.bodyStrong)
+                        .foregroundStyle(SettingsTheme.accent)
+                        .frame(maxWidth: .infinity, minHeight: MCSpace.minTap)
+                        .contentShape(Rectangle())
                 }
-                .foregroundColor(SettingsTheme.accent)
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 22).fill(SettingsTheme.surface))
+            .padding(MCSpace.md)
+            .mcCard()
         }
     }
 
@@ -132,7 +170,9 @@ struct SettingsHubView: View {
 
     private var budgetBasisPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("예산 기간 기준").foregroundColor(.primary)
+            Text("예산 기간 기준")
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
             Picker("예산 기간 기준", selection: budgetBasisBinding) {
                 ForEach(BudgetPeriodBasis.allCases) { basis in
                     Text(basis.label).tag(basis)
@@ -140,8 +180,8 @@ struct SettingsHubView: View {
             }
             .pickerStyle(.segmented)
             Text("가족 모두에게 적용돼요")
-                .font(.caption)
-                .foregroundColor(SettingsTheme.secondary)
+                .mcFont(.caption)
+                .foregroundStyle(SettingsTheme.secondary)
         }
         .padding(.top, 4)
     }
@@ -150,14 +190,15 @@ struct SettingsHubView: View {
     private var groupBudgetRows: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("그룹 예산")
-                .foregroundColor(.primary)
-                .padding(.top, 4)
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
+                .padding(.top, MCSpace.xxs)
             ForEach(viewModel.paymentGroups) { group in
                 groupBudgetRow(group)
             }
             Text("빈칸이면 그룹의 기본 월 예산을 써요")
-                .font(.caption)
-                .foregroundColor(SettingsTheme.secondary)
+                .mcFont(.caption)
+                .foregroundStyle(SettingsTheme.secondary)
         }
     }
 
@@ -169,21 +210,29 @@ struct SettingsHubView: View {
                 .fill(group.color)
                 .frame(width: 10, height: 10)
             Text(group.name)
-                .foregroundColor(.primary)
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
                 .lineLimit(1)
             Spacer()
             TextField(defaultBudgetPlaceholder(group), text: groupBudgetBinding(groupID))
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
                 .frame(width: 110)
-            Text("원").foregroundColor(SettingsTheme.secondary)
+            Text("원")
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.secondary)
             if hasOverride {
                 Button("기본값 사용") {
                     useDefaultGroupBudget(groupID)
                 }
-                .font(.caption)
-                .foregroundColor(SettingsTheme.accent)
+                .mcFont(.label)
+                .foregroundStyle(SettingsTheme.accent)
                 .buttonStyle(.plain)
+                .frame(minHeight: MCSpace.minTap)
+                .contentShape(Rectangle())
             }
         }
     }
@@ -232,23 +281,22 @@ struct SettingsHubView: View {
 
     @ViewBuilder
     private var securitySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
             settingsSectionTitle("보안 및 백업")
-            VStack(spacing: 8) {
-            NavigationLink { ScreenLockSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "화면 잠금", icon: "lock.fill") }
-            NavigationLink { AccountSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "계정 및 가족 공유", icon: "person.2.fill") }
-            NavigationLink { BackupRestoreView(viewModel: viewModel) } label: { SettingsRow(title: "수동 백업/복원", icon: "arrow.up.arrow.down") }
+            SettingsGroupStack {
+                NavigationLink { ScreenLockSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "화면 잠금", icon: "lock.fill") }
+                NavigationLink { AccountSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "계정 및 가족 공유", icon: "person.2.fill") }
+                NavigationLink { BackupRestoreView(viewModel: viewModel) } label: { SettingsRow(title: "수동 백업/복원", icon: "arrow.up.arrow.down") }
             }
-            .settingsGroupCard()
         }
     }
 
     /// 이용약관 / 개인정보처리방침 / 도움말 및 문의 (웹 페이지로 열림)
     @ViewBuilder
     private var legalSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MCSpace.xs) {
             settingsSectionTitle("약관 및 정책")
-            VStack(spacing: 8) {
+            SettingsGroupStack {
                 if let terms = AppConfig.termsURL {
                     Link(destination: terms) { SettingsRow(title: "이용약관", icon: "doc.text.fill") }
                 }
@@ -259,15 +307,16 @@ struct SettingsHubView: View {
                     Link(destination: support) { SettingsRow(title: "도움말 및 문의", icon: "questionmark.circle.fill") }
                 }
             }
-            .settingsGroupCard()
         }
     }
 
+    /// 묶음 위 제목 (label, ink-soft). 카드 안 글자 시작선에 맞춘다.
     private func settingsSectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.subheadline.weight(.medium))
-            .foregroundColor(SettingsTheme.secondary)
-            .padding(.leading, 2)
+            .mcFont(.label)
+            .foregroundStyle(SettingsTheme.secondary)
+            .padding(.leading, SettingsTheme.rowPadding)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func updateNotificationSchedule() {
@@ -293,14 +342,14 @@ struct SettingsRow: View {
     let title: String
     let icon: String
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon).frame(width: 24).foregroundColor(.primary.opacity(0.8))
-            Text(title).foregroundColor(.primary)
+        HStack(spacing: MCSpace.sm) {
+            SettingsRowIcon(systemName: icon)
+            Text(title)
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
             Spacer()
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 13)
-        .frame(minHeight: 54)
+        .settingsRowLayout()
     }
 }
 
@@ -309,15 +358,15 @@ struct ToggleRow: View {
     let icon: String
     @Binding var isOn: Bool
     var body: some View {
-        HStack {
-            Image(systemName: icon).frame(width: 24).foregroundColor(.primary.opacity(0.8))
-            Text(title).foregroundColor(.primary)
+        HStack(spacing: MCSpace.sm) {
+            SettingsRowIcon(systemName: icon)
+            Text(title)
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
             Spacer()
             Toggle("", isOn: $isOn).labelsHidden().tint(SettingsTheme.accent)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 13)
-        .frame(minHeight: 54)
+        .settingsRowLayout()
     }
 }
 
@@ -326,15 +375,48 @@ struct DatePickerRow: View {
     let icon: String
     @Binding var date: Date
     var body: some View {
-        HStack {
-            Image(systemName: icon).frame(width: 24).foregroundColor(.primary.opacity(0.8))
-            Text(title).foregroundColor(.primary)
+        HStack(spacing: MCSpace.sm) {
+            SettingsRowIcon(systemName: icon)
+            Text(title)
+                .mcFont(.body)
+                .foregroundStyle(SettingsTheme.text)
             Spacer()
             DatePicker("", selection: $date, displayedComponents: .hourAndMinute).labelsHidden().tint(SettingsTheme.accent)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 13)
-        .frame(minHeight: 54)
+        .settingsRowLayout()
+    }
+}
+
+/// 설정 행 왼쪽 아이콘 (ink-soft, 장식)
+private struct SettingsRowIcon: View {
+    let systemName: String
+    var body: some View {
+        Image(systemName: systemName)
+            .foregroundStyle(SettingsTheme.secondary)
+            .frame(width: SettingsTheme.iconColumn)
+    }
+}
+
+/// 묶음 카드: 행 사이에 1pt rule(글자 시작선부터)을 넣는다. 조건으로 빠진 행은 선도 없다.
+struct SettingsGroupStack<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    row
+                    if row.id != rows.last?.id {
+                        Rectangle()
+                            .fill(SettingsTheme.rule)
+                            .frame(height: 1)
+                            .padding(.leading, SettingsTheme.rowPadding + SettingsTheme.iconColumn + MCSpace.sm)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .settingsGroupCard()
     }
 }
 
@@ -349,10 +431,13 @@ struct ThemeSettingsView: View {
                     themeManager.apply(theme: theme)
                 } label: {
                     HStack {
-                        Text(theme.rawValue).foregroundColor(.primary)
+                        Text(theme.displayName)
+                            .mcFont(.body)
+                            .foregroundStyle(SettingsTheme.text)
                         Spacer()
-                        if viewModel.userSettings?.theme == theme { Image(systemName: "checkmark").foregroundColor(SettingsTheme.accent) }
+                        if viewModel.userSettings?.theme == theme { Image(systemName: "checkmark").foregroundStyle(SettingsTheme.accent) }
                     }
+                    .contentShape(Rectangle())
                 }
                 .listRowBackground(SettingsTheme.surface)
             }
@@ -368,13 +453,25 @@ struct FontSettingsView: View {
     var body: some View {
         List {
             Section {
-                VStack(spacing: 12) {
-                    Image(systemName: "face.smiling.fill").font(.system(size: 48)).foregroundColor(SettingsTheme.accent)
-                    Text(Date().dottedDateWithWeekdayString).font(.caption).foregroundColor(SettingsTheme.secondary)
-                    Text("꼬박꼬박 오늘의 지출을 기록해보세요.").font(viewModel.appFont).foregroundColor(.primary)
-                    Text("글꼴을 변경할 수 있어요!").font(.subheadline).foregroundColor(SettingsTheme.secondary)
+                VStack(spacing: MCSpace.sm) {
+                    Image(systemName: "face.smiling.fill")
+                        .font(.largeTitle)
+                        .imageScale(.large)
+                        .foregroundStyle(SettingsTheme.accent)
+                        .accessibilityHidden(true)
+                    Text(Date().dottedDateWithWeekdayString)
+                        .monospacedDigit()
+                        .mcFont(.caption)
+                        .foregroundStyle(SettingsTheme.secondary)
+                    Text("꼬박꼬박 오늘의 지출을 기록해보세요.")
+                        .mcFont(.body)
+                        .foregroundStyle(SettingsTheme.text)
+                        .multilineTextAlignment(.center)
+                    Text("글꼴을 변경할 수 있어요!")
+                        .mcFont(.subhead)
+                        .foregroundStyle(SettingsTheme.secondary)
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 22).listRowBackground(SettingsTheme.surface)
+                .frame(maxWidth: .infinity).padding(.vertical, MCSpace.lg).listRowBackground(SettingsTheme.surface)
             }
             Section("글꼴 선택") {
                 ForEach(fonts) { font in
@@ -384,9 +481,12 @@ struct FontSettingsView: View {
                         viewModel.saveUserSettings()
                     } label: {
                         HStack {
-                            Text(font.rawValue).font(font.font).foregroundColor(.primary)
+                            // 행마다 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
+                            Text(font.rawValue)
+                                .font(MCTextRole.body.font(style: font))
+                                .foregroundStyle(SettingsTheme.text)
                             Spacer()
-                            if viewModel.userSettings?.fontName == font.rawValue { Image(systemName: "checkmark.circle.fill").foregroundColor(SettingsTheme.accent) }
+                            if viewModel.userSettings?.fontName == font.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTheme.accent) }
                         }
                     }.listRowBackground(SettingsTheme.surface)
                 }
@@ -416,6 +516,8 @@ struct CalendarSettingsView: View {
             }
             Section("요약 표시") {
                 Toggle("연간 합계 표시", isOn: showYearlyTotalBinding)
+                    .mcFont(.body)
+                    .foregroundStyle(SettingsTheme.text)
                     .tint(SettingsTheme.accent)
                     .listRowBackground(SettingsTheme.surface)
             }
@@ -429,10 +531,12 @@ struct CalendarSettingsView: View {
             viewModel.saveUserSettings()
         } label: {
             HStack {
-                Text(title).foregroundColor(.primary)
+                Text(title)
+                    .mcFont(.body)
+                    .foregroundStyle(SettingsTheme.text)
                 Spacer()
                 if viewModel.userSettings?.calendarStartWeekday == value {
-                    Image(systemName: "checkmark.circle.fill").foregroundColor(SettingsTheme.accent)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTheme.accent)
                 }
             }
         }
@@ -486,8 +590,9 @@ struct CategoryManagementView: View {
         Section {
             if list.isEmpty {
                 Text("추가한 카테고리가 없어요. 오른쪽 위 + 버튼으로 추가해 보세요.")
-                    .font(.footnote)
-                    .foregroundColor(SettingsTheme.secondary)
+                    .mcFont(.subhead)
+                    .foregroundStyle(SettingsTheme.secondary)
+                    .padding(.vertical, MCSpace.xxs)
                     .listRowBackground(SettingsTheme.surface)
             } else {
                 ForEach(list) { category in
@@ -515,11 +620,13 @@ struct CategoryManagementView: View {
         return Button {
             editingCategory = category
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: MCSpace.sm) {
                 ResolvedCategoryIcon(category: resolved, size: 34)
-                Text(category.name).foregroundColor(.primary)
+                Text(category.name)
+                    .mcFont(.body)
+                    .foregroundStyle(SettingsTheme.text)
                 Spacer()
-                Image(systemName: "pencil").foregroundColor(SettingsTheme.secondary)
+                Image(systemName: "pencil").foregroundStyle(SettingsTheme.secondary)
             }
             .contentShape(Rectangle())
         }
@@ -534,21 +641,22 @@ struct CategoryManagementView: View {
 
     private var builtInCategorySection: some View {
         Section("기본 카테고리") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: MCSpace.sm)], spacing: MCSpace.sm) {
                 ForEach(builtInCategories) { category in
                     VStack(spacing: 6) {
                         Image(systemName: category.iconName)
                             .font(.title3)
-                            .foregroundColor(category.color)
+                            .foregroundStyle(category.color)
                         Text(category.rawValue)
-                            .font(.caption2)
-                            .foregroundColor(SettingsTheme.secondary)
+                            .mcFont(.caption)
+                            .foregroundStyle(SettingsTheme.secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(SettingsTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, MCSpace.xxs)
+                    .mcCard()
                 }
             }
             .listRowBackground(SettingsTheme.background)
@@ -632,30 +740,36 @@ struct CategoryEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("카테고리 이름", text: $name)
-                    Picker("종류", selection: $kind) {
-                        ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                }
-                Section("색상") {
-                    PaletteColorPicker(selectedHex: $colorHex)
-                }
-                Section("아이콘") {
-                    iconGrid
-                }
-                Section {
-                    photoPicker
-                    if photoData != nil {
-                        Button("사진 지우기", role: .destructive) {
-                            photoData = nil
-                            selectedPhoto = nil
+                Group {
+                    Section {
+                        TextField("카테고리 이름", text: $name)
+                        Picker("종류", selection: $kind) {
+                            ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) }
                         }
                     }
-                } footer: {
-                    Text("사진을 넣으면 아이콘 대신 사진이 표시됩니다. 사진은 이 기기에만 저장됩니다.")
+                    Section("색상") {
+                        PaletteColorPicker(selectedHex: $colorHex)
+                    }
+                    Section("아이콘") {
+                        iconGrid
+                    }
+                    Section {
+                        photoPicker
+                        if photoData != nil {
+                            Button("사진 지우기", role: .destructive) {
+                                photoData = nil
+                                selectedPhoto = nil
+                            }
+                            .foregroundStyle(Theme.danger)
+                        }
+                    } footer: {
+                        Text("사진을 넣으면 아이콘 대신 사진이 표시됩니다. 사진은 이 기기에만 저장됩니다.")
+                    }
                 }
+                // 편집 시트 행 바탕도 종이 카드색 (설정 목록과 같음)
+                .listRowBackground(Theme.surface)
             }
+            .settingsFormStyle()
             .navigationTitle(category == nil ? "카테고리 추가" : "카테고리 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -694,8 +808,10 @@ struct CategoryEditorView: View {
             icon = symbol
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 16))
-                .foregroundColor(isSelected ? .white : color)
+                .font(.body)
+                // 원 크기가 고정이라 아이콘이 원 밖으로 커지지 않게 막는다.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .foregroundStyle(isSelected ? Color.readableOn(color) : color)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(isSelected ? color : color.opacity(0.12)))
         }
@@ -787,8 +903,9 @@ struct SavingsManagementView: View {
                 showingAdd = true
             } label: {
                 Label("계좌 추가", systemImage: "plus")
+                    .mcFont(.bodyStrong)
                     .frame(maxWidth: .infinity)
-                    .foregroundColor(SettingsTheme.accent)
+                    .foregroundStyle(SettingsTheme.accent)
             }
             .listRowBackground(SettingsTheme.surface)
         }
@@ -797,22 +914,28 @@ struct SavingsManagementView: View {
         .sheet(item: $editingAccount) { account in SavingsEditorView(viewModel: viewModel, account: account) }
     }
 
+    /// 저축 합계: 장부 합계 겹줄 위에 "총 자산" + 합계 금액(고정폭 숫자, 오른쪽 정렬)
     private var totalSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("총 자산")
-                    .font(.caption)
-                    .foregroundColor(SettingsTheme.secondary)
-                HStack {
-                    Circle()
-                        .fill(SettingsTheme.accent)
-                        .frame(width: 8, height: 8)
+            VStack(spacing: MCSpace.sm) {
+                LedgerTotalRule()
+                HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
+                    Text("총 자산")
+                        .mcFont(.heading)
+                        .foregroundStyle(SettingsTheme.text)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Spacer(minLength: 0)
                     Text("\(Int(total).formatted())원")
-                        .font(.title2.weight(.semibold))
-                        .foregroundColor(.primary)
+                        .monospacedDigit()
+                        .mcFont(.title)
+                        .foregroundStyle(SettingsTheme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
+                .accessibilityElement(children: .combine)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, MCSpace.xs)
             .listRowBackground(SettingsTheme.surface)
         }
     }
@@ -821,16 +944,24 @@ struct SavingsManagementView: View {
         Button {
             editingAccount = account
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: MCSpace.sm) {
                 Image(systemName: account.kind.iconName)
                     .frame(width: 26)
-                    .foregroundColor(SettingsTheme.accent)
-                VStack(alignment: .leading) {
-                    Text(account.kind.rawValue).foregroundColor(.primary)
-                    Text(account.name).font(.caption).foregroundColor(SettingsTheme.secondary)
+                    .foregroundStyle(SettingsTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.kind.rawValue)
+                        .mcFont(.body)
+                        .foregroundStyle(SettingsTheme.text)
+                    Text(account.name)
+                        .mcFont(.caption)
+                        .foregroundStyle(SettingsTheme.secondary)
                 }
-                Spacer()
-                Text("\(Int(account.amount).formatted())원").foregroundColor(.primary)
+                Spacer(minLength: MCSpace.xs)
+                Text("\(Int(account.amount).formatted())원")
+                    .monospacedDigit()
+                    .mcFont(.bodyStrong)
+                    .foregroundStyle(SettingsTheme.text)
+                    .lineLimit(1)
             }
             .contentShape(Rectangle())
         }
@@ -859,12 +990,17 @@ struct SavingsEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("종류", selection: $kind) {
-                    ForEach(SavingsAccountKind.allCases) { Text($0.rawValue).tag($0) }
+                Group {
+                    Picker("종류", selection: $kind) {
+                        ForEach(SavingsAccountKind.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    TextField("계좌 이름", text: $name)
+                    amountField
                 }
-                TextField("계좌 이름", text: $name)
-                amountField
+                // 편집 시트 행 바탕도 종이 카드색 (설정 목록과 같음)
+                .listRowBackground(Theme.surface)
             }
+            .settingsFormStyle()
             .navigationTitle(account == nil ? "계좌 추가" : "계좌 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -889,7 +1025,7 @@ struct SavingsEditorView: View {
                         amount = formatted
                     }
                 }
-            Text("원").foregroundColor(SettingsTheme.secondary)
+            Text("원").foregroundStyle(SettingsTheme.secondary)
         }
     }
 
@@ -927,10 +1063,8 @@ struct RecurringManagementView: View {
     var body: some View {
         List {
             if recurring.isEmpty {
-                Text("반복중인 데이터가 없습니다.")
-                    .foregroundColor(SettingsTheme.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 80)
+                MCEmptyState(systemImage: "repeat", message: "반복중인 데이터가 없습니다.")
+                    .padding(.vertical, 48)
                     .listRowBackground(SettingsTheme.background)
             } else {
                 Section {
@@ -941,7 +1075,11 @@ struct RecurringManagementView: View {
                     Text("왼쪽으로 밀어서 반복을 해제할 수 있어요. 이미 만들어진 내역은 그대로 남습니다.")
                 }
             }
-            Button { showingAdd = true } label: { Label("반복 내역 추가", systemImage: "plus") }
+            Button { showingAdd = true } label: {
+                Label("반복 내역 추가", systemImage: "plus")
+                    .mcFont(.bodyStrong)
+                    .foregroundStyle(SettingsTheme.accent)
+            }
                 .listRowBackground(SettingsTheme.surface)
         }
         .screenSettingsStyle(title: "반복 관리")
@@ -956,9 +1094,10 @@ struct RecurringManagementView: View {
     private func recurringRow(_ transaction: Transaction) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("매월 \(transaction.date.day)일")
-                .font(.caption.weight(.semibold))
-                .foregroundColor(SettingsTheme.accent)
-                .padding(.leading, 12)
+                .monospacedDigit()
+                .mcFont(.label)
+                .foregroundStyle(SettingsTheme.accent)
+                .padding(.leading, TransactionListRow.horizontalPadding)
             TransactionListRow(transaction: transaction, viewModel: viewModel)
         }
         .padding(.vertical, 2)
@@ -969,7 +1108,8 @@ struct RecurringManagementView: View {
             } label: {
                 Label("반복 해제", systemImage: "repeat")
             }
-            .tint(.orange)
+            // 스와이프 버튼 글자는 늘 흰색이라, 어떤 테마에서도 대비가 나오는 밝은 팔레트의 황토색을 쓴다.
+            .tint(Color(uiColor: MCPalette.light.fixed))
         }
     }
 }
@@ -1002,25 +1142,30 @@ struct RecurringEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("종류", selection: $type) {
-                        ForEach(TransactionType.allCases) { Text($0.rawValue).tag($0) }
+                Group {
+                    Section {
+                        Picker("종류", selection: $type) {
+                            ForEach(TransactionType.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
-                }
-                Section {
-                    DatePicker("반복 시작일", selection: $date, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "ko_KR"))
-                    amountField
-                    categoryPicker
-                    if !viewModel.paymentSources.isEmpty {
-                        paymentSourcePicker
+                    Section {
+                        DatePicker("반복 시작일", selection: $date, displayedComponents: .date)
+                            .environment(\.locale, Locale(identifier: "ko_KR"))
+                        amountField
+                        categoryPicker
+                        if !viewModel.paymentSources.isEmpty {
+                            paymentSourcePicker
+                        }
+                        TextField("메모", text: $memo)
+                    } footer: {
+                        Text("시작일과 같은 일자에 매달 자동으로 추가됩니다.")
                     }
-                    TextField("메모", text: $memo)
-                } footer: {
-                    Text("시작일과 같은 일자에 매달 자동으로 추가됩니다.")
                 }
+                // 편집 시트 행 바탕도 종이 카드색 (설정 목록과 같음)
+                .listRowBackground(Theme.surface)
             }
+            .settingsFormStyle()
             .navigationTitle("반복 내역 추가")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1073,7 +1218,7 @@ struct RecurringEditorView: View {
                         amountText = formatted
                     }
                 }
-            Text("원").foregroundColor(SettingsTheme.secondary)
+            Text("원").foregroundStyle(SettingsTheme.secondary)
         }
     }
 
@@ -1101,7 +1246,7 @@ struct ScreenLockSettingsView: View {
     var body: some View {
         List {
             Text("비밀번호를 잃어버리면 찾을 수 없습니다. 비밀번호, 생체인증을 모두 활성화하면 생체인증을 우선합니다.")
-                .font(.footnote).foregroundColor(SettingsTheme.secondary).padding(.vertical, 8).listRowBackground(SettingsTheme.background)
+                .mcFont(.caption).foregroundStyle(SettingsTheme.secondary).padding(.vertical, MCSpace.xs).listRowBackground(SettingsTheme.background)
             unavailableRow(title: "비밀번호", icon: "number.square.fill")
             unavailableRow(title: "생체인증", icon: "faceid")
         }
@@ -1111,11 +1256,11 @@ struct ScreenLockSettingsView: View {
 
     private func unavailableRow(title: String, icon: String) -> some View {
         Button { showingUnavailable = true } label: {
-            HStack {
-                Image(systemName: icon).frame(width: 24).foregroundColor(.primary.opacity(0.8))
-                Text(title).foregroundColor(.primary)
+            HStack(spacing: MCSpace.sm) {
+                SettingsRowIcon(systemName: icon)
+                Text(title).mcFont(.body).foregroundStyle(SettingsTheme.text)
                 Spacer()
-                Text("준비 중").font(.caption).foregroundColor(SettingsTheme.secondary)
+                Text("준비 중").mcFont(.caption).foregroundStyle(SettingsTheme.secondary)
             }
         }
         .listRowBackground(SettingsTheme.surface)
@@ -1138,18 +1283,18 @@ struct BackupRestoreView: View {
     var body: some View {
         List {
             Text("데이터를 파일로 백업하거나 복원할 수 있습니다. Google Drive 연동은 계정 인증 후 사용할 수 있습니다.")
-                .font(.footnote).foregroundColor(SettingsTheme.secondary).padding(.vertical, 8).listRowBackground(SettingsTheme.background)
+                .mcFont(.caption).foregroundStyle(SettingsTheme.secondary).padding(.vertical, MCSpace.xs).listRowBackground(SettingsTheme.background)
             Button {
                 exportDocument = BackupDocument(data: viewModel.makeBackupData())
                 showingExporter = true
             } label: { SettingsRow(title: "데이터 백업", icon: "arrow.up.circle.fill") }.listRowBackground(SettingsTheme.surface)
             Button { showingRestoreConfirm = true } label: { SettingsRow(title: "데이터 복원", icon: "arrow.down.circle.fill") }.listRowBackground(SettingsTheme.surface)
             Button { showingUnavailable = true } label: {
-                HStack {
-                    Image(systemName: "externaldrive.fill").frame(width: 24).foregroundColor(.primary.opacity(0.8))
-                    Text("Google Drive 연동").foregroundColor(.primary)
+                HStack(spacing: MCSpace.sm) {
+                    SettingsRowIcon(systemName: "externaldrive.fill")
+                    Text("Google Drive 연동").mcFont(.body).foregroundStyle(SettingsTheme.text)
                     Spacer()
-                    Text("준비 중").font(.caption).foregroundColor(SettingsTheme.secondary)
+                    Text("준비 중").mcFont(.caption).foregroundStyle(SettingsTheme.secondary)
                 }
             }.listRowBackground(SettingsTheme.surface)
         }
@@ -1227,13 +1372,27 @@ struct BackupDocument: FileDocument {
 }
 
 extension View {
+    /// 설정 묶음 카드: paper-fresh + 1pt rule, 반경 12 (행이 좌우 여백을 가진다)
     func settingsGroupCard() -> some View {
-        self
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 22).fill(SettingsTheme.surface))
+        self.mcCard()
     }
 
+    /// 설정 행 공통 모양: 좌우 12, 최소 높이 52, 행 전체를 누를 수 있게
+    fileprivate func settingsRowLayout() -> some View {
+        self
+            .padding(.horizontal, SettingsTheme.rowPadding)
+            .padding(.vertical, MCSpace.xs)
+            .frame(minHeight: SettingsTheme.rowMinHeight)
+            .contentShape(Rectangle())
+    }
+
+    /// 설정 편집 시트(Form): 바탕 paper, 강조색 틴트. 행 바탕은 Form 안에서 .listRowBackground(Theme.surface)
+    func settingsFormStyle() -> some View {
+        self.scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea()).tint(Theme.accent).toolbarBackground(Theme.background, for: .navigationBar)
+    }
+
+    /// 설정 목록 화면: .insetGrouped 목록, 바탕 paper, 강조색 틴트
     func screenSettingsStyle(title: String) -> some View {
-        self.scrollContentBackground(.hidden).background(Theme.backgroundColor.ignoresSafeArea()).listStyle(.insetGrouped).navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbarBackground(Theme.backgroundColor, for: .navigationBar)
+        self.scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea()).listStyle(.insetGrouped).tint(Theme.accent).navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbarBackground(Theme.background, for: .navigationBar)
     }
 }

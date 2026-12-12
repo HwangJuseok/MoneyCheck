@@ -33,10 +33,10 @@ public struct TransactionFormView: View {
     @State private var isShowingPaymentSourceManager: Bool = false
 
     private let categoryColumns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
+        GridItem(.flexible(), spacing: MCSpace.sm),
+        GridItem(.flexible(), spacing: MCSpace.sm),
+        GridItem(.flexible(), spacing: MCSpace.sm),
+        GridItem(.flexible(), spacing: MCSpace.sm)
     ]
 
     public init(
@@ -118,7 +118,7 @@ public struct TransactionFormView: View {
                 Color.appBackground.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 20) {
+                    VStack(spacing: MCSpace.md) {
                         typeSelectorCard
                         amountCard
                         categoryGridCard
@@ -128,10 +128,9 @@ public struct TransactionFormView: View {
 
                         if showValidationError {
                             Text(validationMessage)
-                                .font(.subheadline)
-                                .foregroundColor(.red)
-                                .fontWeight(.medium)
-                                .padding(.horizontal)
+                                .mcFont(.subhead)
+                                .foregroundStyle(Theme.danger)
+                                .padding(.horizontal, MCSpace.screen)
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
 
@@ -151,12 +150,12 @@ public struct TransactionFormView: View {
                     Button {
                         dismiss()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: MCSpace.xxs) {
                             Image(systemName: "chevron.left")
                             Text("취소")
                         }
-                        .fontWeight(.medium)
-                        .foregroundColor(.primary)
+                        .mcFont(.body)
+                        .foregroundStyle(Theme.text)
                     }
                 }
 
@@ -166,7 +165,7 @@ public struct TransactionFormView: View {
                             showingDeleteConfirm = true
                         } label: {
                             Image(systemName: "trash")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Theme.danger)
                         }
                         .accessibilityLabel("삭제")
                     }
@@ -210,17 +209,30 @@ public struct TransactionFormView: View {
         }
     }
 
+    /// 평평한 종이 카드 (paper-fresh + 1pt rule, 반경 12, 그림자 없음)
     private func cardStyle<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: MCSpace.sm) {
             content()
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.appSurface)
-        )
-        .padding(.horizontal)
-        .shadow(color: Color.black.opacity(0.15), radius: 6, x: 0, y: 3)
+        .padding(MCSpace.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mcCard()
+        .padding(.horizontal, MCSpace.screen)
+    }
+
+    /// 카드 안 1pt 구분선
+    private var ruleLine: some View {
+        Rectangle()
+            .fill(Theme.rule)
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    /// 카드 안 필드 라벨 (label, ink-soft)
+    private func fieldLabel(_ title: String) -> some View {
+        Text(title)
+            .mcFont(.label)
+            .foregroundStyle(Theme.textSecondary)
     }
 
     private var typeSelectorCard: some View {
@@ -228,52 +240,57 @@ public struct TransactionFormView: View {
             ForEach(TransactionType.allCases) { type in
                 let isSelected = selectedType == type
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                    withMCAnimation(.state) {
                         selectedType = type
                     }
                 } label: {
                     Text(type.rawValue)
-                        .font(.system(size: 14, weight: .bold))
+                        .mcFont(.label)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(isSelected ? type.color : Color.clear)
-                        .foregroundColor(isSelected ? Color.readableOn(type.color) : .gray)
-                        .cornerRadius(10)
+                        .frame(minHeight: 40)
+                        .foregroundStyle(isSelected ? Theme.onAccent : Theme.textSecondary)
+                        .background(
+                            RoundedRectangle(cornerRadius: MCRadius.sm, style: .continuous)
+                                .fill(isSelected ? type.color : Color.clear)
+                        )
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Color.appSurface)
-        .cornerRadius(14)
-        .padding(.horizontal)
+        .padding(MCSpace.xxs)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+        .padding(.horizontal, MCSpace.screen)
     }
 
     private var amountCard: some View {
         cardStyle {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("금액")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.gray)
+            HStack(spacing: MCSpace.sm) {
+                VStack(alignment: .leading, spacing: MCSpace.xxs) {
+                    fieldLabel("금액")
 
                     Text("\(Int(amount).formatted())원")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundColor(selectedType.color)
+                        .monospacedDigit()
+                        .mcFont(.amountXL)
+                        .foregroundStyle(selectedType.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 Button {
                     isCalculatorPresented = true
                 } label: {
                     Image(systemName: "calculator")
-                        .font(.title2)
-                        .foregroundColor(Color.readableOn(selectedType.color))
-                        .frame(width: 44, height: 44)
-                        .background(selectedType.color)
-                        .clipShape(Circle())
-                        .shadow(color: selectedType.color.opacity(0.3), radius: 6, y: 3)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                        .background(selectedType.color, in: Circle())
                 }
             }
             .contentShape(Rectangle())
@@ -285,13 +302,10 @@ public struct TransactionFormView: View {
 
     private var categoryGridCard: some View {
         cardStyle {
-            Text("카테고리 선택")
-                .font(.caption)
-                .fontWeight(.bold)
-                .foregroundColor(.gray)
+            fieldLabel("카테고리 선택")
                 .padding(.bottom, 2)
 
-            LazyVGrid(columns: categoryColumns, spacing: 16) {
+            LazyVGrid(columns: categoryColumns, spacing: MCSpace.md) {
                 ForEach(filteredCategories) { category in
                     categoryButton(category)
                 }
@@ -303,30 +317,31 @@ public struct TransactionFormView: View {
         let isSelected = selectedCategoryKey == category.key
 
         return Button {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
+            withMCAnimation(.press) {
                 selectedCategoryKey = category.key
             }
         } label: {
-            VStack(spacing: 8) {
+            VStack(spacing: MCSpace.xs) {
                 ResolvedCategoryIcon(category: category, size: 50, isSelected: isSelected)
                     .scaleEffect(isSelected ? 1.05 : 1.0)
 
                 Text(category.name)
-                    .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                    .foregroundColor(isSelected ? .primary : .gray)
+                    .mcFont(.caption)
+                    .foregroundStyle(isSelected ? Theme.text : Theme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var paymentSourceCard: some View {
         cardStyle {
             HStack {
-                Text("분류")
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundColor(.gray)
+                fieldLabel("분류")
 
                 Spacer()
 
@@ -334,16 +349,18 @@ public struct TransactionFormView: View {
                     isShowingPaymentSourceManager = true
                 } label: {
                     Text("관리")
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundColor(Theme.accentColor)
+                        .mcFont(.label)
+                        .foregroundStyle(Theme.accent)
+                        .frame(minWidth: MCSpace.minTap, minHeight: MCSpace.minTap, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.bottom, 2)
+            // "관리" 눌림 영역(44)이 카드 위 여백을 밀어내지 않게
+            .padding(.vertical, -(MCSpace.minTap - 20) / 2)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: MCSpace.xs) {
                     ForEach(viewModel.displayOrderedPaymentSources) { source in
                         paymentSourceChip(
                             title: source.name,
@@ -358,7 +375,7 @@ public struct TransactionFormView: View {
                     paymentSourceChip(
                         title: "미지정",
                         dotColor: nil,
-                        activeColor: Color.gray,
+                        activeColor: Theme.accent,
                         isSelected: isUnassignedPaymentSourceSelected
                     ) {
                         selectedPaymentSourceID = nil
@@ -369,8 +386,9 @@ public struct TransactionFormView: View {
 
             if viewModel.paymentSources.isEmpty {
                 Text("'관리'에서 신용카드, 체크카드, 현금 같은 분류를 추가할 수 있어요.")
-                    .font(.caption2)
-                    .foregroundColor(.gray)
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -383,27 +401,30 @@ public struct TransactionFormView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withMCAnimation(.state) {
                 action()
             }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 if let dotColor {
                     Circle()
                         .fill(isSelected ? Color.readableOn(activeColor) : dotColor)
                         .frame(width: 8, height: 8)
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .mcFont(.label)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 34)
-            .foregroundColor(isSelected ? Color.readableOn(activeColor) : .gray)
+            .padding(.horizontal, MCSpace.sm)
+            .padding(.vertical, 6)
+            .frame(minHeight: 34)
+            .foregroundStyle(isSelected ? Color.readableOn(activeColor) : Theme.textSecondary)
             .background(
                 Capsule()
-                    .fill(isSelected ? activeColor : Color.appBackground.opacity(0.6))
+                    .fill(isSelected ? activeColor : Theme.control)
             )
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -416,43 +437,36 @@ public struct TransactionFormView: View {
                 HStack {
                     Label {
                         Text("여러 날짜 한 번에 추가")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.primary)
+                            .mcFont(.body)
+                            .foregroundStyle(Theme.text)
                     } icon: {
                         Image(systemName: "calendar.badge.plus")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(Theme.textSecondary)
                     }
 
                     Spacer()
 
                     Toggle("", isOn: $isMultiDateEnabled)
                         .labelsHidden()
-                        .toggleStyle(SwitchToggleStyle(tint: .blue))
+                        .toggleStyle(SwitchToggleStyle(tint: Theme.accent))
                 }
-                .padding(.bottom, 4)
 
-                Divider().background(Color.appDivider)
+                ruleLine
             }
 
             if isMultiDateEnabled && transactionToEdit == nil && !isOCRMode {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("다중 날짜 선택")
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .foregroundColor(.gray)
+                VStack(alignment: .leading, spacing: MCSpace.xs) {
+                    fieldLabel("다중 날짜 선택")
 
                     MultiDatePicker("날짜 선택", selection: $selectedDates)
                         .environment(\.locale, Locale(identifier: "ko_KR"))
-                        .padding(8)
-                        .background(Color.appSurface)
-                        .cornerRadius(12)
+                        .tint(Theme.accent)
 
                     if !selectedDates.isEmpty {
                         Text("선택된 날짜 개수: \(selectedDates.count)일")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.blue)
+                            .monospacedDigit()
+                            .mcFont(.label)
+                            .foregroundStyle(Theme.accent)
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -463,32 +477,39 @@ public struct TransactionFormView: View {
                     displayedComponents: .date
                 )
                 .environment(\.locale, Locale(identifier: "ko_KR"))
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .tint(.blue)
+                .mcFont(.body)
+                .foregroundStyle(Theme.text)
+                .tint(Theme.accent)
             }
         }
-        .animation(.easeInOut, value: isMultiDateEnabled)
+        .mcAnimation(.state, value: isMultiDateEnabled)
     }
 
     private var additionalInfoCard: some View {
         cardStyle {
-            Text("추가 정보")
-                .font(.caption)
-                .fontWeight(.bold)
-                .foregroundColor(.gray)
+            fieldLabel("추가 정보")
                 .padding(.bottom, 2)
 
-            HStack {
+            // 입력칸: 카드 안에서는 카드를 겹치지 않도록 paper 바탕 + 1pt rule (48)
+            HStack(spacing: MCSpace.xs) {
                 Image(systemName: "note.text")
-                    .foregroundColor(.gray)
-                TextField("메모를 입력하세요", text: $memo)
-                    .font(.subheadline)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityHidden(true)
+                TextField(
+                    "메모를 입력하세요",
+                    text: $memo,
+                    prompt: Text("메모를 입력하세요").foregroundStyle(Theme.textSecondary)
+                )
+                .mcFont(.body)
+                .foregroundStyle(Theme.text)
             }
-            .padding()
-            .background(Color.appBackground.opacity(0.6))
-            .cornerRadius(12)
+            .padding(.horizontal, MCSpace.sm)
+            .frame(minHeight: 48)
+            .background(Theme.background, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous)
+                    .strokeBorder(Theme.rule, lineWidth: 1)
+            )
 
             if !isOCRMode {
                 recurringAndPhotoSection
@@ -497,52 +518,53 @@ public struct TransactionFormView: View {
     }
 
     private var recurringAndPhotoSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Divider().background(Color.appDivider).padding(.vertical, 4)
+        VStack(alignment: .leading, spacing: MCSpace.sm) {
+            ruleLine
+                .padding(.vertical, MCSpace.xxs)
 
             Toggle(isOn: $isRecurring) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("매달 자동 반복 등록")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.primary)
+                            .mcFont(.body)
+                            .foregroundStyle(Theme.text)
                         Text("매달 같은 일자에 이 내역을 자동으로 추가합니다.")
-                            .font(.caption2)
-                            .foregroundColor(.gray)
+                            .mcFont(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } icon: {
                     Image(systemName: "arrow.3.trianglepath")
-                        .foregroundColor(.emerald)
+                        .foregroundStyle(Theme.recurring)
                 }
             }
-            .toggleStyle(SwitchToggleStyle(tint: .emerald))
+            .toggleStyle(SwitchToggleStyle(tint: Theme.recurring))
 
-            Divider().background(Color.appDivider).padding(.vertical, 4)
+            ruleLine
+                .padding(.vertical, MCSpace.xxs)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: MCSpace.xs) {
                 HStack {
                     Label {
                         Text("영수증 및 사진 첨부")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.primary)
+                            .mcFont(.body)
+                            .foregroundStyle(Theme.text)
                     } icon: {
                         Image(systemName: "photo.on.rectangle")
-                            .foregroundColor(.purple)
+                            .foregroundStyle(Theme.textSecondary)
                     }
 
                     Spacer()
 
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                         Text(photoData == nil ? "사진 찾기" : "사진 변경")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.appSurface)
-                            .foregroundColor(.purple)
-                            .cornerRadius(10)
+                            .mcFont(.label)
+                            .foregroundStyle(Theme.text)
+                            .padding(.horizontal, MCSpace.sm)
+                            .frame(minHeight: 34)
+                            .background(Theme.control, in: Capsule())
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
                     }
                 }
 
@@ -552,8 +574,7 @@ public struct TransactionFormView: View {
                             .resizable()
                             .scaledToFill()
                             .frame(width: 88, height: 88)
-                            .cornerRadius(10)
-                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: MCRadius.sm, style: .continuous))
 
                         Button {
                             self.photoData = nil
@@ -561,10 +582,13 @@ public struct TransactionFormView: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.title3)
-                                .foregroundColor(.red)
-                                .background(Circle().fill(Color.appSurface))
+                                .foregroundStyle(Theme.danger)
+                                .background(Circle().fill(Theme.surface))
+                                .frame(width: MCSpace.minTap, height: MCSpace.minTap)
+                                .contentShape(Rectangle())
                         }
-                        .offset(x: 6, y: -6)
+                        .buttonStyle(.plain)
+                        .offset(x: 16, y: -16)
                     }
                     .padding(.top, 4)
                 }
@@ -586,17 +610,18 @@ public struct TransactionFormView: View {
             saveTransaction()
         } label: {
             Text(transactionToEdit == nil && ocrItem == nil ? "저장하기" : "수정 완료")
-                .font(.headline)
+                .mcFont(.heading)
                 .fontWeight(.bold)
-                .foregroundColor(Color.readableOn(amount > 0 ? selectedType.color : Color.gray))
+                .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(amount > 0 ? selectedType.color : Color.gray)
-                .cornerRadius(16)
-                .shadow(color: (amount > 0 ? selectedType.color : Color.gray).opacity(0.3), radius: 8, y: 4)
+                .frame(minHeight: 48)
+                // 주요 버튼: 강조색 채움 (웹 저장 버튼과 같음)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: MCRadius.md, style: .continuous))
+                .opacity(amount > 0 ? 1 : 0.4)
         }
-        .padding(.horizontal)
-        .padding(.top, 8)
+        .buttonStyle(.plain)
+        .padding(.horizontal, MCSpace.screen)
+        .padding(.top, MCSpace.xs)
         .disabled(amount <= 0)
     }
 
