@@ -1,5 +1,6 @@
 @import './styles/themes.css';
 @import './styles/numerals.css';
+@import './styles/fontPreviews.css';
 
 * {
   box-sizing: border-box;

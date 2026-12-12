@@ -1,0 +1,36 @@
+/* 글꼴 preview subsets (data/fontPreview.ts). Each holds only the glyphs of the style's own row name, Regular
+   weight, ~1.5 KB WOFF2 (SIL OFL 1.1, public/fonts/preview/OFL.txt; renamed "MC Preview …").
+   Only the settings 글꼴 rows name these families, so nothing is fetched elsewhere.
+   Built by tools/preview-fonts/build_previews.py. */
+
+@font-face {
+  font-family: 'MC Preview Pretendard';
+  src: url('/fonts/preview/MCPreview-Pretendard.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Jua';
+  src: url('/fonts/preview/MCPreview-Jua.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Gaegu';
+  src: url('/fonts/preview/MCPreview-Gaegu.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Gowun Dodum';
+  src: url('/fonts/preview/MCPreview-GowunDodum.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

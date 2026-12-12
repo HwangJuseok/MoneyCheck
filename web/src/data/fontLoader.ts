@@ -140,5 +140,7 @@ export const fontLoader = createFontLoader(browserFontEnvironment)
 
 /** Load status of a style (built-in styles are always 'loaded'). */
 export function useFontLoadStatus(style: string): FontLoadStatus {
-  return useSyncExternalStore(fontLoader.subscribe, () => fontLoader.status(style))
+  const snapshot = () => fontLoader.status(style)
+  // Same getter for the server snapshot, so the rows also render in renderToStaticMarkup tests.
+  return useSyncExternalStore(fontLoader.subscribe, snapshot, snapshot)
 }

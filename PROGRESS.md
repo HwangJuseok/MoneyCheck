@@ -45,7 +45,10 @@
 - [x] DESIGN.md 갱신(재개편 기준, 커밋)
 - [x] iOS 테마 값을 웹에 맞춤 + 옛 CSS 주석 일부 정리(커밋). 남은 옛 주석: TransactionForm·OcrImport·AuthScreens·SearchSheet·GraphSheet·ListSheet·Settings.module.css (동작 무관)
 - [ ] iOS GitHub Actions 결과 확인(이 Mac에는 gh 없음 → GitHub 화면 또는 로컬 빌드로 대신, 로컬 빌드는 성공)
-- [ ] 스토어 스크린샷 재촬영(docs/store-screenshots.md 기준, 시뮬레이터에 데모 데이터 필요)
+- [ ] 스토어 스크린샷 재촬영(docs/store-screenshots.md 기준, 시뮬레이터에 데모 데이터 필요) — 사용자: 나중에(맥 앞에 있을 때)
+- [x] 아이폰 웹 맨 위 흐림 원인 확인·수정(커밋 478992b, 시뮬레이터 Safari에서 맨 위 색 = 판 색 측정). main 478992b 배포, 운영에서 시뮬레이터 Safari 맨 위 #FFFFFF 확인
+- [x] 글꼴 미리보기(이름을 그 글꼴로, 미리보기 부분 글꼴 1~2KB) + '글자 스타일'→'글꼴' + 맨 위 견본 문장 삭제(웹 769·iOS 빌드 성공, 웹 화면 확인). 남은 것: iOS 명조체 행이 Georgia라 한글이 고딕으로 보일 수 있음 → 글꼴 합치기 I5에서 처리
+- [~] 글꼴 합치기 + 4종 한글 11,172자: 계획 docs/font-merge-plan.md. F0·F1(동글 Regular 한글 + 견본) 진행 중 → 견본 승인 1
 - 운영(main 5513ea5)은 재개편 디자인으로 배포됨.
 
 ### ✅ 첫 디자인 개편 (2026-12-12, 배포됨, 사용자 불만족 → 재개편)

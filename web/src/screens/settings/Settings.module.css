@@ -922,29 +922,20 @@ button.row.muted:disabled {
   text-align: center;
 }
 
-/* ----- font preview ----- */
+/* ----- 글꼴 rows (FontStylePreviewRow.tsx, iOS FontChoiceRow) -----
+   The font's own name, large and regular weight, drawn in that font: the name is the preview (downloadable styles
+   get an inline font-family with their preview subset, data/fontPreview.ts). */
 
-.preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: var(--sp-6) var(--sp-4);
-  border-radius: 16px;
-  background: var(--surface);
-  text-align: center;
-}
-
-.previewSentence {
+.fontName {
+  display: block;
   font-family: var(--font);
-  font-size: var(--fs-title);
-  line-height: var(--lh-label);
-  text-wrap: balance;
-}
-
-.fontLabel {
-  font-family: var(--font);
+  font-size: 21px;
   font-weight: var(--font-weight-base);
+  line-height: 1.3;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 숫자 글꼴 rows: the sample line in that row's numeral font (data-num) over the current 글자 스타일. */

@@ -37,7 +37,7 @@ nonisolated public enum NumberFontChoice: String, CaseIterable, Identifiable, Se
         case .malang: return "말랑"
         case .sseukssak: return "쓱싹"
         case .futura: return "Futura"
-        case .followText: return "글자 스타일 따라가기"
+        case .followText: return "글꼴 따라가기"
         }
     }
 

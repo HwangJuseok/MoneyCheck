@@ -72,7 +72,7 @@ describe('number font pref (숫자 글꼴)', () => {
       '말랑',
       '쓱싹',
       'Futura',
-      '글자 스타일 따라가기',
+      '글꼴 따라가기',
     ])
     expect(DEFAULT_NUMBER_FONT).toBe('dongle')
     expect(DEFAULT_PREFS.numberFont).toBe('dongle')
@@ -237,8 +237,7 @@ describe('numeral font coverage (unicode-range)', () => {
       expect(rule(file, selector), `${file} ${selector}`).toContain('font-family: var(--font-amount);')
     }
     // The 글자 스타일 preview rows stay on the text stack.
-    expect(rule('src/screens/settings/Settings.module.css', '.previewSentence')).toContain('font-family: var(--font);')
-    expect(rule('src/screens/settings/Settings.module.css', '.fontLabel')).toContain('font-family: var(--font);')
+    expect(rule('src/screens/settings/Settings.module.css', '.fontName')).toContain('font-family: var(--font);')
   })
 })
 

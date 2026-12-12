@@ -41,7 +41,7 @@ export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 
 export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   theme: '테마 설정',
-  font: '글자 스타일',
+  font: '글꼴',
   numberFont: '숫자 글꼴',
   homeLayout: '첫 화면 구성',
   calendar: '캘린더 설정',

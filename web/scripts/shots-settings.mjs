@@ -121,7 +121,7 @@ try {
     await page.waitForTimeout(250)
     await shot(page, 'savings-phone')
     await page.getByRole('button', { name: '설정(으)로 돌아가기' }).click()
-    await page.getByRole('button', { name: /글자 스타일/ }).click()
+    await page.getByRole('button', { name: /^글꼴/ }).click()
     await page.waitForTimeout(250)
     await shot(page, 'font-phone')
     await context.close()

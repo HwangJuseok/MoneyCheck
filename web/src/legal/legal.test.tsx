@@ -58,7 +58,7 @@ describe('LegalDocView', () => {
     const intro = PRIVACY.sections.find((s) => s.heading.startsWith('1.'))?.paragraphs?.join(' ') ?? ''
     expect(intro).toContain('운영자가 개인정보를 받지 않습니다.')
     expect(intro).toContain(
-      '다만 웹의 글자 스타일에서 내려받는 글꼴을 고르면, 글꼴 파일을 받을 때 운영 서버(Vercel)에 접속 기록(IP 주소, 시각, 기기 정보)이 남을 수 있습니다.',
+      '다만 웹의 글꼴 설정에서 내려받는 글꼴을 고르면, 글꼴 파일을 받을 때 운영 서버(Vercel)에 접속 기록(IP 주소, 시각, 기기 정보)이 남을 수 있습니다.',
     )
   })
 

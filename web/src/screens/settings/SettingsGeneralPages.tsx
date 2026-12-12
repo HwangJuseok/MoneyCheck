@@ -1,20 +1,13 @@
 // 테마 설정 / 글자 스타일 / 숫자 글꼴 / 캘린더 설정 (device-local prefs, applied immediately). 첫 화면 구성 is
 // SettingsHomeLayoutPage.tsx.
 
-import { useRef, type ReactNode } from 'react'
-import { LoaderCircle, Smile } from 'lucide-react'
-import { APP_THEMES, dottedDateWithWeekday, type AppTheme } from '../../domain'
+import { useRef } from 'react'
+import { APP_THEMES, type AppTheme } from '../../domain'
 import { actions, useApp } from '../../data/appStore'
-import { fontLoader, useFontLoadStatus, WEB_FONTS } from '../../data/fontLoader'
+import { fontLoader } from '../../data/fontLoader'
 import { NUMBER_FONT_LABELS, NUMBER_FONT_SAMPLE, NUMBER_FONTS } from '../../data/numberFont'
-import {
-  FONT_STYLE_LABELS,
-  FONT_STYLES,
-  isDownloadableFontStyle,
-  THEME_LABELS,
-  type DownloadableFontStyle,
-  type FontStyle,
-} from '../../data/prefs'
+import { FONT_STYLES, THEME_LABELS, type FontStyle } from '../../data/prefs'
+import { FontStylePreviewRow } from './FontStylePreviewRow'
 import { SettingsCheckRow, SettingsGroup, SettingsPageHeader } from './SettingsUI'
 import styles from './Settings.module.css'
 
@@ -57,48 +50,7 @@ export function SettingsThemePage({ onBack }: PageProps) {
   )
 }
 
-const FONT_DESCRIPTIONS: Record<DownloadableFontStyle, string> = {
-  pretendard: '깔끔한 고딕',
-  jua: '굵고 동글동글',
-  gaegu: '귀여운 손글씨',
-  gowundodum: '부드러운 돋움',
-}
-
 const FONT_LOAD_FAILED = '글꼴을 내려받지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.'
-
-function FontStyleRow({ style, selected, onSelect }: { style: FontStyle; selected: boolean; onSelect: () => void }) {
-  const status = useFontLoadStatus(style)
-  let subtitle: ReactNode = null
-  if (isDownloadableFontStyle(style)) {
-    const description = FONT_DESCRIPTIONS[style]
-    if (status === 'loading') {
-      subtitle = (
-        <span className={styles.fontStatus}>
-          <LoaderCircle className={styles.fontSpinner} size={14} strokeWidth={2.2} aria-hidden="true" />
-          글꼴을 내려받는 중이에요
-        </span>
-      )
-    } else if (status === 'error') {
-      subtitle = <span className={styles.fontError}>글꼴을 받지 못했어요. 다시 눌러 주세요.</span>
-    } else if (status === 'idle') {
-      subtitle = `${description} · 처음 고를 때 ${WEB_FONTS[style].sizeLabel}를 내려받아요`
-    } else {
-      subtitle = description
-    }
-  }
-  return (
-    <SettingsCheckRow
-      title={
-        <span className={styles.fontLabel} data-font={style} aria-busy={status === 'loading' || undefined}>
-          {FONT_STYLE_LABELS[style]}
-        </span>
-      }
-      subtitle={subtitle}
-      selected={selected}
-      onSelect={onSelect}
-    />
-  )
-}
 
 export function SettingsFontPage({ onBack }: PageProps) {
   const fontStyle = useApp((s) => s.prefs.fontStyle)
@@ -124,20 +76,14 @@ export function SettingsFontPage({ onBack }: PageProps) {
 
   return (
     <>
-      <SettingsPageHeader title="글자 스타일" onBack={onBack} />
-      <div className={styles.preview}>
-        <Smile size={48} strokeWidth={1.8} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-        <span className={styles.periodText}>{dottedDateWithWeekday(new Date())}</span>
-        <span className={styles.previewSentence}>꼬박꼬박 오늘의 지출을 기록해보세요.</span>
-        <span className={styles.periodText}>글꼴을 변경할 수 있어요!</span>
-      </div>
+      <SettingsPageHeader title="글꼴" onBack={onBack} />
       <SettingsGroup
         title="글꼴 선택"
         footer="기기에 해당 글꼴이 없으면 비슷한 글꼴로 보여요. Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요."
       >
         <div role="radiogroup" aria-label="글꼴" style={{ display: 'contents' }}>
           {FONT_STYLES.map((f) => (
-            <FontStyleRow key={f} style={f} selected={fontStyle === f} onSelect={() => select(f)} />
+            <FontStylePreviewRow key={f} style={f} selected={fontStyle === f} onSelect={() => select(f)} />
           ))}
         </div>
       </SettingsGroup>
@@ -156,7 +102,7 @@ export function SettingsNumberFontPage({ onBack }: PageProps) {
       <SettingsPageHeader title="숫자 글꼴" onBack={onBack} />
       <SettingsGroup
         title="글꼴 선택"
-        footer="금액과 날짜의 숫자, 그 바로 뒤의 원·년·월·일 같은 단위 글자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글자 스타일로 보여요. 이 기기에만 저장돼요."
+        footer="금액과 날짜의 숫자, 그 바로 뒤의 원·년·월·일 같은 단위 글자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글꼴로 보여요. 이 기기에만 저장돼요."
       >
         <div role="radiogroup" aria-label="숫자 글꼴" style={{ display: 'contents' }}>
           {NUMBER_FONTS.map((f) => (

@@ -508,7 +508,7 @@ struct NumberFontSettingsView: View {
             } header: {
                 Text("글꼴 선택")
             } footer: {
-                Text("금액과 날짜의 숫자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글자 스타일로 보여요.")
+                Text("금액과 날짜의 숫자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글꼴로 보여요.")
             }
         }
         .screenSettingsStyle(title: "숫자 글꼴")

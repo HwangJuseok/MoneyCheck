@@ -106,7 +106,7 @@ struct SettingsHubView: View {
                 SettingsRow(title: "테마 설정", icon: "circle.lefthalf.filled", value: (viewModel.userSettings?.theme ?? .system).displayName)
             }
             NavigationLink { FontSettingsView(viewModel: viewModel) } label: {
-                SettingsRow(title: "글자 스타일", icon: "textformat", value: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
+                SettingsRow(title: "글꼴", icon: "textformat", value: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
             }
             NavigationLink { NumberFontSettingsView(viewModel: viewModel) } label: {
                 SettingsRow(title: "숫자 글꼴", icon: "number", value: NumberFontChoice(storedValue: numberFontRaw).displayName)
@@ -527,44 +527,12 @@ struct FontSettingsView: View {
     var body: some View {
         List {
             Section {
-                VStack(spacing: MCSpace.sm) {
-                    Image(systemName: "face.smiling.fill")
-                        .font(.largeTitle)
-                        .imageScale(.large)
-                        .foregroundStyle(SettingsTheme.accent)
-                        .accessibilityHidden(true)
-                    Text(Date().dottedDateWithWeekdayString)
-                        .monospacedDigit()
-                        .mcFont(.caption)
-                        .foregroundStyle(SettingsTheme.secondary)
-                    Text("꼬박꼬박 오늘의 지출을 기록해보세요.")
-                        .mcFont(.body)
-                        .foregroundStyle(SettingsTheme.text)
-                        .multilineTextAlignment(.center)
-                    Text("글꼴을 변경할 수 있어요!")
-                        .mcFont(.subhead)
-                        .foregroundStyle(SettingsTheme.secondary)
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, MCSpace.lg).listRowBackground(SettingsTheme.surface)
-            }
-            Section {
                 ForEach(fonts) { font in
                     Button {
                         select(font)
                     } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                // 행마다 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
-                                Text(font.rawValue)
-                                    .font(MCTextRole.body.font(style: font))
-                                    .foregroundStyle(SettingsTheme.text)
-                                if let spec = font.downloadSpec {
-                                    downloadStatusLine(font, spec: spec)
-                                }
-                            }
-                            Spacer()
-                            if viewModel.userSettings?.fontName == font.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(SettingsTheme.accent) }
-                        }
+                        // 행마다 이름과 보기 문장을 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
+                        FontStylePreviewRow(style: font, selected: viewModel.userSettings?.fontName == font.rawValue)
                     }.listRowBackground(SettingsTheme.surface)
                 }
             } header: {
@@ -572,34 +540,7 @@ struct FontSettingsView: View {
             } footer: {
                 Text("Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
             }
-        }.screenSettingsStyle(title: "글자 스타일")
-    }
-
-    /// 내려받는 스타일 행의 둘째 줄: 설명·크기, 받는 중, 실패
-    @ViewBuilder
-    private func downloadStatusLine(_ font: AppFontStyle, spec: DownloadableFontSpec) -> some View {
-        switch downloads.status(for: font) {
-        case .downloading(let progress):
-            HStack(spacing: MCSpace.xs) {
-                ProgressView().controlSize(.mini)
-                Text(progress.map { "내려받는 중이에요 \(Int(($0 * 100).rounded()))%" } ?? "내려받는 중이에요")
-                    .mcFont(.caption)
-                    .foregroundStyle(SettingsTheme.secondary)
-                    .monospacedDigit()
-            }
-        case .failed:
-            Text("글꼴을 받지 못했어요. 다시 눌러 주세요.")
-                .mcFont(.caption)
-                .foregroundStyle(Theme.danger)
-        case .notDownloaded:
-            Text("\(spec.summary) · 처음 고를 때 \(spec.sizeLabel)를 내려받아요")
-                .mcFont(.caption)
-                .foregroundStyle(SettingsTheme.secondary)
-        case .ready:
-            Text(spec.summary)
-                .mcFont(.caption)
-                .foregroundStyle(SettingsTheme.secondary)
-        }
+        }.screenSettingsStyle(title: "글꼴")
     }
 
     /// 기기에 있는 글꼴은 바로 바꾸고, 내려받는 글꼴은 받아서 등록한 뒤에 바꾼다(실패하면 지금 글꼴 그대로).

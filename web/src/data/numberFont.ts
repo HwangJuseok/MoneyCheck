@@ -21,7 +21,7 @@ export const NUMBER_FONT_LABELS: Record<NumberFont, string> = {
   malang: '말랑',
   sseukssak: '쓱싹',
   futura: 'Futura',
-  followText: '글자 스타일 따라가기',
+  followText: '글꼴 따라가기',
 }
 
 /** Sample line drawn in each font on the 숫자 글꼴 page (U+2212 minus, as on iOS). */
