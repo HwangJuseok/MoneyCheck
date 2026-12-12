@@ -30,7 +30,9 @@
 - frontend-design 플러그인 설치(user scope). SKILL.md 직접 따름. 진단: 현재 디자인이 AI 군집 1(크림 바탕)·3(가는 선 신문 지면)에 해당.
 - [x] 시안 A 동전 / B 일력 / C 씀씀이 지도 → 사용자: 혼합(위=A 짜임, 기본색=C, 위쪽 색 따로 설정, 아래=C, 예산은 막대) → 시안 D 확정. 원본은 `docs/design-comps/`(README D 섹션이 기준).
 - 브랜치 feature/redesign-d (main 34cf3dc + 기록 커밋)
-- [~] 웹·iOS에 D 적용 중(implementer 2개 병렬): 상단 색 판 + 새 설정 headerColor(기기 저장, 프리셋 6종), 지출 원 달력, Futura 숫자
+- [x] D 적용 커밋 f75f059(웹 678·빌드 / iOS 빌드 성공): 상단 색 판(직각), 상단 색상 설정, 지출 원 달력, 설정 목록 행 56~58px
+- [~] 글꼴: ①무료 한글 4종(Pretendard·주아·개구·고운돋움) web/public/fonts + 첫 선택 때 내려받기(웹 FontFace, iOS URLSession+CTFontManager) ②직접 만든 귀여운 숫자 글꼴 'MoneyCheck Dongle'(fontTools, 결과 ~/Desktop/MoneyCheck-디자인-시안/글꼴/) — 동시 진행 중
+- 사용자 지시: 실제 앱 화면 스크린샷은 폰으로 보내지 않음(시안·글꼴 견본만)
 - [ ] 메인 확인(폰으로 스크린샷 전송) → 검토 → 스토어 스크린샷 재촬영 → DESIGN.md 갱신 → 사용자 승인 후 배포
 - 운영(main 34cf3dc)은 첫 개편 디자인 상태 그대로.
 
