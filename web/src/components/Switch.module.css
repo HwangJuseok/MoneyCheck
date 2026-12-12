@@ -1,25 +1,40 @@
+/* iOS-style toggle. Off: paper-pressed track with a rule-strong edge (≥3:1 on paper and paper-fresh).
+   On: tint fill (inline, default accent). Knob is paper-fresh with a 1px rule edge. */
 .switch {
   position: relative;
   flex-shrink: 0;
   width: 51px;
   height: 31px;
-  border-radius: 16px;
-  background: var(--track);
-  transition: background 0.2s ease;
+  border-radius: var(--r-full);
+  background: var(--control);
+  box-shadow: inset 0 0 0 1.5px var(--rule-strong);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  box-shadow: none;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s ease;
+  top: 3px;
+  left: 3px;
+  width: 25px;
+  height: 25px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rule-strong);
+  transition: transform var(--dur-state) var(--ease-out);
 }
 
 .switch[aria-checked='true'] .knob {
   transform: translateX(20px);
+  box-shadow: none;
 }

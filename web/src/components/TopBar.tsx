@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { ChartColumn, ChevronLeft, ChevronRight, List, Search, Settings } from 'lucide-react'
+import { ChartColumn, ChevronDown, ChevronLeft, ChevronRight, List, Search, Settings } from 'lucide-react'
 import { actions, useApp } from '../data/appStore'
 import { CircleButton } from './CircleButton'
 import { MonthPicker } from './MonthPicker'
@@ -35,12 +35,13 @@ export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps
 
       <div className={styles.month}>
         <button type="button" className={styles.chevron} aria-label="이전 달" onClick={() => actions().moveMonth(-1)}>
-          <ChevronLeft size={16} strokeWidth={3} aria-hidden="true" />
+          <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
         </button>
         <button
           ref={titleRef}
           type="button"
           className={styles.title}
+          data-long={title.length > 4 || undefined}
           aria-label={monthPickerTriggerLabel(title)}
           aria-haspopup="dialog"
           aria-expanded={pickerOpen}
@@ -49,9 +50,10 @@ export function TopBar({ onList, onGraph, listActive, graphActive }: TopBarProps
           onClick={() => setPickerOpen((open) => !open)}
         >
           <span aria-live="polite">{title}</span>
+          <ChevronDown className={styles.titleChevron} size={16} strokeWidth={2} aria-hidden="true" />
         </button>
         <button type="button" className={styles.chevron} aria-label="다음 달" onClick={() => actions().moveMonth(1)}>
-          <ChevronRight size={16} strokeWidth={3} aria-hidden="true" />
+          <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
         </button>
         {pickerOpen && (
           <MonthPicker

@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-6);
 }
 
 .root[data-placement='bottom'] {
@@ -17,7 +17,7 @@
   position: absolute;
   inset: 0;
   background: var(--backdrop);
-  animation: fade 0.18s ease;
+  animation: fade var(--dur-state) var(--ease-out);
 }
 
 .panel {
@@ -27,28 +27,28 @@
   overflow-y: auto;
   background: var(--bg);
   color: var(--text);
-  border-radius: 18px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
   outline: none;
-  animation: pop 0.18s ease;
+  animation: pop var(--dur-sheet) var(--ease-out);
 }
 
 .root[data-placement='bottom'] .panel {
   width: 100%;
-  border-radius: 24px 24px 0 0;
-  animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  animation: slideUp var(--dur-sheet) var(--ease-out);
 }
 
 @media (min-width: 768px) {
   .root[data-placement='bottom'] {
     align-items: center;
-    padding: 24px;
+    padding: var(--sp-6);
   }
 
   .root[data-placement='bottom'] .panel {
     width: 400px;
-    border-radius: 24px;
-    animation: pop 0.18s ease;
+    border-radius: var(--r-lg);
+    animation: pop var(--dur-sheet) var(--ease-out);
   }
 }
 

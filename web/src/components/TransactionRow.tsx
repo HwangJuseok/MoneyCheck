@@ -35,7 +35,7 @@ export function TransactionRow({ transaction: tx, category, source, onClick }: T
         <span className={styles.titleLine}>
           <span className={styles.name}>{category.name}</span>
           {tx.isRecurring && (
-            <span className={styles.badge} style={{ color: 'var(--emerald)' }}>
+            <span className={styles.badge} style={{ color: 'var(--recurring)' }}>
               반복
             </span>
           )}
@@ -45,7 +45,7 @@ export function TransactionRow({ transaction: tx, category, source, onClick }: T
             </span>
           )}
           {source && (
-            <span className={styles.badge} style={{ color: source.colorHex }}>
+            <span className={styles.badge} data-kind="source">
               <span className={styles.sourceDot} style={{ background: source.colorHex }} />
               {source.name}
             </span>

@@ -1,8 +1,10 @@
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   overflow-x: auto;
-  padding: 2px 0;
+  /* Room for the focus ring, which would be clipped by the scroll box. */
+  padding: var(--sp-1) var(--sp-1);
+  margin: calc(-1 * var(--sp-1));
   scrollbar-width: none;
 }
 
@@ -15,29 +17,47 @@
   overflow: visible;
 }
 
+/* Capsule, 34 high, paper-pressed. Selected = the chip's color fill (label color set inline). */
 .chip {
   flex-shrink: 0;
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 var(--sp-3);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border-radius: 17px;
-  font-size: 13px;
+  gap: 6px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-label);
   font-weight: 600;
+  line-height: var(--lh-label);
   white-space: nowrap;
   color: var(--text-secondary);
-  /* Containers that already use the surface color set --chip-bg (e.g. var(--bg)). */
-  background: var(--chip-bg, var(--surface));
+  /* Containers can override the unselected background with --chip-bg. */
+  background: var(--chip-bg, var(--control));
   transition:
-    background 0.2s ease,
-    color 0.2s ease;
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .chip[aria-pressed='false']:hover {
+    color: var(--text);
+  }
+}
+
+.chip:active {
+  transform: scale(0.98);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   flex-shrink: 0;
 }
 

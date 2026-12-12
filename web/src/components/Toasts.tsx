@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { CircleAlert, X } from 'lucide-react'
 import { actions, useApp } from '../data/appStore'
 import type { Toast } from '../data/store'
 import styles from './Toasts.module.css'
@@ -13,9 +14,10 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div className={styles.toast} data-kind={toast.kind} role={toast.kind === 'error' ? 'alert' : 'status'}>
-      <span>{toast.message}</span>
+      {toast.kind === 'error' && <CircleAlert className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />}
+      <span className={styles.message}>{toast.message}</span>
       <button type="button" className={styles.dismiss} aria-label="알림 닫기" onClick={() => actions().dismissToast(toast.id)}>
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
   )

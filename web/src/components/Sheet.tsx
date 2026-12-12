@@ -127,7 +127,7 @@ export function Sheet({ title, onClose, children, actions }: SheetProps) {
               <div className={styles.titleActions}>
                 {actions}
                 <button type="button" className={styles.close} aria-label="닫기" onClick={onClose}>
-                  <X size={18} strokeWidth={2.6} aria-hidden="true" />
+                  <X size={20} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
             )}

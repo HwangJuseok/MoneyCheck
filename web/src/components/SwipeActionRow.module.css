@@ -9,14 +9,14 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--r-md);
 }
 
 .content {
   position: relative;
   background: var(--row-bg, var(--bg));
   touch-action: pan-y;
-  transition: transform 0.22s ease;
+  transition: transform var(--dur-sheet) var(--ease-out);
 }
 
 .swipeAction {
@@ -29,10 +29,15 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--danger);
+}
+
+.swipeAction:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
 }
 
 .hoverAction {
@@ -48,18 +53,25 @@
     flex-shrink: 0;
     width: 32px;
     height: 32px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: var(--danger);
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition:
+      opacity var(--dur-state) var(--ease-out),
+      background var(--dur-state) var(--ease-out);
   }
 
   .row:hover .hoverAction,
   .hoverAction:focus-visible {
     opacity: 1;
+  }
+
+  .hoverAction:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .hoverAction:hover {

@@ -1,15 +1,17 @@
+/* Calculator bottom sheet. Display = paper-fresh + 1px rule; keys = paper-pressed.
+   Ink roles: clear = red-ink, operators = ochre-ink (= fills ochre), 입력 완료 = accent. */
 .pad {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) calc(var(--sp-5) + env(safe-area-inset-bottom));
 }
 
 .handle {
   display: block;
-  width: 40px;
+  width: 36px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--r-full);
   margin: 0 auto;
   background: var(--faded);
 }
@@ -18,16 +20,19 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
-  padding: 14px 20px;
-  border-radius: 16px;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--r-md);
+  border: 1px solid var(--rule);
   background: var(--surface);
   min-width: 0;
 }
 
 .expression {
-  font-size: 14px;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -43,8 +48,10 @@
 }
 
 .number {
-  font-size: 32px;
+  font-size: var(--fs-amount-xl);
   font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -52,55 +59,78 @@
 }
 
 .unit {
-  font-size: 18px;
+  font-size: var(--fs-heading);
   color: var(--text-secondary);
 }
 
 .keys {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  gap: var(--sp-2);
 }
 
 .key {
   height: 54px;
-  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-md);
   font-size: 22px;
   font-weight: 600;
-  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  background: var(--control);
   color: var(--text);
   transition:
-    filter 0.12s ease,
-    transform 0.08s ease;
+    background var(--dur-press) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .key:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
 }
 
 .key:active {
-  transform: scale(0.97);
-  filter: brightness(0.94);
+  transform: scale(0.98);
+  background: color-mix(in srgb, var(--text) 10%, var(--control));
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .key[data-kind='clear'] {
-  color: #ff3b30;
-  background: rgba(255, 59, 48, 0.15);
+  color: var(--danger);
 }
 
 .key[data-kind='operator'] {
-  color: #ff9500;
-  background: rgba(255, 149, 0, 0.15);
+  color: var(--fixed);
 }
 
 .key[data-kind='back'] {
-  background: rgba(142, 142, 147, 0.15);
+  color: var(--text-secondary);
 }
 
 .key[data-kind='equals'] {
-  color: #fff;
-  background: #ff9500;
+  color: var(--on-accent);
+  background: var(--fixed);
 }
 
 .key[data-kind='done'] {
   color: var(--on-accent);
   background: var(--accent);
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 700;
+}
+
+.key[data-kind='equals']:hover,
+.key[data-kind='equals']:active {
+  background: color-mix(in srgb, var(--text) 10%, var(--fixed));
+}
+
+.key[data-kind='done']:hover,
+.key[data-kind='done']:active {
+  background: color-mix(in srgb, var(--text) 10%, var(--accent));
 }

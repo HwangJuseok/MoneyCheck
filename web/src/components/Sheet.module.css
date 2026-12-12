@@ -11,7 +11,7 @@
   position: absolute;
   inset: 0;
   background: var(--backdrop);
-  animation: fade 0.2s ease;
+  animation: fade var(--dur-sheet) var(--ease-out);
 }
 
 .panel {
@@ -23,11 +23,11 @@
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.2);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--shadow-3);
   padding-bottom: env(safe-area-inset-bottom);
-  animation: slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transition: transform 0.2s ease;
+  animation: slideUp var(--dur-sheet) var(--ease-out);
+  transition: transform var(--dur-state) var(--ease-out);
   outline: none;
 }
 
@@ -41,8 +41,8 @@
   display: block;
   width: 36px;
   height: 5px;
-  border-radius: 3px;
-  margin: 8px auto 2px;
+  border-radius: var(--r-full);
+  margin: var(--sp-2) auto 2px;
   background: var(--faded);
 }
 
@@ -50,14 +50,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 16px 10px 20px;
+  gap: var(--sp-3);
+  padding: 6px var(--sp-4) 10px var(--sp-5);
 }
 
 .title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
 }
 
 /* Custom bar (SheetTopBar): [leading] centered title [trailing], no close X. */
@@ -68,8 +70,8 @@
 .titleBar[data-custom] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  padding: 2px 8px 8px;
-  gap: 8px;
+  padding: 2px var(--sp-2) var(--sp-2);
+  gap: var(--sp-2);
 }
 
 .titleBar[data-custom] .title {
@@ -89,42 +91,56 @@
 .titleActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .close {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  background: var(--control);
   color: var(--text-secondary);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .close:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 20px 20px;
+  padding: 0 var(--sp-5) var(--sp-5);
   overscroll-behavior: contain;
 }
 
 @media (min-width: 768px) {
   .root {
     align-items: center;
-    padding: 24px;
+    padding: var(--sp-6);
   }
 
   .panel {
     width: 480px;
     max-height: min(760px, calc(100dvh - 48px));
     min-height: 0;
-    border-radius: 20px;
+    border-radius: var(--r-lg);
     padding-bottom: 0;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
-    animation: pop 0.2s ease;
+    animation: pop var(--dur-sheet) var(--ease-out);
   }
 
   .handle {

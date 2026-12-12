@@ -1,3 +1,4 @@
+/* Input: 48 high, radius 12, paper-fresh + 1px rule, 16px text. Focus = accent border + 2px ring. */
 .field {
   position: relative;
   display: flex;
@@ -7,18 +8,27 @@
 
 .input {
   width: 100%;
-  height: 44px;
-  padding: 0 32px 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  height: 48px;
+  padding: 0 36px 0 var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
   background: var(--surface);
-  font-size: 15px;
+  font-size: var(--fs-input);
   font-variant-numeric: tabular-nums;
   outline: none;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    box-shadow var(--dur-state) var(--ease-out);
+}
+
+.input:focus {
+  border-color: var(--accent);
 }
 
 .input:focus-visible {
+  outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .input::placeholder {
@@ -27,10 +37,10 @@
 
 .suffix {
   position: absolute;
-  right: 12px;
+  right: var(--sp-3);
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--text-secondary);
   pointer-events: none;
 }

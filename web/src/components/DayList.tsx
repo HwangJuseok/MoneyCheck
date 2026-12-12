@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { CalendarDays } from 'lucide-react'
 import { ALL_GROUP_KEY, dayTransactions, koreanDateAndWeekday } from '../domain'
 import { actions, useApp } from '../data/appStore'
 import {
@@ -35,17 +36,23 @@ export function DayList({ showHeader = true }: { showHeader?: boolean }) {
     <section className={styles.dayList} aria-label="선택한 날짜의 내역">
       {showHeader && (
         <div className={styles.header}>
-          <span className={styles.caption}>선택한 날짜</span>
-          {/* Count sits right after the date (not at the far right, where the phone's floating buttons are). */}
+          {/* Count sits right after the date (not at the far right, where the phone's floating buttons are).
+              "선택한 날짜" stays in the heading for screen readers only (no small label above a heading). */}
           <div className={styles.titleRow}>
-            <h2 className={styles.date}>{koreanDateAndWeekday(selectedDate)}</h2>
+            <h2 className={styles.date}>
+              <span className="visually-hidden">선택한 날짜 </span>
+              {koreanDateAndWeekday(selectedDate)}
+            </h2>
             <span className={styles.count}>{items.length}건</span>
           </div>
         </div>
       )}
 
       {items.length === 0 ? (
-        <p className={styles.empty}>{emptyText(emptyGroup, allHidden)}</p>
+        <div className={styles.empty}>
+          <CalendarDays className={styles.emptyIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
+          <p className={styles.emptyText}>{emptyText(emptyGroup, allHidden)}</p>
+        </div>
       ) : (
         <ul className={styles.list}>
           {items.map((tx) => (

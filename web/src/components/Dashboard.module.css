@@ -1,53 +1,75 @@
+/* Month summary as a ledger: label (ink-soft) left, amount (tabular, ink) right. The 월간 합계 line sits
+   under a 3px double rule-strong rule at heading weight; 연간 합계 follows at caption size.
+   Below: a 6px budget bar (track paper-pressed, fill ink, over budget red-ink) and its caption. */
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 20px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
 }
 
-.columns {
-  display: flex;
-  align-items: flex-start;
-  gap: 24px;
-}
-
-.column {
-  flex: 1;
+.ledger {
+  margin: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
 }
 
-.columnRight {
-  align-items: flex-end;
-}
-
-.stat {
+.line {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
   min-width: 0;
+  padding: 3px 0;
 }
 
-.right {
-  align-items: flex-end;
-  text-align: right;
-}
-
-.statTitle {
-  font-size: 12px;
-  font-weight: 500;
+.lineTitle {
+  flex-shrink: 0;
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
 }
 
-.statAmount {
-  font-size: 16px;
+.lineAmount {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-body);
   font-weight: 600;
+  line-height: var(--lh-label);
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.line[data-kind='total'] {
+  margin-top: 6px;
+  padding-top: var(--sp-2);
+  border-top: 3px double var(--rule-strong);
+}
+
+.line[data-kind='total'] .lineTitle {
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.line[data-kind='total'] .lineAmount {
+  font-size: var(--fs-heading);
+  letter-spacing: -0.01em;
+}
+
+.line[data-kind='yearly'] {
+  padding-top: 0;
+}
+
+.line[data-kind='yearly'] .lineTitle,
+.line[data-kind='yearly'] .lineAmount {
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .budget {
@@ -58,34 +80,42 @@
 
 .track {
   height: 6px;
-  border-radius: 3px;
-  background: var(--track);
+  border-radius: var(--r-full);
+  background: var(--control);
   overflow: hidden;
 }
 
 .fill {
   height: 100%;
-  border-radius: 3px;
-  background: var(--accent);
-  transition: width 0.3s ease;
+  border-radius: var(--r-full);
+  background: var(--text);
+  transition: width var(--dur-sheet) var(--ease-out);
 }
 
 .fill[data-over] {
-  background: var(--danger);
+  background: var(--expense);
 }
 
 .caption {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
+  line-height: var(--lh-label);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .caption[data-over] {
-  color: var(--danger);
+  color: var(--expense);
 }
 
 .captionLink {
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
+  border-radius: var(--r-xs);
+}
+
+.captionLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

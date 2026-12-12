@@ -1,20 +1,33 @@
+/* 40px round control (paper-pressed), 20px icon. Active (panel open) = accent fill. */
 .button {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  background: var(--control);
   color: var(--text);
   flex-shrink: 0;
   transition:
-    transform 0.12s ease,
-    background 0.2s ease;
+    transform var(--dur-press) var(--ease-out),
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--control));
+  }
 }
 
 .button:active {
   transform: scale(0.94);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .button[data-active] {

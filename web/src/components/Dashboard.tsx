@@ -6,11 +6,12 @@ import styles from './Dashboard.module.css'
 import { openGroupSettings } from './groupSettings'
 import { budgetCaption } from './uiText'
 
-function Stat({ title, amount, right }: { title: string; amount: number; right?: boolean }) {
+/** One ledger line: label on the left, amount right-aligned. */
+function Line({ title, amount, kind }: { title: string; amount: number; kind?: 'total' | 'yearly' }) {
   return (
-    <div className={right ? `${styles.stat} ${styles.right}` : styles.stat}>
-      <span className={styles.statTitle}>{title}</span>
-      <span className={styles.statAmount}>{won(amount)}</span>
+    <div className={styles.line} data-kind={kind}>
+      <dt className={styles.lineTitle}>{title}</dt>
+      <dd className={styles.lineAmount}>{won(amount)}</dd>
     </div>
   )
 }
@@ -42,16 +43,13 @@ export function Dashboard() {
 
   return (
     <section className={styles.dashboard} aria-label="이번 달 요약">
-      <div className={styles.columns}>
-        <div className={styles.column}>
-          <Stat title="수입" amount={sum.income} />
-          <Stat title="지출" amount={sum.expense} />
-        </div>
-        <div className={`${styles.column} ${styles.columnRight}`}>
-          <Stat title="월간 합계" amount={sum.monthlyNet} right />
-          {showYearlyTotal && <Stat title="연간 합계" amount={sum.yearlyNet} right />}
-        </div>
-      </div>
+      {/* Ledger: 수입, 지출, then the total under a double rule (the one signature mark). */}
+      <dl className={styles.ledger}>
+        <Line title="수입" amount={sum.income} />
+        <Line title="지출" amount={sum.expense} />
+        <Line title="월간 합계" amount={sum.monthlyNet} kind="total" />
+        {showYearlyTotal && <Line title="연간 합계" amount={sum.yearlyNet} kind="yearly" />}
+      </dl>
 
       <div className={styles.budget}>
         <div

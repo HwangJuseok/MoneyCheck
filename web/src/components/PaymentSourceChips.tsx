@@ -8,6 +8,7 @@ import {
   useTabSources,
 } from '../data/selectors'
 import { openGroupSettings } from './groupSettings'
+import { textOnFill } from './fillText'
 import styles from './PaymentSourceChips.module.css'
 
 interface ChipProps {
@@ -19,17 +20,18 @@ interface ChipProps {
 }
 
 function Chip({ title, active, activeColor, dotColor, onClick }: ChipProps) {
+  const onFill = textOnFill(activeColor)
   return (
     <button
       type="button"
       className={styles.chip}
       data-active={active || undefined}
-      style={active ? { background: activeColor } : undefined}
+      style={active ? { background: activeColor, color: onFill } : undefined}
       aria-pressed={active}
       aria-label={`${title} ${active ? '표시 중' : '숨김'}`}
       onClick={onClick}
     >
-      {dotColor && <span className={styles.dot} style={{ background: active ? '#fff' : dotColor }} aria-hidden="true" />}
+      {dotColor && <span className={styles.dot} style={{ background: active ? onFill : dotColor }} aria-hidden="true" />}
       {title}
     </button>
   )

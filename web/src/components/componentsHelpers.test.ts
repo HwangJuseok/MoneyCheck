@@ -3,6 +3,7 @@ import { digitsOnly, formatDigits, parseAmountText } from './amountText'
 import { donutArcs, ringPath, sectorPath } from './donut'
 import { CircleQuestionMark } from 'lucide-react'
 import { CATEGORY_ICON_CHOICES, iconForSymbol, SF_SYMBOL_ICONS } from './icons'
+import { textOnFill } from './fillText'
 
 describe('amountText', () => {
   it('keeps digits only and drops leading zeros', () => {
@@ -90,5 +91,14 @@ describe('category icons', () => {
 
   it('falls back to a question-mark circle for unknown names', () => {
     expect(iconForSymbol('no.such.symbol')).toBe(CircleQuestionMark)
+  })
+})
+
+describe('textOnFill', () => {
+  it('computes a readable color for hex fills and uses on-accent for theme tokens', () => {
+    expect(textOnFill('#FECA57')).toBe('#2A2520')
+    expect(textOnFill('#1E3799')).toBe('#FFFCF5')
+    expect(textOnFill('var(--accent)')).toBe('var(--on-accent)')
+    expect(textOnFill('var(--income)')).toBe('var(--on-accent)')
   })
 })

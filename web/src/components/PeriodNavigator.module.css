@@ -1,27 +1,40 @@
+/* ‹ title › with 44px arrow hit areas. */
 .nav {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--sp-2);
 }
 
 .arrow {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
+  transition:
+    background var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
 }
 
-.arrow:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .arrow:hover {
+    color: var(--text);
+    background: var(--control);
+  }
+}
+
+.arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
 .title {
-  font-size: 16px;
+  font-size: var(--fs-body);
   font-weight: 600;
+  line-height: var(--lh-tight);
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -32,12 +45,11 @@
 }
 
 .nav[data-size='md'] .arrow {
-  width: 44px;
-  height: 44px;
   color: var(--text);
 }
 
 .nav[data-size='md'] .title {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }

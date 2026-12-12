@@ -6,44 +6,56 @@
 }
 
 .text {
-  padding: 20px 20px 16px;
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
   text-align: center;
 }
 
 .title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  text-wrap: balance;
 }
 
 .message {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-label);
+  font-weight: 400;
+  line-height: var(--lh-body);
   color: var(--text-secondary);
 }
 
 .buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--rule);
 }
 
 .button {
-  height: 46px;
-  font-size: 15px;
+  height: 48px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--accent);
+  transition: background var(--dur-state) var(--ease-out);
 }
 
 .button + .button {
-  border-left: 1px solid var(--divider);
+  border-left: 1px solid var(--rule);
 }
 
 .button[data-kind='danger'] {
   color: var(--danger);
-  font-weight: 700;
 }
 
-.button:hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+@media (hover: hover) {
+  .button:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--r-md);
 }

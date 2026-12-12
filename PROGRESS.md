@@ -30,7 +30,10 @@
 - 사용자 결정: 웹+iOS 둘 다, '따뜻한 종이·장부 느낌 다듬기'. Impeccable 스킬은 이 세션에 안 켜져 있어 문서를 직접 따름(실행기 미사용).
 - [x] planner 계획 → `docs/design-redesign-plan.md`(토큰·규칙·진단·단계 W1~W6, I1~I7). PRODUCT.md 저장. 사용자 답: 강조색 #2B4FA0, Pink 유지+글자색 보정, iPad 2열 포함.
 - 브랜치: feature/redesign (feature/month-picker 위. main 병합은 사용자 승인 대기 중인 cron·picker 커밋 포함)
-- [~] W1 웹 토큰 + I1 iOS 토큰(System 다크 결함 수정) 동시 진행 중(implementer 2개, 파일 안 겹침)
+- [x] W1 웹 토큰(커밋 1082453): 웹 659·lint·tsc·빌드 통과, 글자 토큰 대비 전 테마 4.5:1 이상(최저 4.55). Pink 강조색 #FF6B8B→#C2255A(대비), BlackPink 버튼 글자 검정. 다크 스플래시 13장 #211E1A로(밝은 스플래시·워드마크는 원본 유지 — Mac에서 make-splash.mjs를 그대로 돌리면 워드마크 글꼴이 바뀜).
+- [x] I1 iOS 토큰(미커밋, I2+I3와 함께 커밋 예정): DesignTokens.swift, System 동적 색으로 다크 결함 해결(시뮬레이터 확인).
+- [x] I1~I3 iOS 커밋 af2e775(빌드 성공, 밝게·어둡게·큰 글자 시뮬레이터 확인)
+- [~] W2+W3 웹 부품·메인 / I4+I5 iOS 시트·설정(+MCShadow) 동시 진행 중
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
 
 ### ▶ 진행 중: 메인 상단 연·월 선택 팝업 (feature/month-picker, 2026-12-12)

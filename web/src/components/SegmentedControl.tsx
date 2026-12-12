@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react'
+import { textOnFill } from './fillText'
 import styles from './SegmentedControl.module.css'
 
 export interface SegmentOption<T extends string> {
@@ -13,7 +14,7 @@ export interface SegmentedControlProps<T extends string> {
   /** Accessible name of the group. */
   label: string
   /**
-   * Filled style: the selected segment gets this background and white text (iOS form type selector).
+   * Filled style: the selected segment gets this background and a contrasting label (iOS form type selector).
    * Without it the selected segment is a raised pill (iOS segmented picker).
    */
   selectedColor?: (value: T) => string
@@ -48,7 +49,11 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
             className={styles.segment}
-            style={selected && selectedColor ? { background: selectedColor(option.value), color: '#fff' } : undefined}
+            style={
+              selected && selectedColor
+                ? { background: selectedColor(option.value), color: textOnFill(selectedColor(option.value)) }
+                : undefined
+            }
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
           >

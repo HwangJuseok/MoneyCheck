@@ -1,29 +1,31 @@
 import type { ReactNode } from 'react'
 import styles from './ChipGroup.module.css'
+import { textOnFill } from './fillText'
 
 export interface ChipProps {
   label: string
   selected: boolean
   onClick: () => void
-  /** Background when selected (text turns white). Default: theme accent. */
+  /** Background when selected (label color is computed for contrast). Default: theme accent. */
   color?: string
-  /** Small dot before the label (white while selected). */
+  /** Small dot before the label (label-colored while selected). */
   dotColor?: string
   /** Icon before the label (e.g. a lucide icon element). */
   icon?: ReactNode
 }
 
-/** Toggle chip (aria-pressed). Unselected chips use the surface color. */
+/** Toggle chip (aria-pressed). Unselected chips use the control (paper-pressed) color. */
 export function Chip({ label, selected, onClick, color = 'var(--accent)', dotColor, icon }: ChipProps) {
+  const onFill = textOnFill(color)
   return (
     <button
       type="button"
       className={styles.chip}
       aria-pressed={selected}
-      style={selected ? { background: color, color: '#fff' } : undefined}
+      style={selected ? { background: color, color: onFill } : undefined}
       onClick={onClick}
     >
-      {dotColor && <span className={styles.dot} style={{ background: selected ? '#fff' : dotColor }} aria-hidden="true" />}
+      {dotColor && <span className={styles.dot} style={{ background: selected ? onFill : dotColor }} aria-hidden="true" />}
       {icon && (
         <span className={styles.icon} aria-hidden="true">
           {icon}

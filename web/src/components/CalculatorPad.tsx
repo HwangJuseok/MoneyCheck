@@ -1,4 +1,5 @@
 import { useCallback, useId, useReducer } from 'react'
+import { Delete } from 'lucide-react'
 import {
   calculatorReducer,
   calculatorResult,
@@ -7,6 +8,7 @@ import {
   type CalculatorAction,
   type CalculatorOperator,
 } from '../domain'
+import { textOnFill } from './fillText'
 import { Overlay } from './Overlay'
 import styles from './CalculatorPad.module.css'
 
@@ -149,10 +151,11 @@ export function CalculatorPad({ initialAmount, onDone, onClose, doneColor }: Cal
             style={{
               gridColumn: key.span ? `span ${key.span}` : undefined,
               background: key.kind === 'done' && doneColor ? doneColor : undefined,
+              color: key.kind === 'done' && doneColor ? textOnFill(doneColor) : undefined,
             }}
             onClick={() => (key.action ? dispatch(key.action) : finish())}
           >
-            {key.text}
+            {key.kind === 'back' ? <Delete size={22} strokeWidth={1.75} aria-hidden="true" /> : key.text}
           </button>
         ))}
       </div>

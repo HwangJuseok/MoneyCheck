@@ -8,7 +8,8 @@ import styles from './GroupTabs.module.css'
 interface TabProps {
   title: string
   selected: boolean
-  color: string
+  /** Group color, shown as a dot before the name ("전체" has none). */
+  color?: string
   onClick: () => void
 }
 
@@ -19,10 +20,9 @@ function Tab({ title, selected, color, onClick }: TabProps) {
       role="tab"
       className={styles.tab}
       aria-selected={selected}
-      style={selected ? { color: 'var(--on-accent)', background: color } : undefined}
       onClick={onClick}
     >
-      {!selected && <span className={styles.dot} style={{ background: color }} aria-hidden="true" />}
+      {color && <span className={styles.dot} style={{ background: color }} aria-hidden="true" />}
       {title}
     </button>
   )
@@ -43,7 +43,6 @@ export function GroupTabs() {
         <Tab
           title="전체"
           selected={selected === ALL_GROUP_KEY}
-          color="var(--accent)"
           onClick={() => actions().selectGroupTab(ALL_GROUP_KEY)}
         />
         {groups.map((group) => {
@@ -60,7 +59,7 @@ export function GroupTabs() {
         })}
       </div>
       <button type="button" className={styles.manage} onClick={openGroupSettings}>
-        <Settings2 size={14} aria-hidden="true" />
+        <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
         그룹 관리
       </button>
     </div>

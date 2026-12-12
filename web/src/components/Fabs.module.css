@@ -1,10 +1,10 @@
 .fabs {
   position: absolute;
-  right: 16px;
+  right: var(--sp-4);
   bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  align-items: center;
+  gap: var(--sp-3);
   z-index: 10;
 }
 
@@ -13,7 +13,7 @@
 @media (max-width: 1023.98px) {
   .fabs {
     position: fixed;
-    right: calc(16px + env(safe-area-inset-right));
+    right: calc(var(--sp-4) + env(safe-area-inset-right));
   }
 }
 
@@ -24,44 +24,65 @@
 }
 
 .fab {
-  border-radius: 50%;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow);
-  transition: transform 0.12s ease;
+  box-shadow: var(--shadow-2);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background var(--dur-state) var(--ease-out);
 }
 
 .fab:active {
   transform: scale(0.94);
 }
 
-.ocr {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  background: var(--accent);
-  color: #fff;
+.fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.add {
-  width: 58px;
-  height: 58px;
+/* Secondary: 영수증 OCR — paper-fresh + 1px rule, 48. */
+.ocr {
+  position: relative;
+  width: 48px;
+  height: 48px;
   background: var(--surface);
+  border: 1px solid var(--rule);
   color: var(--text);
 }
 
+@media (hover: hover) {
+  .ocr:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  }
+}
+
+/* Primary: 내역 추가 — accent fill, 56. */
+.add {
+  width: 56px;
+  height: 56px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (hover: hover) {
+  .add:hover {
+    background: color-mix(in srgb, var(--text) 10%, var(--accent));
+  }
+}
 
 /* OCR data downloading in the background */
 .badge {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 3px;
+  right: 3px;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: var(--r-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
   animation: pulse 1.6s ease-in-out infinite;
 }
 
