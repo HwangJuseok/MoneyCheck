@@ -278,11 +278,7 @@ public struct GraphView: View {
     /// 패널 안(시트 틀 없음): 수입/지출 선택과 기간 메뉴를 한 줄에 (웹 GraphContent embedded와 같은 배치)
     private var embeddedControls: some View {
         HStack(spacing: MCSpace.sm) {
-            Picker("수입 지출 선택", selection: $isIncomeMode) {
-                Text("지출").tag(false)
-                Text("수입").tag(true)
-            }
-            .pickerStyle(.segmented)
+            incomeExpensePicker
 
             periodMenu
         }
@@ -314,14 +310,17 @@ public struct GraphView: View {
         }
     }
 
-    private var modePicker: some View {
-        Picker("수입 지출 선택", selection: $isIncomeMode) {
-            Text("지출").tag(false)
-            Text("수입").tag(true)
+    /// 지출/수입 선택: 따뜻한 세그먼트(MCSegmentedPicker). false = 지출, true = 수입
+    private var incomeExpensePicker: some View {
+        MCSegmentedPicker("수입 지출 선택", selection: $isIncomeMode, options: [false, true]) { isIncome in
+            isIncome ? "수입" : "지출"
         }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, MCSpace.sheet)
-        .padding(.top, MCSpace.md)
+    }
+
+    private var modePicker: some View {
+        incomeExpensePicker
+            .padding(.horizontal, MCSpace.sheet)
+            .padding(.top, MCSpace.md)
     }
 
     private var periodNavigatorHeader: some View {

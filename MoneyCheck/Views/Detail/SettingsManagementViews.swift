@@ -173,12 +173,7 @@ struct SettingsHubView: View {
             Text("예산 기간 기준")
                 .mcFont(.body)
                 .foregroundStyle(SettingsTheme.text)
-            Picker("예산 기간 기준", selection: budgetBasisBinding) {
-                ForEach(BudgetPeriodBasis.allCases) { basis in
-                    Text(basis.label).tag(basis)
-                }
-            }
-            .pickerStyle(.segmented)
+            MCSegmentedPicker("예산 기간 기준", selection: budgetBasisBinding) { $0.label }
             Text("가족 모두에게 적용돼요")
                 .mcFont(.caption)
                 .foregroundStyle(SettingsTheme.secondary)
@@ -558,11 +553,8 @@ struct CategoryManagementView: View {
 
     var body: some View {
         List {
-            Picker("종류", selection: $kind) {
-                ForEach(ManagedCategoryKind.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(SettingsTheme.background)
+            MCSegmentedPicker("종류", selection: $kind) { $0.rawValue }
+                .listRowBackground(SettingsTheme.background)
 
             customCategorySection
             builtInCategorySection
@@ -1150,10 +1142,7 @@ struct RecurringEditorView: View {
             Form {
                 Group {
                     Section {
-                        Picker("종류", selection: $type) {
-                            ForEach(TransactionType.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        MCSegmentedPicker("종류", selection: $type) { $0.rawValue }
                     }
                     Section {
                         DatePicker("반복 시작일", selection: $date, displayedComponents: .date)

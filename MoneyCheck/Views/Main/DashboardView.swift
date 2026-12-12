@@ -59,7 +59,7 @@ public struct DashboardView: View {
             }
             .frame(height: 6)
 
-            // 예산이 있으면 막대 아래에 장부 행으로 남은 예산(초과면 음수, 지출색)
+            // 예산이 있으면 막대 아래에 장부 행으로 남은 예산(초과면 "N원 초과", 지출색). 웹 Dashboard와 같음
             if status.budget > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: MCSpace.sm) {
                     Text("남은 예산")
@@ -68,7 +68,7 @@ public struct DashboardView: View {
                         .lineLimit(1)
                         .fixedSize()
                     Spacer(minLength: 0)
-                    Text("\(Int(status.remaining).formatted())원")
+                    Text(budgetRemainingText(status))
                         .monospacedDigit()
                         .mcFont(.bodyStrong)
                         .foregroundStyle(isOverBudget ? Theme.expense : Theme.text)
@@ -80,13 +80,14 @@ public struct DashboardView: View {
             Text(budgetCaption(status))
                 .monospacedDigit()
                 .mcFont(.caption)
-                .foregroundStyle(isOverBudget ? Theme.expense : Theme.textSecondary)
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
 
-    /// 그룹 탭이면 "<그룹 이름> 예산 N% 사용 · …". 예산이 0(미설정)이면 "예산이 설정되지 않았어요".
+    /// 막대 아래 캡션: 사용률만 (웹 uiText.budgetUsageText와 같음). 남은 금액·초과는 "남은 예산" 행에만 둡니다.
+    /// 그룹 탭이면 "<그룹 이름> 예산 N% 사용". 예산이 0(미설정)이면 "예산이 설정되지 않았어요".
     /// (status는 budgetStatus(for:scope: .filtered)라 그룹 탭이면 그 그룹의 그 달 예산·사용액입니다.)
     private func budgetCaption(_ status: BudgetStatus) -> String {
         guard status.budget > 0 else {
@@ -94,11 +95,15 @@ public struct DashboardView: View {
         }
         let percent = Int((status.progress * 100).rounded())
         let title = viewModel.selectedPaymentGroup.map { "\($0.name) 예산" } ?? "예산"
+        return "\(title) \(percent)% 사용"
+    }
+
+    /// "남은 예산" 행 금액: "31,750원", 예산 초과면 "20,000원 초과" (웹 uiText.budgetRemainingText와 같음)
+    private func budgetRemainingText(_ status: BudgetStatus) -> String {
         if status.remaining >= 0 {
-            return "\(title) \(percent)% 사용 · 남은 금액 \(Int(status.remaining).formatted())원"
-        } else {
-            return "\(title) \(percent)% 사용 · \(Int(-status.remaining).formatted())원 초과"
+            return "\(Int(status.remaining).formatted())원"
         }
+        return "\(Int(-status.remaining).formatted())원 초과"
     }
 
     /// 장부 행 모양: 기록(수입·지출) / 합계(월간 합계, heading 굵기) / 덧붙임(연간 합계, caption 크기)

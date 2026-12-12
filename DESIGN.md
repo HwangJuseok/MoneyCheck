@@ -364,7 +364,7 @@ components:
 - **강조색 위 글자 (on-accent)**: pen-blue·ochre-ink로 채운 면 위의 글자·아이콘. 밝게는 새 종이색, 어둡게는 **on-accent-night**(짙은 먹)이다. 어두운 강조색 위 흰 글자는 대비가 모자라서다.
 
 ### Secondary
-- **붉은 잉크 (red-ink)**: 지출 금액, 예산 초과(막대 채움과 문구), 삭제·위험 동작(`--danger`), 오류 토스트 테두리, 일요일. 지출에는 늘 "-" 부호가 같이 붙는다. 어둡게는 **red-ink-night**.
+- **붉은 잉크 (red-ink)**: 지출 금액, 예산 초과(막대 채움과 남은 예산 행 금액), 삭제·위험 동작(`--danger`), 오류 토스트 테두리, 일요일. 지출에는 늘 "-" 부호가 같이 붙는다. 어둡게는 **red-ink-night**.
 
 ### Tertiary
 - **황토 잉크 (ochre-ink)**: 고정 지출 금액과 "고정" 배지, 계산기 연산자 글자와 "=" 키 채움. 어둡게는 **ochre-ink-night**.
@@ -468,7 +468,7 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 
 **iOS 반응형 (`MainView.swift`)**
 - 가로 `.compact`(iPhone, iPad 분할 좁은 쪽): 한 열 스크롤, 오른쪽 아래 떠 있는 버튼 둘.
-- 가로 `.regular`(iPad): `horizontalSizeClass`로만 판단(기기 모델 검사 없음). 왼쪽 열 320~560 + 오른쪽 패널(나머지 폭), 간격 16, 최대 폭 1320. 패널 위 시스템 세그먼트 피커로 "선택한 날 / 월 목록 / 그래프" 전환(웹 `RightPanel`과 같은 문구). 패널 스크롤 끝 여백 88.
+- 가로 `.regular`(iPad): `horizontalSizeClass`로만 판단(기기 모델 검사 없음). 왼쪽 열 320~560 + 오른쪽 패널(나머지 폭), 간격 16, 최대 폭 1320. 패널 위 따뜻한 세그먼트(`MCSegmentedPicker`)로 "선택한 날 / 월 목록 / 그래프" 전환(웹 `RightPanel`과 같은 문구). 패널 스크롤 끝 여백 88.
 - 달력 격자와 원형 버튼 아이콘은 `.dynamicTypeSize(...DynamicTypeSize.xxLarge)`에서 멈추고, 달력 칸 금액은 `.lineLimit(1).minimumScaleFactor(0.7)`. 좁은 화면(iPhone SE)에서 다른 해 제목은 `ViewThatFits`로 연도를 위 작은 줄(caption)로 올린다.
 
 ## Elevation & Depth
@@ -518,6 +518,7 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **구성:** [목록][그래프] ‹ 월 제목 › [검색][설정]. 원형 버튼 넷 + 가운데 월 묶음.
 - **월 제목:** title(20/700, 고정폭 숫자), 높이 40, 반경 8. 올해면 "12월", 다른 해면 "2025년 12월". 누르면 연·월 팝업이 열리고, 옆의 작은 아래 화살표(16, ink-soft)는 장식이며 열려 있으면 180° 돈다. 열린 동안 제목 바탕 paper-pressed.
 - **이전/다음 화살표:** 웹은 28 폭으로 그리고 눌림 영역 44×44(`::before`), iOS 44×44. ink-soft, hover 시 먹.
+- **데모 표시 (웹):** 데모 모드면 상단 바 아래(상태 배너가 있으면 그 다음) 요약 위, 페이지 흐름 안에 "데모 모드" 작은 알약을 둔다: 왼쪽 정렬, 좌우 여백 16, 안쪽 2·10, `--r-full`, paper-fresh + 1px rule, micro(11/600) ink-soft. 떠 있지 않아 아무것도 가리지 않는다(`MainScreen` `DemoBadge`).
 
 ### Month Picker (연·월 팝업)
 - **Style:** paper-fresh + 1px rule + `--shadow-1`, 반경 12, 폭 272(iOS 264, 시스템 팝오버 테두리만). 위: 연도(heading, 고정폭) + 44×44 원형 화살표. 아래: 3열 월 칸(높이 44, 반경 8, 15/500, 간격 6). 맨 아래: "오늘" 보조 버튼(44).
@@ -527,7 +528,9 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **구조:** 장부 행 네 줄: 수입 → 지출 → [합계 겹줄] → 월간 합계 → (설정에서 켠 경우) 연간 합계.
 - **행:** 왼쪽 라벨(body 15/400, ink-soft) / 오른쪽 금액(body-strong 15/600, 먹, 고정폭, 오른쪽 정렬). 수입·지출 금액도 먹색이다.
 - **월간 합계:** 겹줄 아래 heading(17/600) 라벨·금액 모두 먹. 연간 합계는 caption(12/500) ink-soft.
-- **예산 막대:** 높이 6, 트랙 paper-pressed, 채움 먹, 초과면 채움·문구 red-ink. 아래 caption 문구("예산 97% 사용 · 남은 금액 …원"). 채움 폭 변화는 240ms.
+- **예산 막대:** 높이 6, 트랙 paper-pressed, 채움 먹, 초과면 채움 red-ink. 채움 폭 변화는 240ms.
+- **남은 예산 행:** 예산이 있으면 막대 바로 아래 장부 행 하나: 왼쪽 "남은 예산"(ink-soft), 오른쪽 금액(body-strong 15/600, 먹, 고정폭). 초과면 금액이 "N원 초과"로 바뀌고 red-ink. 웹은 요약 행과 같은 `.line`(라벨 body 15/400), iOS는 라벨 `.label`(13/600).
+- **예산 문구:** 그 아래 caption(12/500)으로 사용률만: "예산 97% 사용", 그룹 탭이면 "생활비 예산 64% 사용"(웹 `budgetUsageText`, iOS `DashboardView.budgetCaption`). 남은 금액·초과 금액은 문구에 넣지 않고 위 행에만 둔다. 예산이 0이면 "예산이 설정되지 않았어요"(웹 그룹 탭은 뒤에 "· 설정" 링크). 문구는 두 플랫폼 모두 늘 ink-soft(초과 신호는 막대와 남은 예산 행이 맡는다).
 - **iOS:** `DashboardView`의 `ledgerRow` + `LedgerTotalRule`, 금액은 `.lineLimit(1).minimumScaleFactor(0.6)`.
 
 ### Group Tabs
@@ -536,14 +539,16 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **글자 크기:** 웹 15px(500, 선택 600), iOS `.label`(13/600). 분류 칩(캡슐)과 모양으로 구별된다.
 
 ### Chips (분류 필터, 선택 칩)
-- **Style:** 캡슐, 높이 34, 좌우 12, paper-pressed, label(13/600), 글자 ink-soft. 분류 점 8(iOS 7).
-- **State:** 보이는(선택한) 분류 = 그 분류 색으로 채움 + `readableOn` 글자·점. "전체"는 pen-blue 채움. 숨긴 분류 = paper-pressed + 색 점. hover 시 먹 글자, 누름 0.98.
+- **분류 필터 Style:** 캡슐, 높이 34(iOS는 위아래 5를 더해 눌림 44), 좌우 12, 점과 글자 사이 6, label(13/600). 바탕은 켜짐·꺼짐 모두 paper-pressed이고, 분류 색은 점(8)에만 들어간다(웹 `PaymentSourceChips`, iOS `PaymentSourceFilterBar`).
+- **분류 필터 State:** 켜짐(보임) = 먹 글자 + 분류 색으로 채운 점(웹은 옅은 색도 보이게 점 안쪽에 먹 18% 1px 테두리). 꺼짐(숨김) = ink-soft 글자 + 속 빈 1.5px 고리 점(웹 고리 색 = 글자색 ink-soft, iOS 고리 색 = 분류 색). 상태를 색만이 아니라 점 모양으로도 알린다. hover(웹, 꺼짐) 먹 글자, 누름 0.98.
+- **"전체":** 점 없음. 모든 분류가 보일 때 켜짐 = 먹 글자 + 안쪽 1.5px pen-blue 고리, 하나라도 숨기면 보통 꺼짐 모양. **"미지정":** 보통 분류 칩과 같고 점만 중립색 rule-strong.
+- **선택 칩 (웹 `ChipGroup`, 입력·설정 화면):** 같은 캡슐. 선택 = 지정 색 채움(기본 pen-blue) + 대비 글자(`textOnFill`), 점 없음. 선택 안 됨 = paper-pressed + ink-soft 글자 + 색 점(있을 때).
 
 ### Calendar
 - **격자:** 7열, 주(행) 사이 1px rule(첫 주 위는 없음). 요일 머리 caption(12/500) ink-soft, 일요일 red-ink, 토요일 pen-blue(투명도 낮추지 않음).
 - **칸:** 웹 높이 62(짧은 화면 58, 데스크톱 72). 날짜 표시 36×28(데스크톱 40×32), 반경 8, 16/400 고정폭.
 - **State:** 선택 = 먹 채움 + 종이색 숫자 + 600, 오늘 = 1.5px pen-blue 안쪽 테두리 + 600(오늘이 선택되면 먹 채움만), 다른 달 = ink-faded(금액도), hover = paper-pressed.
-- **금액:** micro(11/600, 고정폭, 자간 -0.01em) 두 줄 고정 — 수입 "+" pen-blue, 지출 "-" red-ink, 1,000 이상은 K, 1,000,000 이상은 M. 지출만 있는 날은 첫 줄로 올린다. iOS는 빈 줄도 자리를 지켜 칸 높이가 고르다.
+- **금액:** micro(11/600, 고정폭, 자간 -0.01em) 두 줄 고정 — 수입 "+" pen-blue, 지출 "-" red-ink, 1,000 이상은 K, 1,000,000 이상은 M. 두 플랫폼 모두 날짜 바로 아래부터 있는 금액만 수입 → 지출 순으로 붙여 쌓는다(지출만 있는 날은 지출이 첫 줄, iOS `CustomCalendarView.amountLines`). 남는 줄은 아래에 빈 줄로 두어 칸 높이가 고르다.
 - **달 넘기기:** 좌우 밀기(웹 `touch-action: pan-y`, iOS `DragGesture`) 또는 화살표. 격자는 180ms 투명도 전환으로 바뀐다.
 
 ### Transaction Row
@@ -554,7 +559,7 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 
 ### Floating Buttons
 - **"내역 추가" (주 동작):** 56 원, pen-blue + on-accent, 연필 아이콘 24, `--shadow-2`.
-- **"영수증" (보조):** 48 원, paper-fresh + 1px rule + 먹 아이콘 22, `--shadow-2`. 사진 인식 데이터를 받는 중이면 오른쪽 위에 pen-blue 점(9)이 1.6초 주기로 깜빡인다(움직임 줄이기면 멈춤).
+- **"영수증" (보조):** 48 원, paper-fresh + 1px rule + 먹 아이콘 22, `--shadow-2`. 웹은 사진 인식(OCR) 데이터를 받는 동안 버튼 가장자리(1px rule 위)에 진행 고리를 그린다: pen-blue 2px 호(끝 둥글게)가 12시에서 시작해 받은 비율만큼 자라고(240ms), 비율을 모르면(0%) 4분의 1 호가 1.2초에 한 바퀴 돈다. 움직임 줄이기면 돌지 않는다. 받는 중에는 접근성 이름에 "(인식 데이터 내려받는 중)"이 붙고, 다 받으면 고리가 사라진다(`Fabs` `OcrProgressRing`). iOS 버튼에는 진행 표시가 없다.
 - **위치:** 오른쪽 아래, 오른쪽 16, 아래 14 + 안전 영역, 사이 12. 데스크톱/iPad는 오른쪽 패널 안 오른쪽 아래.
 
 ### Sheets
@@ -569,6 +574,7 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **날짜 알약:** 높이 40, 반경 8, paper-pressed, 16/500(iOS compact 날짜 선택기와 같은 모양).
 - **Switch:** 51×31 캡슐. 꺼짐 paper-pressed + 1.5px rule-strong 안쪽 테두리(paper 위 3:1 이상), 켜짐 pen-blue(또는 지정 색) 채움, 손잡이 25 paper-fresh. iOS는 `SwitchToggleStyle(tint: Theme.accent)`.
 - **Segmented control:** 트랙 paper-pressed, 반경 12, 안쪽 4. 칸 높이 40, 반경 8, body-strong. 채움형 = 선택 칸이 지정 색(수입/지출 종류색), 알약형 = 선택 칸이 paper-fresh + 1px rule, 높이 32, label.
+- **iOS 세그먼트 (`MCSegmentedPicker`):** 시스템 `.pickerStyle(.segmented)`는 어둡게에서 선택 칸이 차가운 회색이라 쓰지 않고 웹 알약형과 같은 모양으로 그린다: 트랙 paper-pressed(반경 12, 안쪽 3, 칸 사이 2), 칸 높이 38(트랙과 합쳐 눌림 44), 반경 8, `.label`(13/600). 선택 칸 = paper-fresh + 1pt rule + 먹 글자, 나머지 = ink-soft. 묶음 접근성 이름은 기존 Picker 제목, 선택 칸에 `.isSelected`. 쓰는 곳: iPad 패널 보기, 그래프 지출/수입, 설정 예산 기간 기준·카테고리 관리 종류·반복 내역 추가 종류.
 - **Category picker (입력 화면):** 원 48(iOS 50), 선택 안 됨 = 12% 틴트 + 색 아이콘, 선택 = 색 채움 + `readableOn` 아이콘 + 1.05배. 이름 caption(선택 600).
 - **Calculator pad:** 표시부 paper-fresh + 1px rule(값 amount-xl), 키 54 높이·반경 12·paper-pressed, 4열 간격 8. 지우기 red-ink, 연산자 ochre-ink 글자, "=" ochre-ink 채움, "입력 완료" pen-blue 채움(15/700).
 
@@ -588,7 +594,7 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **플랫폼 차이:** iOS는 메인·목록·그래프·검색·반복 모두 `MCEmptyState(systemImage:message:)`(메인은 같은 모양의 자체 뷰). 웹은 메인 선택한 날(`DayList`)에만 아이콘이 있고, 목록·그래프 시트의 빈 상태는 아이콘 없는 문구 한 줄(위아래 88px 여백)이다.
 
 ### Desktop / iPad Two-Column Panel
-- **Style:** paper-fresh + 1px rule, 반경 20, 그림자 없음, 넘침 잘라냄. 위 보기 전환: 웹은 paper-pressed 트랙(반경 12, 안쪽 3) 안 34 높이 칸(label), 선택 칸 paper-fresh + 1px rule. iOS는 시스템 `.pickerStyle(.segmented)`. 보기: "선택한 날 / 월 목록 / 그래프".
+- **Style:** paper-fresh + 1px rule, 반경 20, 그림자 없음, 넘침 잘라냄. 위 보기 전환: 웹은 paper-pressed 트랙(반경 12, 안쪽 3) 안 34 높이 칸(label), 선택 칸 paper-fresh + 1px rule. iOS는 같은 모양의 `MCSegmentedPicker`(칸 38, 눌림 44). 보기: "선택한 날 / 월 목록 / 그래프".
 - **Content:** 아래 여백 88~96(떠 있는 버튼 자리). 그래프가 패널 안에 있으면 도넛 틈 색이 paper-fresh.
 
 ### Icons
@@ -671,7 +677,10 @@ Pink는 강조색과 지출색이 같고(#C2255A), BlackPink는 강조만 분홍
 - **아이콘 선 굵기:** 계획 1.75 하나 → 화살표·연필 2, 연·월 팝업 화살표 2.5가 섞여 있다.
 - **주요 버튼 글자:** 계획 16/700 → 웹 16/700, iOS heading(17) + bold.
 - **iOS 입력 화면 메모 칸:** 계획 "paper-fresh + 1px rule" → 카드 안이라 paper 바탕 + 1pt rule.
-- **iPad 패널 보기 전환:** 웹은 직접 만든 paper-pressed 트랙, iOS는 시스템 세그먼트 피커.
+- **iPad 패널 보기 전환·세그먼트:** 두 플랫폼 모두 paper-pressed 알약형(iOS `MCSegmentedPicker`)이지만 칸 높이가 다르다: 웹 패널 34·알약형 32, iOS 38(눌림 44를 칸 안에서 채움). iOS는 시스템 세그먼트를 더 쓰지 않는다.
+- **분류 칩 꺼짐 고리 색:** 웹은 글자색(ink-soft) 고리, iOS는 분류 색 고리. 켜짐 점에 먹 18% 테두리를 두르는 것도 웹만.
+- **남은 예산 행·예산 문구:** 행 라벨이 웹 body(15/400), iOS `.label`(13/600).
+- **영수증 버튼 진행 표시:** 계획에 없던 표시. 웹만 OCR 데이터 진행 고리가 있다(전에 쓰던 깜빡이는 점을 대신함). iOS는 표시 없음.
 - **어두운 그림자:** 계획 "검정 40% + 1px night-rule 테두리" → 웹은 테두리를 `0 0 0 1px var(--rule)` 그림자 고리로 구현, 한 겹만. Pink(자두색)·BlackPink(검정 60%) 그림자는 계획에 없던 값.
 - **달 넘김:** 계획 "180ms 교차 페이드" → 웹은 새 격자만 투명도 0 → 1로 나타남(옛 격자는 즉시 사라짐), iOS는 `.transition(.opacity)` + `.state`.
 - **700 굵기:** 계획 "amount-xl·title·주요 버튼만" → 로그인 보조 버튼, 설정 대화상자 버튼, 초대 코드 표시에도 700이 남아 있다.
