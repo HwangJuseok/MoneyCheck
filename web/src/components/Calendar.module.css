@@ -82,6 +82,7 @@
 .day {
   flex-shrink: 0;
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
   width: 24px;
   height: 24px;
   display: flex;
@@ -125,6 +126,7 @@
 
 .amounts {
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
   display: flex;
   flex-direction: column;
   align-items: center;

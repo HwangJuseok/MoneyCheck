@@ -36,12 +36,48 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect(html).not.toContain('data-font')
   })
 
-  it('lists every style on the 글꼴 page without a separate preview block', () => {
+  it('lists every style on the 글꼴 page, handmade fonts first, without a separate preview block', () => {
     const html = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings', page: 'font' }} close={noop} />)
-    for (const name of ['시스템 폰트', '명조체', '둥근 고딕', '고정폭 폰트', '얇은 캡션', 'Pretendard', '주아', '개구', '고운돋움']) {
-      expect(html).toContain(`>${name}</span>`)
-    }
-    expect(html.split('role="radio"')).toHaveLength(10)
+    const names = [
+      '동글(기본)',
+      '뚱글',
+      '말랑',
+      '쓱싹',
+      '콩알',
+      '시스템 폰트',
+      '명조체',
+      '둥근 고딕',
+      '고정폭 폰트',
+      '얇은 캡션',
+      'Pretendard',
+      '주아',
+      '개구',
+      '고운돋움',
+    ]
+    const at = names.map((name) => html.indexOf(`>${name}</span>`))
+    for (const [i, index] of at.entries()) expect(index, names[i]).toBeGreaterThan(0)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(html.split('role="radio"')).toHaveLength(15)
     expect(html).not.toContain('꼬박꼬박')
+    // The default (동글, nothing saved) is the checked row.
+    expect(html).toMatch(/aria-checked="true"[^]*?>동글\(기본\)<\/span>/)
+    expect(html.split('aria-checked="true"')).toHaveLength(2)
+  })
+
+  it('draws a handmade font row with that font through data-font (no inline family, no download line)', () => {
+    const html = renderToStaticMarkup(<FontStylePreviewRow style="ttunggle" selected={false} onSelect={noop} />)
+    expect(html).toContain('data-font="ttunggle"')
+    expect(html).not.toContain('font-family:')
+    expect(html).toContain('>뚱글</span>')
+    expect(html).not.toContain('내려받')
+  })
+
+  it('opens 글꼴 for the former 숫자 글꼴 deep link and has no 숫자 글꼴 row in the hub', () => {
+    const page = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings', page: 'numberFont' }} close={noop} />)
+    expect(page).toContain('>뚱글</span>')
+    const hub = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings' }} close={noop} />)
+    expect(hub).toContain('글꼴')
+    expect(hub).toContain('동글(기본)')
+    expect(hub).not.toContain('숫자 글꼴')
   })
 })

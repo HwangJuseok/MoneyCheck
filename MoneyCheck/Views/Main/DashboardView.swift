@@ -201,18 +201,18 @@ public struct DashboardView: View {
         }
     }
 
-    /// 문장 속 금액. 숫자 글꼴에 "원"이 있으면 "원"까지 숫자 글꼴로 그린다(읽는 문장은 같음).
+    /// 문장 속 금액. 직접 만든 글꼴이면 "원"까지 숫자 글꼴로 그린다(읽는 문장은 같음).
     private func budgetAmountText(_ number: String) -> Text {
-        let unit = themeManager.numberFont.coversUnits ? "원" : ""
+        let unit = themeManager.fontStyle.usesHandmadeFont ? "원" : ""
         return Text(verbatim: number + unit).font(budgetNumberFont)
     }
 
-    /// 숫자 글꼴에 "원"이 없으면 문장 글꼴로 붙이는 "원"
+    /// 직접 만든 글꼴이 아니면 문장 글꼴로 붙이는 "원"
     private var budgetUnitOutside: String {
-        themeManager.numberFont.coversUnits ? "" : "원"
+        themeManager.fontStyle.usesHandmadeFont ? "" : "원"
     }
 
-    /// 문장 속 금액 숫자 글꼴 (설정의 숫자 글꼴)
+    /// 문장 속 금액 숫자 글꼴 (설정의 글꼴)
     private var budgetNumberFont: Font {
         themeManager.numberFont(.subhead, size: detached ? 15 : 17, weight: .semibold, dynamicTypeSize: dynamicTypeSize)
     }

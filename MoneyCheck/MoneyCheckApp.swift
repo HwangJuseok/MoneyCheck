@@ -28,6 +28,8 @@ struct MoneyCheckApp: App {
             )
             modelContainer = container
             let initialViewModel = BudgetViewModel(modelContext: container.mainContext)
+            // 글자 스타일 + 숫자 글꼴 → '글꼴' 하나로 (한 번만, ThemeManager를 만들기 전에)
+            initialViewModel.migrateMergedFontIfNeeded()
             let auth = AuthService()
             let sync = SyncService(viewModel: initialViewModel, auth: auth)
             initialViewModel.onLocalChange = { [weak sync] in
@@ -36,7 +38,7 @@ struct MoneyCheckApp: App {
             _viewModel = State(initialValue: initialViewModel)
             _authService = State(initialValue: auth)
             _syncService = State(initialValue: sync)
-            _themeManager = StateObject(wrappedValue: ThemeManager(theme: initialViewModel.theme, fontName: initialViewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue))
+            _themeManager = StateObject(wrappedValue: ThemeManager(theme: initialViewModel.theme, fontName: initialViewModel.userSettings?.fontName ?? AppFontStyle.defaultStyle.rawValue))
         } catch {
             fatalError("SwiftData 컨테이너를 생성할 수 없습니다: \(error)")
         }

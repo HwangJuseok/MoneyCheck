@@ -1,11 +1,10 @@
-// 테마 설정 / 글자 스타일 / 숫자 글꼴 / 캘린더 설정 (device-local prefs, applied immediately). 첫 화면 구성 is
+// 테마 설정 / 글꼴 / 캘린더 설정 (device-local prefs, applied immediately). 첫 화면 구성 is
 // SettingsHomeLayoutPage.tsx.
 
 import { useRef } from 'react'
 import { APP_THEMES, type AppTheme } from '../../domain'
 import { actions, useApp } from '../../data/appStore'
 import { fontLoader } from '../../data/fontLoader'
-import { NUMBER_FONT_LABELS, NUMBER_FONT_SAMPLE, NUMBER_FONTS } from '../../data/numberFont'
 import { FONT_STYLES, THEME_LABELS, type FontStyle } from '../../data/prefs'
 import { FontStylePreviewRow } from './FontStylePreviewRow'
 import { SettingsCheckRow, SettingsGroup, SettingsPageHeader } from './SettingsUI'
@@ -54,7 +53,7 @@ const FONT_LOAD_FAILED = '글꼴을 내려받지 못했어요. 인터넷 연결�
 
 export function SettingsFontPage({ onBack }: PageProps) {
   const fontStyle = useApp((s) => s.prefs.fontStyle)
-  // Latest tap wins: a font that finishes downloading after another style was picked is not applied.
+  // Latest tap wins: a font that finishes loading after another style was picked is not applied.
   const requested = useRef<FontStyle | null>(null)
 
   const select = (style: FontStyle) => {
@@ -63,7 +62,7 @@ export function SettingsFontPage({ onBack }: PageProps) {
       actions().setPref('fontStyle', style)
       return
     }
-    // Downloadable style: apply once its files are loaded, so the screen never sits on a half-ready font.
+    // Handmade / downloadable style: apply once its files are loaded, so the screen never sits on a half-ready font.
     fontLoader.load(style).then(
       () => {
         if (requested.current === style) actions().setPref('fontStyle', style)
@@ -79,44 +78,11 @@ export function SettingsFontPage({ onBack }: PageProps) {
       <SettingsPageHeader title="글꼴" onBack={onBack} />
       <SettingsGroup
         title="글꼴 선택"
-        footer="기기에 해당 글꼴이 없으면 비슷한 글꼴로 보여요. Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요."
+        footer="고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. 기기에 없는 글꼴은 비슷한 글꼴로 보이고, Pretendard·주아·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
       >
         <div role="radiogroup" aria-label="글꼴" style={{ display: 'contents' }}>
           {FONT_STYLES.map((f) => (
             <FontStylePreviewRow key={f} style={f} selected={fontStyle === f} onSelect={() => select(f)} />
-          ))}
-        </div>
-      </SettingsGroup>
-    </>
-  )
-}
-
-/**
- * 숫자 글꼴: each row shows the sample line in that numeral font (over the current 글자 스타일), radio rows with a
- * checkmark. Applied at once and kept on this device only (iOS NumberFontSettingsView).
- */
-export function SettingsNumberFontPage({ onBack }: PageProps) {
-  const numberFont = useApp((s) => s.prefs.numberFont)
-  return (
-    <>
-      <SettingsPageHeader title="숫자 글꼴" onBack={onBack} />
-      <SettingsGroup
-        title="글꼴 선택"
-        footer="금액과 날짜의 숫자, 그 바로 뒤의 원·년·월·일 같은 단위 글자에만 쓰여요. 숫자 글꼴에 없는 글자는 고른 글꼴로 보여요. 이 기기에만 저장돼요."
-      >
-        <div role="radiogroup" aria-label="숫자 글꼴" style={{ display: 'contents' }}>
-          {NUMBER_FONTS.map((f) => (
-            <SettingsCheckRow
-              key={f}
-              title={NUMBER_FONT_LABELS[f]}
-              subtitle={
-                <span className={styles.numberSample} data-num={f} aria-hidden="true">
-                  {NUMBER_FONT_SAMPLE}
-                </span>
-              }
-              selected={numberFont === f}
-              onSelect={() => actions().setPref('numberFont', f)}
-            />
           ))}
         </div>
       </SettingsGroup>

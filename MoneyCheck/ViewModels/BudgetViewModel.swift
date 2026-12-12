@@ -74,7 +74,9 @@ private struct BackupSettings: Codable {
     /// 상단 색상 (기기 설정). 이전 백업에는 없을 수 있어 Optional. 웹 백업도 같은 키·값을 쓴다.
     /// 모르는 값은 복원할 때 basic으로 되돌린다.
     var headerColor: String? = nil
-    /// 숫자 글꼴 (기기 설정, 웹과 같은 키·값). 모르는 값은 복원할 때 dongle로 되돌린다.
+    /// 옛 숫자 글꼴 (웹과 같은 키·값). 2026-12 글꼴 합치기 뒤로는 fontName 하나가 글자·숫자를 정하고,
+    /// 내보낼 때는 옛 클라이언트용으로 직접 만든 글꼴이면 그 키(dongle 등), 아니면 followText를 쓴다.
+    /// 복원할 때는 FontMerge.merge(fontName, numberFont)로 새 글꼴을 정한다.
     var numberFont: String? = nil
     /// 첫 화면 구성 (기기 설정, 웹과 같은 키·값). 이전 백업에는 없다. 모르거나 깨진 값은 처음 값으로 되돌린다.
     var homeLayout: String? = nil
@@ -312,6 +314,8 @@ public final class BudgetViewModel {
                 Theme.activeTheme = existingSettings.theme
             } else {
                 let defaultSettings = UserSettings(theme: .system)
+                // 새 설정의 글꼴은 동글. SwiftData 저장 속성의 기본값(시스템 폰트)은 바꾸지 않고 여기서 정한다.
+                defaultSettings.fontName = AppFontStyle.defaultStyle.rawValue
                 modelContext.insert(defaultSettings)
                 try modelContext.save()
                 self.userSettings = defaultSettings
@@ -1366,6 +1370,7 @@ public final class BudgetViewModel {
             settings.theme = theme
         } else {
             let settings = UserSettings(theme: theme)
+            settings.fontName = AppFontStyle.defaultStyle.rawValue
             modelContext.insert(settings)
             self.userSettings = settings
         }
@@ -1376,6 +1381,27 @@ public final class BudgetViewModel {
         } catch {
             print("Error updating theme: \(error)")
         }
+    }
+
+    /// 글꼴 합치기 1회 이전 (앱 시작 때, 첫 화면 전). 예전 '글자 스타일' + '숫자 글꼴'(UserDefaults numberFont)을
+    /// 새 '글꼴' 하나로 합친다(FontMerge.merge). 저장에 성공하면 fontMergedV1 표시를 남겨 다시 하지 않는다.
+    public func migrateMergedFontIfNeeded(defaults: UserDefaults = .standard) {
+        #if DEBUG
+        assert(Set(AppFontStyle.allCases.map(\.rawValue)) == FontMerge.knownNames, "FontMerge 이름 표가 AppFontStyle과 다릅니다")
+        #endif
+        guard let settings = userSettings,
+              let merged = FontMerge.migratedFontName(current: settings.fontName, defaults: defaults) else { return }
+        if settings.fontName != merged {
+            settings.fontName = merged
+            do {
+                try modelContext.save()
+            } catch {
+                print("Error migrating font setting: \(error)")
+                modelContext.rollback()
+                return
+            }
+        }
+        FontMerge.markMigrated(defaults)
     }
 
     public func saveUserSettings() {
@@ -1424,7 +1450,7 @@ public final class BudgetViewModel {
             },
             settings: userSettings.map {
                 BackupSettings(theme: $0.theme.rawValue, notificationsEnabled: $0.notificationsEnabled, notificationTime: $0.notificationTime, fontName: $0.fontName, calendarStartWeekday: $0.calendarStartWeekday, showYearlyTotal: $0.showYearlyTotal, headerColor: HeaderColor(storedValue: UserDefaults.standard.string(forKey: HeaderColor.storageKey)).rawValue,
-                                numberFont: NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey)).rawValue,
+                                numberFont: FontMerge.backupNumberFont(fontName: $0.fontName),
                                 homeLayout: HomeLayout(storedValue: UserDefaults.standard.string(forKey: HomeLayoutKeys.layout)).rawValue,
                                 homeBlockOrder: HomeBlock.encode(HomeBlock.parseOrder(UserDefaults.standard.string(forKey: HomeLayoutKeys.blockOrder)) ?? HomeBlock.defaultOrder),
                                 homeShowIncome: HomeLayoutBackup.readBool(HomeLayoutKeys.showIncome),
@@ -1475,7 +1501,7 @@ public final class BudgetViewModel {
             settings.theme = AppTheme(rawValue: backupSettings.theme) ?? .system
             settings.notificationsEnabled = backupSettings.notificationsEnabled
             settings.notificationTime = backupSettings.notificationTime
-            settings.fontName = backupSettings.fontName
+            settings.fontName = FontMerge.merge(fontName: backupSettings.fontName, numberFont: backupSettings.numberFont)
             settings.calendarStartWeekday = backupSettings.calendarStartWeekday
             settings.showYearlyTotal = backupSettings.showYearlyTotal
         }
@@ -1505,12 +1531,10 @@ public final class BudgetViewModel {
         return true
     }
 
-    /// 숫자 글꼴·첫 화면 구성(기기 설정)을 백업에서 되살립니다. 백업에 없는 항목은 지금 값을 그대로 둡니다.
+    /// 첫 화면 구성(기기 설정)을 백업에서 되살립니다. 백업에 없는 항목은 지금 값을 그대로 둡니다.
+    /// (숫자 글꼴은 글꼴로 합쳐져 restoreBackup에서 fontName과 함께 정한다.)
     private func restoreDeviceDisplaySettings(_ backup: BackupSettings) {
         let defaults = UserDefaults.standard
-        if let numberFont = backup.numberFont {
-            defaults.set(NumberFontChoice(storedValue: numberFont).rawValue, forKey: NumberFontChoice.storageKey)
-        }
         if let layout = backup.homeLayout {
             defaults.set(HomeLayout(storedValue: layout).rawValue, forKey: HomeLayoutKeys.layout)
         }

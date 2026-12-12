@@ -3,7 +3,6 @@ import {
   Bell,
   CalendarDays,
   CreditCard,
-  Hash,
   Info,
   Layers,
   LayoutDashboard,
@@ -18,8 +17,7 @@ import { won } from '../../domain'
 import { useApp } from '../../data/appStore'
 import { paymentsEnabled } from '../../data/payments'
 import { homeLayoutSummary } from '../../data/homeLayout'
-import { NUMBER_FONT_LABELS } from '../../data/numberFont'
-import { FONT_STYLE_LABELS, homeVisibility, THEME_LABELS } from '../../data/prefs'
+import { fontDisplayName, homeVisibility, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
@@ -46,7 +44,6 @@ interface SettingsHubProps {
 export function SettingsHub({ onOpen }: SettingsHubProps) {
   const theme = useApp((s) => s.prefs.theme)
   const fontStyle = useApp((s) => s.prefs.fontStyle)
-  const numberFont = useApp((s) => s.prefs.numberFont)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
   const prefs = useApp((s) => s.prefs)
   const categoryCount = useApp((s) => s.categories.filter((c) => !c.deleted).length)
@@ -60,13 +57,12 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
     <>
       <SettingsGroup title="일반">
         <SettingsRow icon={Palette} title="테마 설정" value={THEME_LABELS[theme]} onClick={() => onOpen('theme')} />
-        <SettingsRow icon={Type} title="글꼴" value={FONT_STYLE_LABELS[fontStyle]} onClick={() => onOpen('font')} />
-        <SettingsRow icon={Hash} title="숫자 글꼴" value={NUMBER_FONT_LABELS[numberFont]} onClick={() => onOpen('numberFont')} />
+        <SettingsRow icon={Type} title="글꼴" value={fontDisplayName(fontStyle)} onClick={() => onOpen('font')} />
       </SettingsGroup>
 
       <SettingsHeaderColorCard />
 
-      {/* 첫 화면 구성: under 테마·글자 스타일·숫자 글꼴·상단 색상, like iOS. Device-local, not synced. */}
+      {/* 첫 화면 구성: under 테마·글꼴·상단 색상, like iOS. Device-local, not synced. */}
       <SettingsGroup label="첫 화면 구성">
         <SettingsRow
           icon={LayoutDashboard}

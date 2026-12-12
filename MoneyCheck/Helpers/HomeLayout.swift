@@ -266,7 +266,7 @@ struct HomeLayoutPrefs: DynamicProperty {
     }
 }
 
-/// 백업에서 첫 화면 구성·숫자 글꼴을 쓰고 읽는 도우미 (UserDefaults)
+/// 백업에서 첫 화면 구성을 쓰고 읽는 도우미 (UserDefaults)
 nonisolated enum HomeLayoutBackup {
     static func readBool(_ key: String) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? true

@@ -4,28 +4,15 @@ import Combine
 
 public final class ThemeManager: ObservableObject {
     @Published public private(set) var theme: AppTheme
+    /// '글꼴' (UserSettings.fontName). 글자와 숫자를 모두 정한다 (2026-12 글꼴 합치기).
     @Published public private(set) var fontName: String
-    /// 숫자 글꼴 (기기 설정 @AppStorage(NumberFontChoice.storageKey)). 설정 화면이나 백업 복원이
-    /// UserDefaults 값을 바꾸면 따라 바뀌어 숫자를 그리는 모든 화면이 다시 그려진다.
-    @Published public private(set) var numberFont: NumberFontChoice
-    private var defaultsObserver: AnyCancellable?
 
-    public init(theme: AppTheme = .system, fontName: String = AppFontStyle.system.rawValue) {
+    public init(theme: AppTheme = .system, fontName: String = AppFontStyle.defaultStyle.rawValue) {
         self.theme = theme
         self.fontName = fontName
-        self.numberFont = NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey))
         Theme.activeTheme = theme
-        BundledNumberFonts.registerAll()
+        BundledHandmadeFonts.registerAll()
         prepareDownloadedFont()
-        defaultsObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                let stored = NumberFontChoice(storedValue: UserDefaults.standard.string(forKey: NumberFontChoice.storageKey))
-                if stored != self.numberFont {
-                    self.numberFont = stored
-                }
-            }
     }
 
     public func apply(theme: AppTheme) {
@@ -52,6 +39,14 @@ public final class ThemeManager: ObservableObject {
 }
 
 public enum AppFontStyle: String, CaseIterable, Identifiable {
+    // 직접 만든 글꼴 5종 (앱에 포함, Fonts/MoneyCheck*-Regular|Bold.ttf). 글자·숫자 모두 이 글꼴로 그린다.
+    // rawValue는 웹 FONT_STYLE_LABELS와 같고, 웹·백업 키(dongle 등)는 FontMerge.handmade.
+    // 목록 순서 = 선언 순서(allCases): 직접 만든 글꼴 먼저.
+    case dongle = "동글"
+    case ttunggle = "뚱글"
+    case malang = "말랑"
+    case sseukssak = "쓱싹"
+    case kongal = "콩알"
     case system = "시스템 폰트"
     case serif = "명조체"
     case rounded = "둥근 고딕"
@@ -63,6 +58,9 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case jua = "주아"
     case gaegu = "개구"
     case gowunDodum = "고운돋움"
+
+    /// 새 설치·예전 기본값 사용자의 글꼴 (SwiftData 기본값은 그대로 두고 코드에서 정한다)
+    public static let defaultStyle: AppFontStyle = .dongle
 
     public var id: String { rawValue }
 
@@ -76,7 +74,10 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     public var family: String? {
         switch self {
         case .system: return nil
-        case .serif: return "Georgia"
+        // Georgia에는 한글이 없어 한글이 고딕으로 섞여 보였다. iOS에는 기본 설치된 한글 명조가 없어서
+        // 시스템 세리프(New York, systemDesign .serif)를 쓴다(한글은 시스템이 Apple SD Gothic Neo로 이어 그림).
+        case .serif: return nil
+        case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return nil
         case .rounded: return "Avenir Next"
         case .monospaced: return "Menlo"
         case .caption: return "Helvetica Neue"
@@ -85,6 +86,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     }
 
     /// 기기에 실제로 있는 글꼴만 (없으면 nil). 내려받는 스타일은 받아서 등록을 마쳤을 때만.
+    /// 직접 만든 글꼴은 패밀리가 아니라 PostScript 이름으로 고른다(handmadePostScriptName).
     var registeredFamily: String? {
         if downloadSpec != nil { return FontDownloadManager.registeredFamilies[self] }
         guard let family, UIFont.familyNames.contains(family) else { return nil }
@@ -95,6 +97,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     var systemDesign: Font.Design {
         switch self {
         case .system, .caption, .pretendard, .jua, .gaegu, .gowunDodum: return .default
+        case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return .default
         case .serif: return .serif
         case .rounded: return .rounded
         case .monospaced: return .monospaced
@@ -187,6 +190,6 @@ public enum Theme {
 
 public extension BudgetViewModel {
     var appFont: Font {
-        AppFontStyle(rawValue: userSettings?.fontName ?? AppFontStyle.system.rawValue)?.font ?? AppFontStyle.system.font
+        AppFontStyle(storedValue: userSettings?.fontName).font
     }
 }

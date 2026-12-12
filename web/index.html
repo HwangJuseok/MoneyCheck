@@ -15,11 +15,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MoneyCheck" />
     <!--
-      저장된 기기 설정으로 첫 화면 전에 정합니다 (src/data/statusBar.ts, src/data/numberFont.ts와 같은 규칙,
+      저장된 기기 설정으로 첫 화면 전에 정합니다 (src/data/statusBar.ts, src/data/prefs.ts와 같은 규칙,
       src/data/statusBar.test.ts가 이 스크립트를 직접 돌려 확인).
       1) 홈 화면 앱 상태 표시줄: 밝은 상단 판(기본·하늘, 밝은 화면)은 'default'(검은 글자), 나머지는
          'black-translucent'(판이 상태 표시줄 밑까지, 흰 글자). 흰 판 위 흰 시계 글자가 안 보이는 문제를 막습니다.
-      2) 숫자 글꼴: <html data-num>을 미리 넣고, 고른 앱 숫자 글꼴(보통·굵게 WOFF, 각 8KB 안팎)만 미리 받습니다.
+      2) 글꼴: mc.font(없으면 옛 mc.fontStyle + mc.numberFont를 합친 값, prefs.ts mergeFontPrefs)로 <html data-font>를
+         미리 넣고, 직접 만든 글꼴(동글·뚱글·말랑·쓱싹·콩알)이면 그 글꼴의 보통·굵게 WOFF2만 미리 받습니다.
     -->
     <script>
       ;(function () {
@@ -37,23 +38,37 @@
           var meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
           if (meta) meta.setAttribute('content', lightPanel ? 'default' : 'black-translucent')
 
-          var num = store.getItem('mc.numberFont')
-          if (['dongle', 'kongal', 'malang', 'sseukssak', 'futura', 'followText'].indexOf(num) < 0) num = 'dongle'
-          document.documentElement.setAttribute('data-num', num)
-          var files = { dongle: 'Dongle', kongal: 'Kongal', malang: 'Malang', sseukssak: 'Sseukssak' }
-          if (files[num]) {
+          var handmade = { dongle: 'Dongle', ttunggle: 'Ttunggle', malang: 'Malang', sseukssak: 'Sseukssak', kongal: 'Kongal' }
+          var styles = ['system', 'serif', 'rounded', 'monospace', 'light', 'pretendard', 'jua', 'gaegu', 'gowundodum']
+          var known = function (v) {
+            return Object.prototype.hasOwnProperty.call(handmade, v) || styles.indexOf(v) >= 0
+          }
+          var font = store.getItem('mc.font')
+          if (font == null) {
+            var oldStyle = store.getItem('mc.fontStyle')
+            var oldNum = store.getItem('mc.numberFont')
+            if (known(oldStyle) && oldStyle !== 'system') font = oldStyle
+            else if (Object.prototype.hasOwnProperty.call(handmade, oldNum)) font = oldNum
+            else if (oldNum === 'futura' || oldNum === 'followText') font = 'system'
+            else font = 'dongle'
+          } else if (!known(font)) {
+            font = 'dongle'
+          }
+          document.documentElement.setAttribute('data-font', font)
+          if (Object.prototype.hasOwnProperty.call(handmade, font)) {
             ;['Regular', 'Bold'].forEach(function (weight) {
               var link = document.createElement('link')
               link.rel = 'preload'
               link.as = 'font'
-              link.type = 'font/woff'
+              link.type = 'font/woff2'
               link.crossOrigin = 'anonymous'
-              link.href = '/fonts/numerals/MoneyCheck' + files[num] + '-' + weight + '.woff'
+              link.href = '/fonts/handmade/MoneyCheck' + handmade[font] + '-' + weight + '.woff2'
               document.head.appendChild(link)
             })
           }
         } catch (e) {
           /* 기본값(black-translucent, 동글)으로 시작 */
+          document.documentElement.setAttribute('data-font', 'dongle')
         }
       })()
     </script>

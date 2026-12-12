@@ -1,4 +1,5 @@
-/* A number run inside mixed text: the 숫자 글꼴 in front of the 글자 스타일 (styles/themes.css --font-amount). */
+/* A number run inside mixed text: the number stack (styles/themes.css --font-amount, the 글꼴 itself) with tabular digits. */
 .num {
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
 }

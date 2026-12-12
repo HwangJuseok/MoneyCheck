@@ -33,7 +33,8 @@ extension AppFontStyle {
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
                                         familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
-        case .system, .serif, .rounded, .monospaced, .caption:
+        case .system, .serif, .rounded, .monospaced, .caption,
+             .dongle, .ttunggle, .malang, .sseukssak, .kongal:
             return nil
         }
     }

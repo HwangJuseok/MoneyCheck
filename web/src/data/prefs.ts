@@ -16,16 +16,43 @@ import {
   type HomePreset,
   type HomeVisibility,
 } from './homeLayout'
-import { DEFAULT_NUMBER_FONT, parseNumberFont, type NumberFont } from './numberFont'
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
-export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light', 'pretendard', 'jua', 'gaegu', 'gowundodum'] as const
+/**
+ * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). The five handmade MoneyCheck fonts come first
+ * (동글 is the default), then the system styles and the four downloadable free fonts.
+ */
+export const HANDMADE_FONT_STYLES = ['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'] as const
+export type HandmadeFontStyle = (typeof HANDMADE_FONT_STYLES)[number]
+
+export const FONT_STYLES = [
+  ...HANDMADE_FONT_STYLES,
+  'system',
+  'serif',
+  'rounded',
+  'monospace',
+  'light',
+  'pretendard',
+  'jua',
+  'gaegu',
+  'gowundodum',
+] as const
 export type FontStyle = (typeof FONT_STYLES)[number]
+
+export const DEFAULT_FONT_STYLE: FontStyle = 'dongle'
+
+export function isHandmadeFontStyle(style: string | null | undefined): style is HandmadeFontStyle {
+  return (HANDMADE_FONT_STYLES as readonly string[]).includes(style ?? '')
+}
+
+export function isFontStyle(value: string | null | undefined): value is FontStyle {
+  return (FONT_STYLES as readonly string[]).includes(value ?? '')
+}
 
 /**
  * Styles whose font files are downloaded from our own /fonts/ the first time they are used
- * (data/fontLoader.ts). Nothing is fetched for the other styles. Older clients that do not know these
- * values read them as 'system' (parseFontStyle).
+ * (data/fontLoader.ts). Nothing is fetched for the system styles. The handmade fonts are declared in
+ * styles/handmadeFonts.css instead (fetched by the browser when used, preloaded by index.html).
  */
 export const DOWNLOADABLE_FONT_STYLES = ['pretendard', 'jua', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
 export type DownloadableFontStyle = (typeof DOWNLOADABLE_FONT_STYLES)[number]
@@ -34,8 +61,16 @@ export function isDownloadableFontStyle(style: string): style is DownloadableFon
   return (DOWNLOADABLE_FONT_STYLES as readonly string[]).includes(style)
 }
 
-/** Korean labels (iOS AppFontStyle rawValues), in the same order as FONT_STYLES. */
+/**
+ * Korean labels (iOS AppFontStyle rawValues, also the fontName of an iOS backup), in the same order as FONT_STYLES.
+ * The settings screens show the default with "(기본)" (fontDisplayName).
+ */
 export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
+  dongle: '동글',
+  ttunggle: '뚱글',
+  malang: '말랑',
+  sseukssak: '쓱싹',
+  kongal: '콩알',
   system: '시스템 폰트',
   serif: '명조체',
   rounded: '둥근 고딕',
@@ -47,9 +82,39 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   gowundodum: '고운돋움',
 }
 
-/** Stored value → font style. Unknown / missing values (e.g. a style from a newer client) become 'system'. */
+/** Name on the settings rows: the label, with "(기본)" for the default (동글(기본), as the former 숫자 글꼴 row). */
+export function fontDisplayName(style: FontStyle): string {
+  return style === DEFAULT_FONT_STYLE ? `${FONT_STYLE_LABELS[style]}(기본)` : FONT_STYLE_LABELS[style]
+}
+
+/** Stored value → font style. Unknown / missing values (e.g. a style from a newer client) become the default 동글. */
 export function parseFontStyle(value: string | null | undefined): FontStyle {
-  return (FONT_STYLES as readonly string[]).includes(value ?? '') ? (value as FontStyle) : 'system'
+  return isFontStyle(value) ? value : DEFAULT_FONT_STYLE
+}
+
+/**
+ * The former two settings (글자 스타일 + 숫자 글꼴) → the one 글꼴 (docs/font-merge-plan.md "merge"; iOS does the same):
+ * 1. a handmade style → that style
+ * 2. any other known style except 시스템 폰트 → that style
+ * 3. 시스템 폰트 (or missing / unknown): a handmade numeral font (동글·콩알·말랑·쓱싹) → that font; Futura or
+ *    글꼴 따라가기 → 시스템 폰트; missing / unknown → 동글.
+ * So the old default (시스템 글자 + 동글 숫자) becomes 동글, and so does a new install. index.html repeats this.
+ */
+export function mergeFontPrefs(fontStyle: string | null | undefined, numberFont: string | null | undefined): FontStyle {
+  if (isFontStyle(fontStyle) && fontStyle !== 'system') return fontStyle
+  if (isHandmadeFontStyle(numberFont)) return numberFont
+  if (numberFont === 'futura' || numberFont === 'followText') return 'system'
+  return DEFAULT_FONT_STYLE
+}
+
+/** Keys of the two former settings: read (never written or removed) while mc.font is missing. */
+export const LEGACY_FONT_KEYS = { fontStyle: 'mc.fontStyle', numberFont: 'mc.numberFont' } as const
+
+/** Saved 글꼴: mc.font, or the merge of the two former keys when it was never saved. */
+export function loadFontStyle(storage: KeyValueStorage): FontStyle {
+  const saved = storage.getItem(PREF_KEYS.fontStyle)
+  if (saved != null) return parseFontStyle(saved)
+  return mergeFontPrefs(storage.getItem(LEGACY_FONT_KEYS.fontStyle), storage.getItem(LEGACY_FONT_KEYS.numberFont))
 }
 
 export const THEME_LABELS: Record<AppTheme, string> = {
@@ -62,6 +127,7 @@ export const THEME_LABELS: Record<AppTheme, string> = {
 
 export interface Prefs {
   theme: AppTheme
+  /** 글꼴 (letters and numbers), stored under mc.font. */
   fontStyle: FontStyle
   /** 1 = Sunday, 2 = Monday */
   calendarStartWeekday: 1 | 2
@@ -82,14 +148,12 @@ export interface Prefs {
   homeLastPreset: HomePreset | null
   /** 상단 색상: month summary panel colors, independent of the theme (data/headerColors.ts). */
   headerColor: HeaderColor
-  /** 숫자 글꼴 (data/numberFont.ts), device-local like iOS. */
-  numberFont: NumberFont
   lastPaymentSourceID: string | null
 }
 
 export const DEFAULT_PREFS: Prefs = {
   theme: 'System',
-  fontStyle: 'system',
+  fontStyle: DEFAULT_FONT_STYLE,
   calendarStartWeekday: 1,
   showYearlyTotal: true,
   homeLayout: DEFAULT_HOME_LAYOUT,
@@ -103,13 +167,13 @@ export const DEFAULT_PREFS: Prefs = {
   homeShowSpendCircles: true,
   homeLastPreset: null,
   headerColor: DEFAULT_HEADER_COLOR,
-  numberFont: DEFAULT_NUMBER_FONT,
   lastPaymentSourceID: null,
 }
 
 export const PREF_KEYS = {
   theme: 'mc.theme',
-  fontStyle: 'mc.fontStyle',
+  /** 글꼴 (letters and numbers). The former mc.fontStyle / mc.numberFont are only read (LEGACY_FONT_KEYS). */
+  fontStyle: 'mc.font',
   calendarStartWeekday: 'mc.calendarStartWeekday',
   showYearlyTotal: 'mc.showYearlyTotal',
   homeLayout: 'mc.homeLayout',
@@ -123,7 +187,6 @@ export const PREF_KEYS = {
   homeShowSpendCircles: 'mc.homeShowSpendCircles',
   homeLastPreset: 'mc.homeLastPreset',
   headerColor: 'mc.headerColor',
-  numberFont: 'mc.numberFont',
   lastPaymentSourceID: 'mc.lastPaymentSourceID',
 } as const satisfies Record<keyof Prefs, string>
 
@@ -131,25 +194,31 @@ export const HIDDEN_KEYS_STORAGE_KEY = 'mc.hiddenPaymentSourceKeys'
 /** Selected group tab: "all" or a lowercase group uuid (docs/GROUPS_PLAN.md §1). */
 export const SELECTED_GROUP_KEY_STORAGE_KEY = 'mc.selectedGroupKey'
 
-/** iOS AppFontStyle rawValue (from a backup file) → web font style. */
-export function fontStyleFromIOS(rawValue: string): FontStyle {
+/** iOS AppFontStyle rawValue (from a backup file) → web font style; null for an unknown name. */
+export function fontStyleFromIOS(rawValue: string): FontStyle | null {
   const entry = (Object.entries(FONT_STYLE_LABELS) as [FontStyle, string][]).find(([, label]) => label === rawValue)
-  return entry ? entry[0] : 'system'
+  return entry ? entry[0] : null
+}
+
+/**
+ * 글꼴 from an iOS backup: merge(fontName, numberFont). Older iOS files carry the former 글자 스타일 name and 숫자 글꼴
+ * key; newer ones carry the new name ("동글" …) and, for older clients, the handmade key or followText.
+ */
+export function fontStyleFromBackup(fontName: string, numberFont: string | undefined): FontStyle {
+  return mergeFontPrefs(fontStyleFromIOS(fontName), numberFont)
 }
 
 export function loadPrefs(storage: KeyValueStorage): Prefs {
   const theme = storage.getItem(PREF_KEYS.theme)
-  const font = storage.getItem(PREF_KEYS.fontStyle)
   const weekday = storage.getItem(PREF_KEYS.calendarStartWeekday)
   const yearly = storage.getItem(PREF_KEYS.showYearlyTotal)
   const last = storage.getItem(PREF_KEYS.lastPaymentSourceID)
   const header = storage.getItem(PREF_KEYS.headerColor)
-  const numberFont = storage.getItem(PREF_KEYS.numberFont)
   // Switches are on unless stored as 'false' (all on by default, like iOS @AppStorage).
   const flag = (key: keyof typeof PREF_KEYS) => storage.getItem(PREF_KEYS[key]) !== 'false'
   return {
     theme: (APP_THEMES as readonly string[]).includes(theme ?? '') ? (theme as AppTheme) : DEFAULT_PREFS.theme,
-    fontStyle: parseFontStyle(font),
+    fontStyle: loadFontStyle(storage),
     calendarStartWeekday: weekday === '2' ? 2 : 1,
     showYearlyTotal: yearly == null ? DEFAULT_PREFS.showYearlyTotal : yearly === 'true',
     homeLayout: parseHomeLayout(storage.getItem(PREF_KEYS.homeLayout)),
@@ -163,7 +232,6 @@ export function loadPrefs(storage: KeyValueStorage): Prefs {
     homeShowSpendCircles: flag('homeShowSpendCircles'),
     homeLastPreset: parseHomePreset(storage.getItem(PREF_KEYS.homeLastPreset)),
     headerColor: parseHeaderColor(header),
-    numberFont: parseNumberFont(numberFont),
     lastPaymentSourceID: last ? last.toLowerCase() : null,
   }
 }

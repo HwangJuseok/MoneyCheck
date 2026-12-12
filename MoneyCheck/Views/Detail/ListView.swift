@@ -289,7 +289,7 @@ public struct TransactionListRow: View {
 
     private var amountColumn: some View {
         VStack(alignment: .trailing, spacing: MCSpace.xxs) {
-            // 숫자는 숫자 글꼴(시스템 폰트 스타일이면 Futura), "원"은 한글 글꼴
+            // 숫자는 숫자 글꼴(고른 글꼴, 직접 만든 글꼴이 아니면 고정폭 숫자)
             MCNumberedText(amountText, role: .bodyStrong, numberSize: 16)
                 .foregroundStyle(transaction.type.color)
                 .lineLimit(1)

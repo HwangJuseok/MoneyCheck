@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { WEB_FONTS } from './fontLoader'
 import { fontPreviewFamily, PREVIEW_FONTS, previewText } from './fontPreview'
 import { SETTINGS_PAGE_TITLES } from '../screens/settings/settingsUtil'
-import { NUMBER_FONT_LABELS } from './numberFont'
 import { DOWNLOADABLE_FONT_STYLES, FONT_STYLE_LABELS, FONT_STYLES } from './prefs'
 
 const web = new URL('../../', import.meta.url)
@@ -119,11 +118,12 @@ describe('글꼴 previews (data/fontPreview.ts)', () => {
 
   it('calls the page 글꼴 (formerly 글자 스타일) and has no separate preview block above the rows', () => {
     expect(SETTINGS_PAGE_TITLES.font).toBe('글꼴')
-    expect(NUMBER_FONT_LABELS.followText).toBe('글꼴 따라가기')
+    expect(SETTINGS_PAGE_TITLES).not.toHaveProperty('numberFont')
     const page = readWeb('src/screens/settings/SettingsGeneralPages.tsx')
     expect(page).toContain('<SettingsPageHeader title="글꼴"')
     expect(page).not.toContain('꼬박꼬박')
     expect(readWeb('src/screens/settings/Settings.module.css')).not.toContain('.previewSentence')
     expect(readWeb('src/screens/settings/SettingsHub.tsx')).toContain('title="글꼴"')
+    expect(readWeb('src/screens/settings/SettingsHub.tsx')).not.toContain('숫자 글꼴')
   })
 })

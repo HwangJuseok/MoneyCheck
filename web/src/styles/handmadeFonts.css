@@ -1,0 +1,87 @@
+/* 직접 만든 글꼴 (data/fontLoader.ts handmadeFontFiles): 동글, 뚱글, 말랑, 쓱싹, 콩알, made for this app (SIL OFL 1.1,
+   public/fonts/handmade/OFL.txt; built by tools/numeral-fonts). Each covers ASCII, the app's symbols, Hangul
+   compatibility jamo and all 11,172 Hangul syllables, with tabular digits, so there is no unicode-range: any other
+   character falls through to the rest of the stack in styles/themes.css.
+   A face is fetched only when the page uses it (the saved font, preloaded by index.html, and the 글꼴 rows when that
+   settings page is open). A missing file only leaves the fallback stack.
+   Weights: Regular 400, Bold 700 (600 and up pick Bold, as on iOS). */
+
+@font-face {
+  font-family: 'MoneyCheck Dongle';
+  src: url('/fonts/handmade/MoneyCheckDongle-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Dongle';
+  src: url('/fonts/handmade/MoneyCheckDongle-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Ttunggle';
+  src: url('/fonts/handmade/MoneyCheckTtunggle-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Ttunggle';
+  src: url('/fonts/handmade/MoneyCheckTtunggle-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Malang';
+  src: url('/fonts/handmade/MoneyCheckMalang-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Malang';
+  src: url('/fonts/handmade/MoneyCheckMalang-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Sseukssak';
+  src: url('/fonts/handmade/MoneyCheckSseukssak-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Sseukssak';
+  src: url('/fonts/handmade/MoneyCheckSseukssak-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Kongal';
+  src: url('/fonts/handmade/MoneyCheckKongal-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MoneyCheck Kongal';
+  src: url('/fonts/handmade/MoneyCheckKongal-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

@@ -29,6 +29,7 @@ interface MockFace extends LoadableFace {
 function mockEnvironment(options: { fail?: (source: string) => boolean } = {}) {
   const created: MockFace[] = []
   const added: MockFace[] = []
+  const declared: string[] = []
   let resolveAll: (() => void) | null = null
   const gate = new Promise<void>((resolve) => {
     resolveAll = resolve
@@ -49,8 +50,13 @@ function mockEnvironment(options: { fail?: (source: string) => boolean } = {}) {
       return face
     },
     addFace: (face) => void added.push(face as MockFace),
+    loadDeclared: async (font) => {
+      declared.push(font)
+      await gate
+      if (options.fail?.(font)) throw new Error('missing')
+    },
   }
-  return { env, created, added, release: () => resolveAll?.() }
+  return { env, created, added, declared, release: () => resolveAll?.() }
 }
 
 afterEach(() => {
@@ -58,21 +64,25 @@ afterEach(() => {
 })
 
 describe('font style prefs', () => {
-  it('keeps the existing stored values and adds the four downloadable styles', () => {
-    expect(FONT_STYLES.slice(0, 5)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
+  it('lists the handmade fonts first, then the former 글자 스타일 values and the four downloadable styles', () => {
+    expect(FONT_STYLES.slice(0, 5)).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
+    expect(FONT_STYLES.slice(5, 10)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
     expect(DOWNLOADABLE_FONT_STYLES).toEqual(['pretendard', 'jua', 'gaegu', 'gowundodum'])
     expect(DOWNLOADABLE_FONT_STYLES.every((s) => (FONT_STYLES as readonly string[]).includes(s))).toBe(true)
     expect(FONT_STYLE_LABELS).toMatchObject({ pretendard: 'Pretendard', jua: '주아', gaegu: '개구', gowundodum: '고운돋움' })
   })
 
-  it('parses stored values and falls back to the system font for unknown ones', () => {
+  it('parses stored values and falls back to the default 동글 for unknown ones', () => {
     expect(parseFontStyle('jua')).toBe('jua')
     expect(parseFontStyle('serif')).toBe('serif')
-    expect(parseFontStyle('comic-sans')).toBe('system')
-    expect(parseFontStyle('')).toBe('system')
-    expect(parseFontStyle(null)).toBe('system')
+    expect(parseFontStyle('ttunggle')).toBe('ttunggle')
+    expect(parseFontStyle('comic-sans')).toBe('dongle')
+    expect(parseFontStyle('')).toBe('dongle')
+    expect(parseFontStyle(null)).toBe('dongle')
+    expect(loadPrefs(memoryStorage({ 'mc.font': 'gowundodum' })).fontStyle).toBe('gowundodum')
+    expect(loadPrefs(memoryStorage({ 'mc.font': 'some-future-font' })).fontStyle).toBe('dongle')
+    // the former key alone still works (merge, data/prefs.ts)
     expect(loadPrefs(memoryStorage({ 'mc.fontStyle': 'gowundodum' })).fontStyle).toBe('gowundodum')
-    expect(loadPrefs(memoryStorage({ 'mc.fontStyle': 'some-future-font' })).fontStyle).toBe('system')
   })
 
   it('maps iOS AppFontStyle rawValues, including the new ones', () => {
@@ -80,7 +90,10 @@ describe('font style prefs', () => {
     expect(fontStyleFromIOS('Pretendard')).toBe('pretendard')
     expect(fontStyleFromIOS('개구')).toBe('gaegu')
     expect(fontStyleFromIOS('고운돋움')).toBe('gowundodum')
-    expect(fontStyleFromIOS('없는 글꼴')).toBe('system')
+    expect(fontStyleFromIOS('동글')).toBe('dongle')
+    expect(fontStyleFromIOS('뚱글')).toBe('ttunggle')
+    expect(fontStyleFromIOS('콩알')).toBe('kongal')
+    expect(fontStyleFromIOS('없는 글꼴')).toBeNull()
   })
 
   it('knows which styles are downloadable', () => {
@@ -100,7 +113,7 @@ describe('font style prefs', () => {
 })
 
 describe('createFontLoader', () => {
-  it('fetches nothing for built-in styles', async () => {
+  it('fetches nothing for system styles', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { env, created } = mockEnvironment()
     const getEnv = vi.fn(() => env)
@@ -159,6 +172,29 @@ describe('createFontLoader', () => {
     expect(loader.status('pretendard')).toBe('loaded')
     expect(created).toHaveLength(4)
     expect(added.map((f) => f.weight)).toEqual(['400', '700'])
+  })
+
+  it('loads both weights of a handmade font through document.fonts (declared in CSS), adding no faces', async () => {
+    const { env, created, added, declared, release } = mockEnvironment()
+    const loader = createFontLoader(() => env)
+    const pending = loader.load('ttunggle')
+    expect(loader.status('ttunggle')).toBe('loading')
+    release()
+    await pending
+    expect(declared).toEqual(["400 16px 'MoneyCheck Ttunggle'", "700 16px 'MoneyCheck Ttunggle'"])
+    expect(created).toHaveLength(0)
+    expect(added).toHaveLength(0)
+    expect(loader.status('ttunggle')).toBe('loaded')
+    await loader.load('ttunggle')
+    expect(declared).toHaveLength(2)
+  })
+
+  it('reports an error for a handmade font whose file is missing, so it is not applied', async () => {
+    const { env, release } = mockEnvironment({ fail: (font) => font.startsWith('700') })
+    release()
+    const loader = createFontLoader(() => env)
+    await expect(loader.load('kongal')).rejects.toThrow('missing')
+    expect(loader.status('kongal')).toBe('error')
   })
 
   it('fails cleanly when the FontFace API is missing', async () => {

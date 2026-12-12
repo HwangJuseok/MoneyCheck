@@ -1,7 +1,9 @@
 // 글꼴 previews: every row of the font list shows the font's own name drawn in that font, so each one can be seen
 // before it is picked (iOS FontStylePreview).
 //
-// Built-in styles use fonts already on the device, so their rows just set data-font (styles/themes.css). The four
+// System styles use fonts already on the device, so their rows just set data-font (styles/themes.css). So do the
+// five handmade fonts: their rows draw the name with the full font (styles/handmadeFonts.css, ~70–100 KB WOFF2
+// each), which the browser fetches only when the 글꼴 page shows those rows. The four
 // downloadable styles (Pretendard, 주아, 개구, 고운돋움) fetch their full files only on first pick
 // (data/fontLoader.ts), so each ships a tiny subset holding only the glyphs of its own row name (~1.5 KB WOFF2,
 // public/fonts/preview, built by tools/preview-fonts/build_previews.py). styles/fontPreviews.css declares them; a
@@ -42,8 +44,8 @@ export function previewText(style: FontStyle): string {
 }
 
 /**
- * CSS font-family for a style's preview name, or undefined for built-in styles, whose elements use var(--font)
- * under data-font. Downloadable styles: the full font if it is loaded, else the preview subset, else the same
+ * CSS font-family for a style's preview name, or undefined for system and handmade styles, whose elements use
+ * var(--font) under data-font. Downloadable styles: the full font if it is loaded, else the preview subset, else the same
  * system stack the style falls back to while downloading.
  */
 export function fontPreviewFamily(style: FontStyle): string | undefined {

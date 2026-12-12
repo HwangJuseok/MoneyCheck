@@ -61,6 +61,7 @@
 .title {
   display: inline-flex;
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
   align-items: center;
   gap: 3px;
   flex-shrink: 0;

@@ -33,13 +33,18 @@ enum FontStylePreview {
         case .gaegu: return "MC Preview Gaegu"
         case .gowunDodum: return "MC Preview Gowun Dodum"
         case .system, .serif, .rounded, .monospaced, .caption: return nil
+        case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return nil
         }
     }
 
     /// 행 이름을 그 스타일로 그리는 글꼴(크기는 호출하는 쪽이 Dynamic Type에 맞춰 준다).
-    /// 기기 글꼴이 있거나 이미 받아 둔 스타일은 그 글꼴, 아직 받지 않은 스타일은 미리보기 글꼴
-    /// (없는 글자는 시스템 글꼴로 이어 그림), 글꼴이 없으면 시스템 글꼴의 비슷한 모양. "얇은 캡션"만 가늘게.
+    /// 직접 만든 글꼴은 앱에 든 그 글꼴(보통), 기기 글꼴이 있거나 이미 받아 둔 스타일은 그 글꼴,
+    /// 아직 받지 않은 스타일은 미리보기 글꼴(없는 글자는 시스템 글꼴로 이어 그림),
+    /// 글꼴이 없으면 시스템 글꼴의 비슷한 모양. "얇은 캡션"만 가늘게.
     static func nameFont(for style: AppFontStyle, size: CGFloat) -> Font {
+        if let postScriptName = style.handmadePostScriptName(bold: false) {
+            return .custom(postScriptName, fixedSize: size)
+        }
         let weight: Font.Weight = style == .caption ? .light : .regular
         if let family = style.registeredFamily {
             return .custom(family, fixedSize: size).weight(weight)
@@ -53,7 +58,7 @@ enum FontStylePreview {
 }
 
 /// 글꼴 목록의 한 행: 이름을 그 글꼴로 크게, 필요하면 그 아래 작은 한 줄, 고른 행에는 오른쪽 체크 표시.
-/// 다른 글꼴 목록(예: 앱 전용 숫자 글꼴)도 쓸 수 있게 글꼴과 둘째 줄을 밖에서 받는다.
+/// 다른 글꼴 목록도 쓸 수 있게 글꼴과 둘째 줄을 밖에서 받는다.
 struct FontChoiceRow<Detail: View>: View {
     let name: String
     let font: Font
@@ -93,9 +98,14 @@ struct FontStylePreviewRow: View {
     }
 
     var body: some View {
-        FontChoiceRow(name: style.rawValue, font: FontStylePreview.nameFont(for: style, size: nameSize), selected: selected) {
+        FontChoiceRow(name: style.displayName, font: FontStylePreview.nameFont(for: style, size: nameSize), selected: selected) {
             if let spec = style.downloadSpec {
                 downloadStatusLine(spec)
+            } else if style.isHandmade, !style.usesHandmadeFont {
+                // 준비 중인 직접 만든 글꼴(다른 기기·백업에서 고른 경우)은 그동안 시스템 글꼴로 보인다.
+                Text("아직 준비 중이라 지금은 시스템 글꼴로 보여요")
+                    .mcFont(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
     }

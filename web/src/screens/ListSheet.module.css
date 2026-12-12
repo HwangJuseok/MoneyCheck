@@ -62,6 +62,7 @@
 /* The day's net ("+12,000원") in the 숫자 글꼴; the date beside it goes through NumberedText. */
 .sectionNet {
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (hover: hover) and (pointer: fine) {

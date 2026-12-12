@@ -233,8 +233,8 @@ struct SelectedDayListView: View {
 // MARK: - 미리보기 (설정)
 
 /// 설정 화면의 첫 화면 미리보기: 실제 메인 화면 블록을 아이폰 폭(390)으로 그려 줄인 것.
-/// 지금 테마·화면 모드·상단 색상·글자 스타일·숫자 글꼴·배치·스위치와 이번 달 실제 데이터를 그대로 쓰고, 눌리지 않는다.
-/// cropHeight를 주면 위쪽만 잘라 보여 준다(상단 색상·숫자 글꼴 화면). VoiceOver에는 한 줄 설명만 읽힌다.
+/// 지금 테마·화면 모드·상단 색상·글꼴·배치·스위치와 이번 달 실제 데이터를 그대로 쓰고, 눌리지 않는다.
+/// cropHeight를 주면 위쪽만 잘라 보여 준다(상단 색상 화면). VoiceOver에는 한 줄 설명만 읽힌다.
 struct HomeScreenPreview: View {
     var viewModel: BudgetViewModel
     /// nil이면 저장된 첫 화면 구성을 그대로 쓴다

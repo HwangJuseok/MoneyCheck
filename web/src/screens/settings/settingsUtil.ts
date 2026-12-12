@@ -19,13 +19,11 @@ import {
 import { paymentsEnabled } from '../../data/payments'
 import { isHeaderColor } from '../../data/headerColors'
 import { HOME_LAYOUTS, parseBlockOrder, parseHomePreset, type HomeLayout } from '../../data/homeLayout'
-import { parseNumberFont } from '../../data/numberFont'
-import { fontStyleFromIOS, type Prefs } from '../../data/prefs'
+import { fontStyleFromBackup, type Prefs } from '../../data/prefs'
 
 export const SETTINGS_PAGES = [
   'theme',
   'font',
-  'numberFont',
   'homeLayout',
   'calendar',
   'categories',
@@ -42,7 +40,6 @@ export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   theme: '테마 설정',
   font: '글꼴',
-  numberFont: '숫자 글꼴',
   homeLayout: '첫 화면 구성',
   calendar: '캘린더 설정',
   categories: '카테고리 관리',
@@ -61,6 +58,8 @@ export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
  */
 export function parseSettingsPage(page: string | undefined, plansEnabled: boolean = paymentsEnabled()): SettingsPage | null {
   if (page === 'plan' && !plansEnabled) return null
+  // The former 숫자 글꼴 page is part of 글꼴 now.
+  if (page === 'numberFont') return 'font'
   return page && (SETTINGS_PAGES as readonly string[]).includes(page) ? (page as SettingsPage) : null
 }
 
@@ -151,15 +150,14 @@ export function isInviteExpired(value: string | null, nowMs: number): boolean {
 export function prefsFromBackupSettings(settings: BackupSettings | null): Partial<Prefs> {
   if (!settings) return {}
   const prefs: Partial<Prefs> = {
-    fontStyle: fontStyleFromIOS(settings.fontName),
+    // 글꼴: merge(fontName, numberFont) — older files have the former 글자 스타일 + 숫자 글꼴 (data/prefs.ts).
+    fontStyle: fontStyleFromBackup(settings.fontName, settings.numberFont),
     calendarStartWeekday: settings.calendarStartWeekday === 2 ? 2 : 1,
     showYearlyTotal: settings.showYearlyTotal,
   }
   if ((APP_THEMES as readonly string[]).includes(settings.theme)) prefs.theme = settings.theme as AppTheme
   // 상단 색상 (optional): an unknown value leaves this device's choice alone.
   if (isHeaderColor(settings.headerColor)) prefs.headerColor = settings.headerColor
-  // 숫자 글꼴 (optional): present → restored, an unknown value becomes the default 동글 (as on iOS).
-  if (typeof settings.numberFont === 'string') prefs.numberFont = parseNumberFont(settings.numberFont)
   // 첫 화면 구성 (optional, iOS backups): each value present and valid is restored; a missing or unknown one leaves
   // this device's choice alone. 연간 합계 is showYearlyTotal above. With 결제수단 칩 off, MainScreen clears the
   // hidden source filter by itself (useClearFilterWithoutChips), as iOS does on restore.

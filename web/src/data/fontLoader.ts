@@ -1,14 +1,27 @@
-// Lazy loader for the downloadable font styles (Pretendard, 주아, 개구, 고운돋움).
+// Font loading for the 글꼴 setting.
 //
-// The files live on our own origin under /fonts/<family>/ (web/public/fonts, each with its OFL text) and are
-// fetched only when a user picks one of these styles, or on app start when the saved style is one of them.
-// Nothing is fetched for the built-in styles. Loaded faces are added to document.fonts under an "MC …"
-// family name (styles/themes.css lists that name first, with the system stack as fallback, so text renders
-// in the fallback until the font is ready and then swaps). The browser HTTP cache keeps the files
-// (vercel.json sets Cache-Control for /fonts/); there is no service worker, so nothing is precached.
+// Handmade fonts (동글, 뚱글, 말랑, 쓱싹, 콩알; made for this app, SIL OFL 1.1, public/fonts/handmade/OFL.txt) are
+// declared with @font-face in styles/handmadeFonts.css (WOFF2, no unicode-range: they cover all 11,172 Hangul
+// syllables, ASCII and the app's symbols). The browser fetches a face when text uses it; index.html preloads the
+// saved one before the first paint. Picking one in settings first waits for document.fonts.load, so the screen
+// does not switch to the fallback and then swap.
+//
+// Downloadable free fonts (Pretendard, 주아, 개구, 고운돋움) live on our own origin under /fonts/<family>/ (each with
+// its OFL text) and are fetched only when a user picks one, or on app start when the saved style is one of them.
+// Loaded faces are added to document.fonts under an "MC …" family name (styles/themes.css lists that name first,
+// with a system stack as fallback, so text renders in the fallback until the font is ready and then swaps).
+//
+// Nothing is fetched for the system styles. The browser HTTP cache keeps the files (vercel.json sets
+// Cache-Control for /fonts/); there is no service worker, so nothing is precached.
 
 import { useSyncExternalStore } from 'react'
-import { isDownloadableFontStyle, type DownloadableFontStyle } from './prefs'
+import {
+  HANDMADE_FONT_STYLES,
+  isDownloadableFontStyle,
+  isHandmadeFontStyle,
+  type DownloadableFontStyle,
+  type HandmadeFontStyle,
+} from './prefs'
 
 interface WebFontFace {
   url: string
@@ -21,7 +34,7 @@ export interface WebFontSpec {
   /** Family name registered in document.fonts (also used in styles/themes.css). */
   family: string
   faces: readonly WebFontFace[]
-  /** Approximate download size, shown on the 글자 스타일 row before the first download. */
+  /** Approximate download size, shown on the 글꼴 row before the first download. */
   sizeLabel: string
 }
 
@@ -55,6 +68,33 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
   },
 }
 
+const HANDMADE_FILE_STEMS: Record<HandmadeFontStyle, string> = {
+  dongle: 'MoneyCheckDongle',
+  ttunggle: 'MoneyCheckTtunggle',
+  malang: 'MoneyCheckMalang',
+  sseukssak: 'MoneyCheckSseukssak',
+  kongal: 'MoneyCheckKongal',
+}
+
+/** CSS family of a handmade font ("MoneyCheck Dongle", …), as declared in styles/handmadeFonts.css. */
+export function handmadeFontFamily(style: HandmadeFontStyle): string {
+  return `MoneyCheck ${HANDMADE_FILE_STEMS[style].slice('MoneyCheck'.length)}`
+}
+
+/** Weights of every handmade font: Regular 400 and Bold 700 (600 and up pick Bold). */
+export const HANDMADE_WEIGHTS = [
+  { name: 'Regular', weight: 400 },
+  { name: 'Bold', weight: 700 },
+] as const
+
+/** WOFF2 files (Regular, Bold) of a handmade font under public/; index.html preloads the saved font's. */
+export function handmadeFontFiles(style: HandmadeFontStyle): string[] {
+  return HANDMADE_WEIGHTS.map(({ name }) => `/fonts/handmade/${HANDMADE_FILE_STEMS[style]}-${name}.woff2`)
+}
+
+/** Every handmade WOFF2 file the app references (styles/handmadeFonts.css, index.html). */
+export const ALL_HANDMADE_FONT_FILES: readonly string[] = HANDMADE_FONT_STYLES.flatMap(handmadeFontFiles)
+
 export type FontLoadStatus = 'idle' | 'loading' | 'loaded' | 'error'
 
 export interface LoadableFace {
@@ -65,42 +105,66 @@ export interface LoadableFace {
 export interface FontEnvironment {
   createFace(family: string, source: string, descriptors: { weight: string; style: string }): LoadableFace
   addFace(face: LoadableFace): void
+  /**
+   * Loads a face declared in CSS (document.fonts.load(font, text)). Must reject when nothing usable loaded (a
+   * missing file), so a handmade font is never applied without its file.
+   */
+  loadDeclared(font: string, text: string): Promise<void>
 }
 
 export interface FontLoader {
-  /** Loads the style's font files once. Resolves at once for built-in styles (no fetch). Rejects on failure. */
+  /** Loads the style's font files once. Resolves at once for system styles (no fetch). Rejects on failure. */
   load(style: string): Promise<void>
   status(style: string): FontLoadStatus
   subscribe(listener: () => void): () => void
 }
 
+/** Styles the loader fetches: the handmade fonts and the downloadable free fonts. */
+type LoadableStyle = HandmadeFontStyle | DownloadableFontStyle
+
+function isLoadableStyle(style: string): style is LoadableStyle {
+  return isHandmadeFontStyle(style) || isDownloadableFontStyle(style)
+}
+
+/** Sample text for document.fonts.load: a Hangul syllable and a digit (the faces have no unicode-range anyway). */
+const HANDMADE_PROBE_TEXT = '가1'
+
 export function createFontLoader(getEnvironment: () => FontEnvironment | null): FontLoader {
-  const statuses = new Map<DownloadableFontStyle, FontLoadStatus>()
-  const pending = new Map<DownloadableFontStyle, Promise<void>>()
+  const statuses = new Map<LoadableStyle, FontLoadStatus>()
+  const pending = new Map<LoadableStyle, Promise<void>>()
   const listeners = new Set<() => void>()
 
-  const setStatus = (style: DownloadableFontStyle, status: FontLoadStatus) => {
+  const setStatus = (style: LoadableStyle, status: FontLoadStatus) => {
     statuses.set(style, status)
     listeners.forEach((listener) => listener())
   }
 
+  const fetchFaces = async (style: LoadableStyle, env: FontEnvironment) => {
+    if (isHandmadeFontStyle(style)) {
+      const family = handmadeFontFamily(style)
+      await Promise.all(HANDMADE_WEIGHTS.map(({ weight }) => env.loadDeclared(`${weight} 16px '${family}'`, HANDMADE_PROBE_TEXT)))
+      return
+    }
+    const spec = WEB_FONTS[style]
+    const faces = spec.faces.map((face) =>
+      env.createFace(spec.family, `url(${face.url}) format('${face.format}')`, { weight: face.weight, style: 'normal' }),
+    )
+    await Promise.all(faces.map((face) => face.load()))
+    // Add only after every face loaded, so a style is never half applied.
+    faces.forEach((face) => env.addFace(face))
+  }
+
   const load = (style: string): Promise<void> => {
-    if (!isDownloadableFontStyle(style) || statuses.get(style) === 'loaded') return Promise.resolve()
+    if (!isLoadableStyle(style) || statuses.get(style) === 'loaded') return Promise.resolve()
     const existing = pending.get(style)
     if (existing) return existing
 
-    const spec = WEB_FONTS[style]
     setStatus(style, 'loading')
     const promise = Promise.resolve()
       .then(async () => {
         const env = getEnvironment()
         if (!env) throw new Error('FontFace API is not available')
-        const faces = spec.faces.map((face) =>
-          env.createFace(spec.family, `url(${face.url}) format('${face.format}')`, { weight: face.weight, style: 'normal' }),
-        )
-        await Promise.all(faces.map((face) => face.load()))
-        // Add only after every face loaded, so a style is never half applied.
-        faces.forEach((face) => env.addFace(face))
+        await fetchFaces(style, env)
         setStatus(style, 'loaded')
       })
       .catch((error: unknown) => {
@@ -116,7 +180,7 @@ export function createFontLoader(getEnvironment: () => FontEnvironment | null): 
 
   return {
     load,
-    status: (style) => (isDownloadableFontStyle(style) ? (statuses.get(style) ?? 'idle') : 'loaded'),
+    status: (style) => (isLoadableStyle(style) ? (statuses.get(style) ?? 'idle') : 'loaded'),
     subscribe: (listener) => {
       listeners.add(listener)
       return () => {
@@ -133,12 +197,17 @@ function browserFontEnvironment(): FontEnvironment | null {
     addFace: (face) => {
       document.fonts.add(face as FontFace)
     },
+    loadDeclared: async (font, text) => {
+      const faces = await document.fonts.load(font, text)
+      // A 404 can surface as an empty list or an errored face instead of a rejection, depending on the browser.
+      if (faces.length === 0 || faces.some((face) => face.status === 'error')) throw new Error(`font not loaded: ${font}`)
+    },
   }
 }
 
 export const fontLoader = createFontLoader(browserFontEnvironment)
 
-/** Load status of a style (built-in styles are always 'loaded'). */
+/** Load status of a style (system styles are always 'loaded'). */
 export function useFontLoadStatus(style: string): FontLoadStatus {
   const snapshot = () => fontLoader.status(style)
   // Same getter for the server snapshot, so the rows also render in renderToStaticMarkup tests.

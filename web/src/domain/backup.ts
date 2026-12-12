@@ -28,7 +28,11 @@ export interface BackupSettings {
   showYearlyTotal: boolean
   /** Optional 상단 색상 key ('basic' | 'sky' | 'cobalt' | 'navy' | 'green' | 'pink'); older files have none. */
   headerColor?: string
-  /** Optional 숫자 글꼴 ('dongle' | 'kongal' | 'malang' | 'sseukssak' | 'futura' | 'followText'); older files have none. */
+  /**
+   * Optional former 숫자 글꼴 ('dongle' | 'kongal' | 'malang' | 'sseukssak' | 'futura' | 'followText'); older files have
+   * none. Newer iOS files write the handmade key or 'followText' here (older clients) and the 글꼴 name in fontName;
+   * the web restores merge(fontName, numberFont) (data/prefs.ts fontStyleFromBackup).
+   */
   numberFont?: string
   /**
    * Optional 첫 화면 구성 (iOS BackupSettings, same names as the prefs; older files have none). homeLayout is

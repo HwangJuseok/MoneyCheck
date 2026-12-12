@@ -2,81 +2,56 @@ import SwiftUI
 import UIKit
 import CoreText
 
-// 숫자 글꼴 (앱 전용 글꼴 4종 + Futura + 글자 스타일 따라가기).
+// 직접 만든 글꼴 (동글·뚱글·말랑·쓱싹·콩알, 2026-12 글꼴 합치기, docs/font-merge-plan.md).
 // 글꼴 파일은 MoneyCheck/Fonts/에 있고(SIL OFL 1.1, OFL.txt), 앱 시작 때 이 앱 안에서만 쓰도록 등록한다.
-// 앱 전용 글꼴에는 숫자, , . : + % / 공백 K M, 빼기(U+2212, U+002D), 한글 원 년 월 일 건 만 억만 있다.
-// 그 밖의 글자는 고른 글자 스타일의 글꼴로 이어 그린다(UIFontDescriptor.cascadeList).
-// 기기에만 저장하는 보기 취향이라 동기화하지 않는다: @AppStorage(NumberFontChoice.storageKey). 백업 settings.numberFont.
+// 한 벌에 한글 11,172자 + ASCII + 기호 + 호환 자모 + 고정폭 숫자가 있어 글자와 숫자를 모두 이 글꼴로 그린다.
+// 없는 글자(이모지 등)는 시스템이 알아서 이어 그린다.
 
-/// 숫자 글꼴 선택. 값은 웹 Prefs.numberFont와 같다.
-nonisolated public enum NumberFontChoice: String, CaseIterable, Identifiable, Sendable {
-    case dongle
-    case kongal
-    case malang
-    case sseukssak
-    case futura
-    /// 숫자도 고른 글자 스타일을 따른다
-    case followText
+extension AppFontStyle {
+    /// 아직 한글 전체판이 앱에 들어오지 않은 직접 만든 글꼴. 목록에서 숨기고(고른 상태면 안내와 함께 보임),
+    /// 고른 상태여도 시스템 글꼴로 그린다. 전체판 TTF를 Fonts/에 넣으면 여기서 빼면 된다.
+    /// (Fonts/의 Malang·Kongal·Sseukssak 파일은 지금은 숫자 전용 옛 파일이다.)
+    static let pendingHandmade: Set<AppFontStyle> = [.malang, .sseukssak, .kongal]
 
-    /// UserDefaults 키 (웹 Prefs.numberFont, 백업 settings.numberFont와 같은 이름)
-    public static let storageKey = "numberFont"
-    public static let defaultValue: NumberFontChoice = .dongle
-
-    public var id: String { rawValue }
-
-    /// 모르는 값이면 기본(동글)
-    public init(storedValue: String?) {
-        self = storedValue.flatMap(NumberFontChoice.init(rawValue:)) ?? .defaultValue
+    /// 직접 만든 글꼴인지 (앱에 들어 있는지와 상관없이)
+    var isHandmade: Bool {
+        FontMerge.isHandmade(rawValue)
     }
 
-    /// 화면에 보이는 이름
-    public var displayName: String {
-        switch self {
-        case .dongle: return "동글(기본)"
-        case .kongal: return "콩알"
-        case .malang: return "말랑"
-        case .sseukssak: return "쓱싹"
-        case .futura: return "Futura"
-        case .followText: return "글꼴 따라가기"
-        }
+    /// 저장된 값(UserSettings.fontName)으로 만든다. 모르는 값이면 시스템 폰트(이전 버전과 같은 규칙).
+    init(storedValue: String?) {
+        self = storedValue.flatMap(AppFontStyle.init(rawValue:)) ?? .system
     }
 
-    /// 앱에 넣은 글꼴의 패밀리 이름 (Futura·따라가기는 nil)
-    var bundledFamily: String? {
-        switch self {
-        case .dongle: return "MoneyCheck Dongle"
-        case .kongal: return "MoneyCheck Kongal"
-        case .malang: return "MoneyCheck Malang"
-        case .sseukssak: return "MoneyCheck Sseukssak"
-        case .futura, .followText: return nil
-        }
+    /// 화면에 보이는 이름 ("동글(기본)")
+    var displayName: String {
+        self == AppFontStyle.defaultStyle ? "\(rawValue)(기본)" : rawValue
     }
 
-    /// 굵기에 맞는 글꼴 PostScript 이름. 따라가기는 nil.
-    func postScriptName(bold: Bool) -> String? {
-        switch self {
-        case .dongle: return bold ? "MoneyCheckDongle-Bold" : "MoneyCheckDongle-Regular"
-        case .kongal: return bold ? "MoneyCheckKongal-Bold" : "MoneyCheckKongal-Regular"
-        case .malang: return bold ? "MoneyCheckMalang-Bold" : "MoneyCheckMalang-Regular"
-        case .sseukssak: return bold ? "MoneyCheckSseukssak-Bold" : "MoneyCheckSseukssak-Regular"
-        // Futura는 Medium(500)과 Bold(700)만 있다.
-        case .futura: return bold ? "Futura-Bold" : "Futura-Medium"
-        case .followText: return nil
-        }
+    /// 글꼴 목록에 보일 스타일: 준비 중인 직접 만든 글꼴은 지금 고른 것일 때만
+    static func pickerCases(selected: AppFontStyle) -> [AppFontStyle] {
+        allCases.filter { !pendingHandmade.contains($0) || $0 == selected }
     }
 
-    /// 금액 뒤 "원"·날짜 뒤 "년 월 일" 같은 단위 글자까지 이 글꼴에 있는지 (앱 전용 글꼴만)
-    var coversUnits: Bool {
-        bundledFamily != nil
+    /// 직접 만든 글꼴을 쓸 수 있으면 굵기에 맞는 PostScript 이름, 아니면 nil(그때는 시스템 글꼴로 그린다).
+    /// 보통·굵게 두 벌뿐이라 semibold 이상은 굵게(Font.Weight.mcIsBold). 굵게 파일이 아직 없으면(뚱글) 보통을 쓴다.
+    func handmadePostScriptName(bold: Bool) -> String? {
+        guard let faces = BundledHandmadeFonts.faces(for: self) else { return nil }
+        return bold ? faces.bold : faces.regular
     }
 
-    /// 앱 전용 글꼴에 들어 있는 한글 단위 글자
-    static let coveredHangul: Set<Character> = ["원", "년", "월", "일", "건", "만", "억"]
+    /// 직접 만든 글꼴을 실제로 쓰는지 (준비 중이거나 파일이 없으면 false). 숫자 뒤 단위 글자(원 년 월 일…)를
+    /// 숫자와 같은 글꼴로 그릴지 정할 때 쓴다(예전 NumberFontChoice.coversUnits).
+    var usesHandmadeFont: Bool {
+        handmadePostScriptName(bold: false) != nil
+    }
 }
 
-/// 앱에 넣은 숫자 글꼴 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
-enum BundledNumberFonts {
+/// 앱에 넣은 직접 만든 글꼴 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
+enum BundledHandmadeFonts {
     private static var didRegister = false
+    /// 스타일별로 쓸 수 있는 글꼴 이름 (한 번 확인하면 기억한다)
+    private static var resolved: [AppFontStyle: (regular: String, bold: String)?] = [:]
 
     static func registerAll() {
         guard !didRegister else { return }
@@ -91,10 +66,53 @@ enum BundledNumberFonts {
             }
         }
     }
+
+    /// 쓸 수 있는 보통·굵게 글꼴 이름. 준비 중이거나, 파일이 없거나, 한글이 없는 옛 숫자 전용 파일이면 nil.
+    static func faces(for style: AppFontStyle) -> (regular: String, bold: String)? {
+        if let cached = resolved[style] { return cached }
+        let faces = lookUpFaces(for: style)
+        resolved[style] = faces
+        return faces
+    }
+
+    private static func lookUpFaces(for style: AppFontStyle) -> (regular: String, bold: String)? {
+        guard style.isHandmade, !AppFontStyle.pendingHandmade.contains(style),
+              let stem = style.handmadeStem else { return nil }
+        registerAll()
+        let regular = "\(stem)-Regular"
+        guard let regularFont = UIFont(name: regular, size: 17), coversHangul(regularFont) else { return nil }
+        let bold = "\(stem)-Bold"
+        var hasBold = false
+        if let boldFont = UIFont(name: bold, size: 17) {
+            hasBold = coversHangul(boldFont)
+        }
+        return (regular, hasBold ? bold : regular)
+    }
+
+    /// 한글 전체판인지 ("가"와 "힣"이 있는지)
+    private static func coversHangul(_ font: UIFont) -> Bool {
+        var characters: [UniChar] = [0xAC00, 0xD7A3]
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        return CTFontGetGlyphsForCharacters(font as CTFont, &characters, &glyphs, characters.count)
+    }
+}
+
+private extension AppFontStyle {
+    /// PostScript 이름 앞부분 (MoneyCheckDongle-Regular의 MoneyCheckDongle)
+    var handmadeStem: String? {
+        switch self {
+        case .dongle: return "MoneyCheckDongle"
+        case .ttunggle: return "MoneyCheckTtunggle"
+        case .malang: return "MoneyCheckMalang"
+        case .sseukssak: return "MoneyCheckSseukssak"
+        case .kongal: return "MoneyCheckKongal"
+        default: return nil
+        }
+    }
 }
 
 extension Font.Weight {
-    /// 숫자 글꼴은 보통·굵게 두 벌뿐: semibold 이상은 굵게
+    /// 직접 만든 글꼴은 보통·굵게 두 벌뿐: semibold 이상은 굵게
     var mcIsBold: Bool {
         [.semibold, .bold, .heavy, .black].contains(self)
     }
@@ -122,54 +140,5 @@ extension Font.Design {
         case .monospaced: return .monospaced
         default: return .default
         }
-    }
-}
-
-/// 숫자 글꼴 + 글자 스타일 이어 그리기(cascade) UIFont 만들기.
-/// 크기는 Dynamic Type을 따른다: 기준 크기를 role의 텍스트 스타일 비율(UIFontMetrics)로, 뷰의 dynamicTypeSize에 맞춰 키운다.
-enum NumberFontCascade {
-    private static var cache: [String: UIFont] = [:]
-
-    /// 숫자 글꼴이 맨 앞, 그다음 글자 스타일의 글꼴, 마지막에 한글 시스템 글꼴(Apple SD Gothic Neo).
-    /// 숫자 글꼴이 없으면(따라가기, 등록 실패) nil.
-    static func font(
-        numeral: NumberFontChoice,
-        style: AppFontStyle,
-        role: MCTextRole,
-        baseSize: CGFloat,
-        weight: Font.Weight,
-        dynamicTypeSize: DynamicTypeSize
-    ) -> UIFont? {
-        guard let primaryName = numeral.postScriptName(bold: weight.mcIsBold) else { return nil }
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
-        let size = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize, compatibleWith: traits)
-        let key = "\(primaryName)|\(style.rawValue)|\(weight.mcUIWeight.rawValue)|\(size)"
-        if let cached = cache[key] { return cached }
-        guard let primary = UIFont(name: primaryName, size: size) else { return nil }
-        let cascade = fallbackDescriptors(style: style, weight: weight, size: size)
-        let descriptor = primary.fontDescriptor.addingAttributes([.cascadeList: cascade])
-        let font = UIFont(descriptor: descriptor, size: size)
-        cache[key] = font
-        return font
-    }
-
-    /// 숫자 글꼴에 없는 글자를 이어 그릴 글꼴: 글자 스타일 → 한글 시스템 글꼴
-    private static func fallbackDescriptors(style: AppFontStyle, weight: Font.Weight, size: CGFloat) -> [UIFontDescriptor] {
-        let uiWeight = weight.mcUIWeight
-        var descriptors: [UIFontDescriptor] = []
-        if let family = style.registeredFamily {
-            descriptors.append(UIFontDescriptor(fontAttributes: [
-                .family: family,
-                .traits: [UIFontDescriptor.TraitKey.weight: uiWeight]
-            ]))
-        } else {
-            let system = UIFont.systemFont(ofSize: size, weight: uiWeight).fontDescriptor
-            descriptors.append(system.withDesign(style.systemDesign.mcUIDesign) ?? system)
-        }
-        descriptors.append(UIFontDescriptor(fontAttributes: [
-            .family: "Apple SD Gothic Neo",
-            .traits: [UIFontDescriptor.TraitKey.weight: uiWeight]
-        ]))
-        return descriptors
     }
 }

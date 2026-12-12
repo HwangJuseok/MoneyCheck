@@ -133,7 +133,7 @@ describe('settings helpers', () => {
         calendarStartWeekday: 1,
         showYearlyTotal: true,
       }),
-    ).toEqual({ fontStyle: 'system', calendarStartWeekday: 1, showYearlyTotal: true })
+    ).toEqual({ fontStyle: 'dongle', calendarStartWeekday: 1, showYearlyTotal: true })
   })
 
   it('restores 첫 화면 구성 from an iOS backup settings block (BudgetViewModel.BackupSettings)', () => {

@@ -48,17 +48,16 @@ struct SettingsHubView: View {
     @State private var showingBudgetSaved = false
     /// 그룹별 보고 있는 달 예산 입력값 (쉼표 표시 문자열, 빈칸 = 지정 없음 → 기본 월 예산 사용)
     @State private var groupBudgetTexts: [UUID: String] = [:]
-    /// 숫자 글꼴·첫 화면 구성 (기기 설정) 행 값 표시용
-    @AppStorage(NumberFontChoice.storageKey) private var numberFontRaw = NumberFontChoice.defaultValue.rawValue
+    /// 첫 화면 구성 (기기 설정) 행 값 표시용
     var homePrefs = HomeLayoutPrefs()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MCSpace.xl) {
                 generalSection
-                // 상단 색상: 테마·글자 스타일 아래 (docs/design-comps/S.html). 기기 설정, 동기화 안 함.
+                // 상단 색상: 테마·글꼴 아래 (docs/design-comps/S.html). 기기 설정, 동기화 안 함.
                 HeaderColorSettingsSection(viewModel: viewModel)
-                // 첫 화면 구성: 테마·글자 스타일·숫자 글꼴·상단 색상 아래. 기기 설정, 동기화 안 함.
+                // 첫 화면 구성: 테마·글꼴·상단 색상 아래. 기기 설정, 동기화 안 함.
                 SettingsGroupStack {
                     NavigationLink { HomeLayoutSettingsView(viewModel: viewModel) } label: {
                         SettingsRow(title: "첫 화면 구성", icon: "rectangle.3.group", value: homeLayoutSummary)
@@ -106,10 +105,7 @@ struct SettingsHubView: View {
                 SettingsRow(title: "테마 설정", icon: "circle.lefthalf.filled", value: (viewModel.userSettings?.theme ?? .system).displayName)
             }
             NavigationLink { FontSettingsView(viewModel: viewModel) } label: {
-                SettingsRow(title: "글꼴", icon: "textformat", value: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
-            }
-            NavigationLink { NumberFontSettingsView(viewModel: viewModel) } label: {
-                SettingsRow(title: "숫자 글꼴", icon: "number", value: NumberFontChoice(storedValue: numberFontRaw).displayName)
+                SettingsRow(title: "글꼴", icon: "textformat", value: AppFontStyle(storedValue: viewModel.userSettings?.fontName).displayName)
             }
         }
     }
@@ -523,24 +519,37 @@ struct FontSettingsView: View {
     @ObservedObject private var downloads = FontDownloadManager.shared
     /// 마지막으로 누른 스타일. 받는 동안 다른 스타일을 고르면 받은 글꼴은 적용하지 않는다.
     @State private var requestedFont: AppFontStyle?
-    private let fonts = AppFontStyle.allCases
+    /// 지금 고른 글꼴 (모르는 값이면 시스템 폰트)
+    private var selected: AppFontStyle {
+        AppFontStyle(storedValue: viewModel.userSettings?.fontName)
+    }
+
     var body: some View {
         List {
             Section {
-                ForEach(fonts) { font in
+                // 직접 만든 글꼴 먼저(동글 기본), 그다음 기기 글꼴·내려받는 글꼴. 준비 중인 직접 만든 글꼴은 숨긴다.
+                ForEach(AppFontStyle.pickerCases(selected: selected)) { font in
                     Button {
                         select(font)
                     } label: {
-                        // 행마다 이름과 보기 문장을 그 글자 스타일로 보여 준다 (Dynamic Type을 따름)
-                        FontStylePreviewRow(style: font, selected: viewModel.userSettings?.fontName == font.rawValue)
+                        // 행마다 이름을 그 글꼴로 크게 보여 준다 (Dynamic Type을 따름)
+                        FontStylePreviewRow(style: font, selected: selected == font)
                     }.listRowBackground(SettingsTheme.surface)
                 }
             } header: {
                 Text("글꼴 선택")
             } footer: {
-                Text("Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
+                Text("고른 글꼴은 글자와 숫자 모두에 쓰여요. \(handmadeNames)은 MoneyCheck가 직접 만든 글꼴이에요. Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
             }
         }.screenSettingsStyle(title: "글꼴")
+    }
+
+    /// 목록에 보이는 직접 만든 글꼴 이름 ("동글·뚱글")
+    private var handmadeNames: String {
+        AppFontStyle.allCases
+            .filter { $0.isHandmade && !AppFontStyle.pendingHandmade.contains($0) }
+            .map(\.rawValue)
+            .joined(separator: "·")
     }
 
     /// 기기에 있는 글꼴은 바로 바꾸고, 내려받는 글꼴은 받아서 등록한 뒤에 바꾼다(실패하면 지금 글꼴 그대로).
@@ -1393,7 +1402,7 @@ struct BackupRestoreView: View {
             if let data = try? Data(contentsOf: url), viewModel.restoreBackup(from: data, merge: merge) {
                 // 복원된 테마/글꼴을 화면에 바로 반영합니다.
                 themeManager.apply(theme: viewModel.theme)
-                themeManager.apply(fontName: viewModel.userSettings?.fontName ?? AppFontStyle.system.rawValue)
+                themeManager.apply(fontName: AppFontStyle(storedValue: viewModel.userSettings?.fontName).rawValue)
                 if merge {
                     var message = "성공: 백업 파일의 내역을 현재 가계부에 합쳤습니다."
                     if sync.isLinkedToHousehold {

@@ -923,8 +923,9 @@ button.row.muted:disabled {
 }
 
 /* ----- 글꼴 rows (FontStylePreviewRow.tsx, iOS FontChoiceRow) -----
-   The font's own name, large and regular weight, drawn in that font: the name is the preview (downloadable styles
-   get an inline font-family with their preview subset, data/fontPreview.ts). */
+   The font's own name, large and regular weight, drawn in that font: the name is the preview. Handmade fonts use
+   their full Regular WOFF2 through data-font (fetched when this page opens); downloadable styles get an inline
+   font-family with their preview subset (data/fontPreview.ts). */
 
 .fontName {
   display: block;
@@ -936,20 +937,6 @@ button.row.muted:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 숫자 글꼴 rows: the sample line in that row's numeral font (data-num) over the current 글자 스타일. */
-.numberSample {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--font-amount);
-  font-size: 18px;
-  font-weight: var(--font-weight-base);
-  line-height: var(--lh-tight);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  /* wraps instead of cutting off on narrow phones (the checkmark takes room on the chosen row) */
-  overflow-wrap: anywhere;
 }
 
 .fontStatus {
@@ -1370,6 +1357,7 @@ button.row.muted:disabled {
 
 .headerPreviewMonth {
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-body);
   font-weight: 700;
 }
@@ -1382,6 +1370,7 @@ button.row.muted:disabled {
 
 .headerPreviewNet {
   font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
   font-size: 17px;
   font-weight: 500;
   color: var(--p-fg);

@@ -1,14 +1,15 @@
 // 글꼴 rows (iOS FontChoiceRow / FontStylePreviewRow): the font's own name drawn large in that font (the name is the
-// preview), the usual settings checkmark when selected, and for downloadable styles a second line with the
-// description · download size, the download state or the failure. FontChoiceRow is the plain row, so other font
-// lists (e.g. the bundled numeral fonts) can use it; FontStylePreviewRow fills it in for a 글꼴 style, with the
-// preview subset for downloadable styles (data/fontPreview.ts).
+// preview), the usual settings checkmark when selected, and a second line while a handmade / downloadable font is
+// loading or failed; downloadable styles also show their description · download size. FontChoiceRow is the plain
+// row, so other font lists can use it; FontStylePreviewRow fills it in for a 글꼴 style. Handmade fonts draw their
+// name with the full font through data-font (fetched when the page opens, ~70–100 KB each); downloadable styles
+// use a tiny preview subset until downloaded (data/fontPreview.ts).
 
 import type { CSSProperties, ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { useFontLoadStatus, WEB_FONTS } from '../../data/fontLoader'
 import { FONT_DESCRIPTIONS, fontPreviewFamily } from '../../data/fontPreview'
-import { FONT_STYLE_LABELS, isDownloadableFontStyle, type FontStyle } from '../../data/prefs'
+import { fontDisplayName, isDownloadableFontStyle, type FontStyle } from '../../data/prefs'
 import { SettingsCheckRow } from './SettingsUI'
 import styles from './Settings.module.css'
 
@@ -52,27 +53,23 @@ export function FontStylePreviewRow({ style, selected, onSelect }: FontStylePrev
   const fontFamily = fontPreviewFamily(style)
 
   let subtitle: ReactNode = null
-  if (isDownloadableFontStyle(style)) {
+  if (status === 'loading') {
+    subtitle = (
+      <span className={styles.fontStatus}>
+        <LoaderCircle className={styles.fontSpinner} size={14} strokeWidth={2.2} aria-hidden="true" />
+        {isDownloadableFontStyle(style) ? '글꼴을 내려받는 중이에요' : '글꼴을 불러오는 중이에요'}
+      </span>
+    )
+  } else if (status === 'error') {
+    subtitle = <span className={styles.fontError}>글꼴을 받지 못했어요. 다시 눌러 주세요.</span>
+  } else if (isDownloadableFontStyle(style)) {
     const description = FONT_DESCRIPTIONS[style]
-    if (status === 'loading') {
-      subtitle = (
-        <span className={styles.fontStatus}>
-          <LoaderCircle className={styles.fontSpinner} size={14} strokeWidth={2.2} aria-hidden="true" />
-          글꼴을 내려받는 중이에요
-        </span>
-      )
-    } else if (status === 'error') {
-      subtitle = <span className={styles.fontError}>글꼴을 받지 못했어요. 다시 눌러 주세요.</span>
-    } else if (status === 'idle') {
-      subtitle = `${description} · 처음 고를 때 ${WEB_FONTS[style].sizeLabel}를 내려받아요`
-    } else {
-      subtitle = description
-    }
+    subtitle = status === 'idle' ? `${description} · 처음 고를 때 ${WEB_FONTS[style].sizeLabel}를 내려받아요` : description
   }
 
   return (
     <FontChoiceRow
-      name={FONT_STYLE_LABELS[style]}
+      name={fontDisplayName(style)}
       dataFont={style}
       nameStyle={fontFamily ? { fontFamily } : undefined}
       subtitle={subtitle}

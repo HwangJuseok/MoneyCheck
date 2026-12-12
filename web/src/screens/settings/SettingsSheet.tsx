@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { paymentsEnabled } from '../../data/payments'
 import type { SheetProps } from '../../sheets/types'
 import { SettingsAccountPage } from './SettingsAccountPage'
-import { SettingsCalendarPage, SettingsFontPage, SettingsNumberFontPage, SettingsThemePage } from './SettingsGeneralPages'
+import { SettingsCalendarPage, SettingsFontPage, SettingsThemePage } from './SettingsGeneralPages'
 import { SettingsCategoriesPage } from './SettingsCategoriesPage'
 import { SettingsChildrenPage } from './SettingsChildrenPage'
 import { SettingsGroupsPage } from './SettingsGroupsPage'
@@ -40,7 +40,6 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
       {(page === null || (page === 'plan' && !paymentsEnabled())) && <SettingsHub onOpen={open} />}
       {page === 'theme' && <SettingsThemePage onBack={back} />}
       {page === 'font' && <SettingsFontPage onBack={back} />}
-      {page === 'numberFont' && <SettingsNumberFontPage onBack={back} />}
       {page === 'homeLayout' && <SettingsHomeLayoutPage onBack={back} />}
       {page === 'calendar' && <SettingsCalendarPage onBack={back} />}
       {page === 'categories' && <SettingsCategoriesPage onBack={back} />}
