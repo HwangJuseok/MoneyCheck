@@ -10,7 +10,6 @@ import CoreText
 extension AppFontStyle {
     /// 아직 한글 전체판이 앱에 들어오지 않은 직접 만든 글꼴. 목록에서 숨기고(고른 상태면 안내와 함께 보임),
     /// 고른 상태여도 시스템 글꼴로 그린다. 전체판 TTF를 Fonts/에 넣으면 여기서 빼면 된다.
-    /// (Fonts/의 Malang·Kongal·Sseukssak 파일은 지금은 숫자 전용 옛 파일이다.)
     static let pendingHandmade: Set<AppFontStyle> = []
 
     /// 직접 만든 글꼴인지 (앱에 들어 있는지와 상관없이)

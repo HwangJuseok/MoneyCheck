@@ -567,8 +567,9 @@ components:
 **직접 만든 글꼴 5종 (동글·뚱글·말랑·쓱싹·콩알).** MoneyCheck가 직접 만든 글꼴이고 SIL OFL 1.1이다(웹 `public/fonts/handmade/OFL.txt`, iOS `MoneyCheck/Fonts/OFL.txt`).
 - 한 벌에 한글 음절 11,172자(U+AC00–D7A3) 전부, ASCII 전부, 호환 자모 51자(U+3131–3163), 기호 15자(U+00A0 · × ÷ – — ‘ ’ “ ” • … ₩ → −, `check_font.py`가 확인)와 고정폭 숫자가 들어 있다. 그 밖의 글자(이모지 등)는 뒤 스택·시스템 글꼴이 이어 그린다.
 - 보통(400)·굵게(700) 두 벌. 600 이상은 굵게를 쓴다(웹은 `@font-face` 굵기 매칭, iOS `Font.Weight.mcIsBold`).
-- 파일: 웹 `web/public/fonts/handmade/MoneyCheck{Dongle,Ttunggle,Malang,Sseukssak,Kongal}-{Regular,Bold}.woff2`(각 약 70–110KB: 동글 70·74, 뚱글 98·96, 말랑 92·93, 쓱싹 107·109, 콩알 106·100KB), iOS `MoneyCheck/Fonts/MoneyCheck*-Regular|Bold.ttf`(각 약 0.6–0.86MB). 둘 다 앱·사이트에 기본으로 들어 있고 내려받기 화면이 없다.
-- 만드는 도구: `tools/numeral-fonts/build_full.py`(조립) + `hangul.py`(한글 자모·음절 합성) + `latin.py`(영문·기호), 검사 `check_font.py`, 견본 `sheet.py`. 예전 숫자 전용 파일(`web/public/fonts/numerals/`)은 열려 있던 옛 탭을 위해서만 남아 있고 코드는 쓰지 않는다.
+- 파일: 웹 `web/public/fonts/handmade/MoneyCheck{Dongle,Ttunggle,Malang,Sseukssak,Kongal}-{Regular,Bold}.woff2`(동글 70·74, 뚱글 246·249(음절마다 기울기·높낮이가 달라 큼), 말랑 73·74, 쓱싹 131·135, 콩알 17·17KB), iOS `MoneyCheck/Fonts/MoneyCheck*-Regular|Bold.ttf`(각 약 0.6–0.86MB). 둘 다 앱·사이트에 기본으로 들어 있고 내려받기 화면이 없다.
+- 생김새(2026-12-13 다시 그림): 동글 = 둥근 끝의 기본 고딕, 뚱글 = 굵고 글자마다 높낮이·기울기가 튀는 '통통 튀기', 말랑 = 네모를 꽉 채운 둥근 사각 타일, 쓱싹 = 가로획이 오른쪽 위로 오르는 가는 펜 손글씨(숫자·영문도), 콩알 = 격자 위 둥근 네모 점으로 찍은 픽셀(숫자·영문도).
+- 만드는 도구: 동글은 `tools/numeral-fonts/build_full.py`(조립) + `hangul.py`(한글 자모·음절 합성) + `latin.py`(영문·기호), 검사 `check_font.py`. 뚱글·말랑·쓱싹·콩알은 `redo.py`(`python redo.py release`로 빌드, `python redo.py check`로 검사). 견본 `sheet.py`·`redo.py final`. 예전 숫자 전용 파일(`web/public/fonts/numerals/`)은 열려 있던 옛 탭을 위해서만 남아 있고 코드는 쓰지 않는다.
 - 웹: `styles/handmadeFonts.css`가 `@font-face` 10개를 `unicode-range` 없이 선언한다. `index.html`이 첫 화면 전에 저장된 글꼴로 `<html data-font>`를 넣고, 직접 만든 글꼴이면 그 글꼴의 보통·굵게 WOFF2만 `<link rel="preload">`로 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 두 벌을 받은 뒤에 적용한다(받는 동안 바뀌지 않음).
 - iOS: `BundledHandmadeFonts.registerAll()`(`NumberFont.swift`)이 앱 시작 때 `CTFontManagerRegisterFontsForURL(.process)`로 이 앱에만 등록하고, `Font.custom(PostScript 이름, size:, relativeTo:)`로 쓴다(Dynamic Type 따름).
 
