@@ -273,7 +273,7 @@ public struct CustomCalendarView: View {
         return base * cellScale
     }
     /// 날짜 원 지름 (시안 24, 고른 날·오늘 표시가 붙는 자리)
-    @ScaledMetric(relativeTo: .body) private var dateDiameter: CGFloat = 25
+    @ScaledMetric(relativeTo: .body) private var dateDiameter: CGFloat = 24
 
     /// 칸 하나: 날짜(고른 날 = 파란 원, 오늘 = 테두리) → 금액 글자(수입 파랑, 지출 빨강) → 씀씀이 원.
     /// 원은 글자 아래 남은 자리에만 그려 금액을 덮지 않는다. 다른 달 날짜는 칸 전체를 흐리게.

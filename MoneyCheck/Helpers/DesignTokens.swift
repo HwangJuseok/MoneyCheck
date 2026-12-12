@@ -44,8 +44,9 @@ nonisolated struct MCPalette: Sendable {
     let actionFill: UIColor
     /// actionFill 위 글자·아이콘
     let onActionFill: UIColor
-    /// 카드 테두리. 바탕과 면이 충분히 구분되면 투명.
-    let cardEdge: UIColor
+    /// 떠 있는 보조 버튼(영수증)의 1pt 고리. 웹 --shadow-2가 BlackPink에서만 `0 0 0 1px var(--rule)` 고리를 갖는 것과 같다.
+    /// 카드·칩·패널에는 테두리를 두지 않는다(웹과 같이 모든 테마에서 없음).
+    let floatingEdge: UIColor
 
     /// Light 테마, System 테마(밝게). 시안 D 밝은 화면 (C의 무채색 바탕)
     static let light = MCPalette(
@@ -56,20 +57,20 @@ nonisolated struct MCPalette: Sendable {
         textSecondary: UIColor(mcHex: 0x5D6472),
         faded: UIColor(mcHex: 0xA8AEB9),
         rule: UIColor(mcHex: 0xE6E8EC),
-        ruleStrong: UIColor(mcHex: 0x9AA2AE),
+        ruleStrong: UIColor(mcHex: 0x8A919D),
         accent: UIColor(mcHex: 0x1F62E0),
         onAccent: UIColor(mcHex: 0xFFFFFF),
         income: UIColor(mcHex: 0x1F62E0),
         expense: UIColor(mcHex: 0xB3222C),
         fixed: UIColor(mcHex: 0x8F5A0A),
-        recurring: UIColor(mcHex: 0x2A7354),
+        recurring: UIColor(mcHex: 0x1F7A55),
         danger: UIColor(mcHex: 0xB3222C),
         sunday: UIColor(mcHex: 0xB3222C),
         saturday: UIColor(mcHex: 0x1F62E0),
         spendMark: UIColor(mcHex: 0xF0525A),
         actionFill: UIColor(mcHex: 0x1F62E0),
         onActionFill: UIColor(mcHex: 0xFFFFFF),
-        cardEdge: .clear
+        floatingEdge: .clear
     )
 
     /// Dark 테마, System 테마(어둡게). 시안 D 어두운 화면.
@@ -82,7 +83,7 @@ nonisolated struct MCPalette: Sendable {
         textSecondary: UIColor(mcHex: 0xA4ABB7),
         faded: UIColor(mcHex: 0x5A616D),
         rule: UIColor(mcHex: 0x353A42),
-        ruleStrong: UIColor(mcHex: 0x6E7581),
+        ruleStrong: UIColor(mcHex: 0x7A828F),
         accent: UIColor(mcHex: 0x76A6FF),
         onAccent: UIColor(mcHex: 0x1D2025),
         income: UIColor(mcHex: 0x7FB0FF),
@@ -95,16 +96,15 @@ nonisolated struct MCPalette: Sendable {
         spendMark: UIColor(mcHex: 0xFF6B70),
         actionFill: UIColor(mcHex: 0x2F6BDB),
         onActionFill: UIColor(mcHex: 0xFFFFFF),
-        cardEdge: .clear
+        floatingEdge: .clear
     )
 
     /// Pink 테마. 분홍 계열은 유지하고 글자로 쓰는 색만 4.5:1 이상으로 짙게 했다.
-    /// 웹 web/src/styles/themes.css의 Pink 값과 같다. (paper 기준: 보조 글자 5.5, 강조·지출 5.3, 수입 5.8, 고정 지출 5.3)
-    /// 바탕과 흰 면의 차이가 작아 카드에 옅은 테두리를 둔다.
+    /// 웹 web/src/styles/themes.css의 Pink 값과 같다. (paper 기준: 보조 글자 5.2, 강조 5.0, 지출 5.2, 수입 6.4, 고정 지출 5.0)
     static let pink = MCPalette(
-        paper: UIColor(mcHex: 0xFFF5F7),
+        paper: UIColor(mcHex: 0xFCEDF2),
         surface: UIColor(mcHex: 0xFFFFFF),
-        control: UIColor(mcHex: 0xFCE8EE),
+        control: UIColor(mcHex: 0xF6DDE6),
         text: UIColor(mcHex: 0x2C1A2C),
         textSecondary: UIColor(mcHex: 0x6F5F71),
         faded: UIColor(mcHex: 0xB09CAA),
@@ -112,17 +112,17 @@ nonisolated struct MCPalette: Sendable {
         ruleStrong: UIColor(mcHex: 0x9E8A98),
         accent: UIColor(mcHex: 0xC2255A),
         onAccent: UIColor(mcHex: 0xFFFFFF),
-        income: UIColor(mcHex: 0x9E3C7A),
-        expense: UIColor(mcHex: 0xC2255A),
+        income: UIColor(mcHex: 0x8E3570),
+        expense: UIColor(mcHex: 0xB8322F),
         fixed: UIColor(mcHex: 0xA34A63),
         recurring: UIColor(mcHex: 0x2A7354),
         danger: UIColor(mcHex: 0xB8322F),
         sunday: UIColor(mcHex: 0xB8322F),
         saturday: UIColor(mcHex: 0x3A66C4),
-        spendMark: UIColor(mcHex: 0xEC5F86),
+        spendMark: UIColor(mcHex: 0xF0587E),
         actionFill: UIColor(mcHex: 0xC2255A),
         onActionFill: UIColor(mcHex: 0xFFFFFF),
-        cardEdge: UIColor(mcHex: 0xF0DDE3)
+        floatingEdge: .clear
     )
 
     /// BlackPink 테마. 검정 바탕 유지, 강조만 분홍. 수입·지출·고정 지출은 예전처럼 청·적·주황 계열.
@@ -130,25 +130,25 @@ nonisolated struct MCPalette: Sendable {
     static let blackPink = MCPalette(
         paper: UIColor(mcHex: 0x000000),
         surface: UIColor(mcHex: 0x18181C),
-        control: UIColor(mcHex: 0x2A272E),
+        control: UIColor(mcHex: 0x27242B),
         text: UIColor(mcHex: 0xFFFFFF),
-        textSecondary: UIColor(mcHex: 0x9E8C99),
+        textSecondary: UIColor(mcHex: 0xA8979F),
         faded: UIColor(mcHex: 0x6B5E67),
         rule: UIColor(mcHex: 0x2C282E),
         ruleStrong: UIColor(mcHex: 0x8A7A86),
         accent: UIColor(mcHex: 0xFF2A85),
         onAccent: UIColor(mcHex: 0x000000),
-        income: UIColor(mcHex: 0x4C9AFF),
-        expense: UIColor(mcHex: 0xFF453A),
+        income: UIColor(mcHex: 0x5CA4FF),
+        expense: UIColor(mcHex: 0xFF7A72),
         fixed: UIColor(mcHex: 0xFF9500),
         recurring: UIColor(mcHex: 0x10B981),
-        danger: UIColor(mcHex: 0xFF453A),
-        sunday: UIColor(mcHex: 0xFF5C5C),
-        saturday: UIColor(mcHex: 0x5C8FF0),
-        spendMark: UIColor(mcHex: 0xFF5C5C),
+        danger: UIColor(mcHex: 0xFF7A72),
+        sunday: UIColor(mcHex: 0xFF7A72),
+        saturday: UIColor(mcHex: 0x5CA4FF),
+        spendMark: UIColor(mcHex: 0xFF453A),
         actionFill: UIColor(mcHex: 0xFF2A85),
         onActionFill: UIColor(mcHex: 0x000000),
-        cardEdge: UIColor(mcHex: 0x2C282E)
+        floatingEdge: UIColor(mcHex: 0x2C282E)
     )
 
     /// System 테마: 칸마다 기기 화면 모드(trait)에 따라 light/dark 값을 고르는 동적 색.
@@ -185,7 +185,7 @@ nonisolated struct MCPalette: Sendable {
             spendMark: pick(\.spendMark),
             actionFill: pick(\.actionFill),
             onActionFill: pick(\.onActionFill),
-            cardEdge: pick(\.cardEdge)
+            floatingEdge: pick(\.floatingEdge)
         )
     }
 }
@@ -581,20 +581,19 @@ public struct MCNumberedText: View {
     }
 }
 
-// MARK: - 합계 겹줄
+// MARK: - 합계 선
 
-/// 장부 합계 행 위의 겹줄: 1pt 선 두 개, 사이 2pt, rule-strong.
-/// 메인 요약의 "월간 합계"와 저축 합계 두 곳에만 쓴다.
+/// 합계 행 위의 선: rule-strong 1.5pt 한 줄 (웹 저축 "총 자산" 위 1.5px 선과 같다).
+/// 저축 합계 행에만 쓴다.
 public struct LedgerTotalRule: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 2) {
-            Rectangle().fill(Theme.ruleStrong).frame(height: 1)
-            Rectangle().fill(Theme.ruleStrong).frame(height: 1)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityHidden(true)
+        Rectangle()
+            .fill(Theme.ruleStrong)
+            .frame(maxWidth: .infinity)
+            .frame(height: 1.5)
+            .accessibilityHidden(true)
     }
 }
 
@@ -630,14 +629,10 @@ public struct MCEmptyState: View {
 // MARK: - 카드
 
 public extension View {
-    /// 평평한 면 카드: surface 바탕, 반경 12, 그림자 없음. 바탕과 구분이 약한 테마(Pink·BlackPink)만 1pt 테두리.
+    /// 평평한 면 카드: surface 바탕, 반경 12, 그림자·테두리 없음 (웹과 같이 모든 테마에서).
     /// 카드 안에 카드를 넣지 않는다.
     func mcCard(radius: CGFloat = MCRadius.md) -> some View {
         background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Theme.cardEdge, lineWidth: 1)
-            )
     }
 }
 

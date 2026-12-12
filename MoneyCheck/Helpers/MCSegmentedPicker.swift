@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 세그먼트 (시안 D·C의 그룹 세그먼트와 같은 모양). 웹 SegmentedControl과 같은 모양으로 그린다:
-/// 트랙 Theme.control(반경 11), 선택 칸 Theme.surface(반경 9, 그림자·테두리 없음), 글자 label 역할, 눌림 높이 44.
+/// 트랙 Theme.control(반경 11), 선택 칸 Theme.surface + 1pt Theme.rule(반경 9, 그림자 없음), 글자 label 역할, 눌림 높이 44.
 /// 접근성: 묶음 이름 = title(기존 Picker 제목), 고른 칸에 .isSelected.
 struct MCSegmentedPicker<Option: Hashable>: View {
     private let title: String
@@ -56,7 +56,7 @@ struct MCSegmentedPicker<Option: Hashable>: View {
                 .background {
                     if isSelected {
                         shape.fill(Theme.surface)
-                        shape.strokeBorder(Theme.cardEdge, lineWidth: 1)
+                        shape.strokeBorder(Theme.rule, lineWidth: 1)
                     }
                 }
                 .contentShape(shape)

@@ -305,7 +305,7 @@ public struct TransactionListRow: View {
         return "\(sign)\(Int(transaction.amount).formatted())원"
     }
 
-    /// 상태 배지: micro(11pt 이상), 반경 4, 같은 색 12% 바탕
+    /// 상태 배지: micro(11pt 이상), 반경 4, 같은 색 8% 바탕 (웹과 같음, micro 글자 4.5:1 유지)
     private func badge(_ title: String, color: Color) -> some View {
         Text(title)
             .mcFont(.micro)
@@ -313,7 +313,7 @@ public struct TransactionListRow: View {
             .lineLimit(1)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: MCRadius.xs))
+            .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: MCRadius.xs))
             .fixedSize()
     }
 

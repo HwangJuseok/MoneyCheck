@@ -192,8 +192,6 @@ struct SelectedDayListView: View {
             if inCard {
                 RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
                     .fill(Theme.surface)
-                RoundedRectangle(cornerRadius: MCRadius.list, style: .continuous)
-                    .strokeBorder(Theme.cardEdge, lineWidth: 1)
             }
         }
         .padding(.horizontal, inCard ? MCSpace.screen : 0)

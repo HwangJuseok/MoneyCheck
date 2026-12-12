@@ -2,7 +2,7 @@
 name: MoneyCheck
 description: 달력이 첫 화면인 가족 공용 가계부. 무채색 바탕 위에 색은 데이터와 동작 파랑만 갖고, 맨 위 색 판(상단 색상)만 사용자가 고른다.
 colors:
-  # Light 테마(= System 밝게). 웹 web/src/styles/themes.css, iOS MCPalette.light (값 차이는 Plan Deviations)
+  # Light 테마(= System 밝게). 웹 web/src/styles/themes.css, iOS MCPalette.light (같은 값)
   ground: "#f1f2f4"
   surface: "#ffffff"
   control: "#e1e4e9"
@@ -490,7 +490,7 @@ components:
 
 ### 테마별 값
 
-프론트매터는 Light(= System 밝게)와 Dark(= System 어둡게)를 담는다. System 테마는 웹에서 `prefers-color-scheme`, iOS에서 `MCPalette.dynamic(light:dark:)` 동적 색으로 둘 사이를 따라간다. Pink와 BlackPink는 아래가 웹 `themes.css` 값이다. iOS `MCPalette.pink`/`.blackPink`는 몇 칸이 다르다(Plan Deviations).
+프론트매터는 Light(= System 밝게)와 Dark(= System 어둡게)를 담는다. System 테마는 웹에서 `prefers-color-scheme`, iOS에서 `MCPalette.dynamic(light:dark:)` 동적 색으로 둘 사이를 따라간다. Pink와 BlackPink는 아래가 웹 `themes.css` 값이고, iOS `MCPalette.pink`/`.blackPink`도 같은 값이다.
 
 | 역할 (웹 변수) | Pink | BlackPink |
 |---|---|---|
@@ -663,7 +663,7 @@ components:
 
 ### Named Rules
 
-**The Flat Surface Rule.** 카드·패널·목록 묶음에는 그림자와 테두리를 쓰지 않는다. 선택한 날 목록 묶음은 surface + 반경 18, 설정 묶음 카드는 반경 16, 오른쪽 패널은 반경 20. 카드 안에 카드를 넣지 않는다. 예외: 바탕과 면이 가까운 iOS Pink·BlackPink는 `Theme.cardEdge` 1pt 테두리를 둔다(웹은 없음).
+**The Flat Surface Rule.** 카드·패널·목록 묶음에는 그림자와 테두리를 쓰지 않는다. 선택한 날 목록 묶음은 surface + 반경 18, 설정 묶음 카드는 반경 16, 오른쪽 패널은 반경 20. 카드 안에 카드를 넣지 않는다. 웹과 iOS 모두 모든 테마에서 같다(iOS 예전 Pink·BlackPink 카드 테두리 `cardEdge`는 없앴다).
 
 **The Only-What-Floats Rule.** 그림자가 있다는 것은 "이것은 화면 위에 떠 있다"는 뜻이다. 떠 있는 버튼·팝오버·토스트·시트·대화상자 밖에서는 그림자를 쓰지 않는다(예외: 로그인 화면 앱 아이콘 타일의 `--shadow-1`).
 
@@ -725,7 +725,7 @@ components:
 - **예산 없음:** 막대 없이 "예산이 설정되지 않았어요"만. 그룹 탭이면 뒤에 "· 설정" 링크(밑줄, `--p-fg`). 첫 화면 구성에서 예산 막대를 켜 두면 이 안내도 보인다.
 
 ### Payment Source Chips (결제수단·분류 칩)
-- **Style:** 캡슐 높이 30(웹, 눌림 44) / 32(iOS, 위아래 6 더해 44), 좌우 12, 점과 글자 사이 6, 13.5/600(iOS `.label`). 바탕 surface(바탕 위 흰 캡슐), 칩 사이 7. 판 바로 아래 줄 위 여백 14. 분류 색은 점(8)에만.
+- **Style:** 캡슐 높이 30(눌림 44, iOS는 위아래 7 더해 44), 좌우 12, 점과 글자 사이 6, 13.5/600(iOS `.label`). 바탕 surface(바탕 위 흰 캡슐), 칩 사이 7. 판 바로 아래 줄 위 여백 14. 분류 색은 점(8)에만.
 - **State:** 켜짐(보임) = 먹 글자 + 분류 색으로 채운 점. 꺼짐(숨김) = ink-soft 글자 + 속 빈 1.5px 고리 점(웹 고리 = 글자색, iOS 고리 = 분류 색). 점 모양으로도 상태를 알린다.
 - **"전체":** 점 없음. 모두 보일 때 켜짐 = 먹 채움 + 바탕색 글자. **"미지정":** 점만 rule-strong.
 - **첫 화면 구성에서 끄면** 숨김 목록(`mc.hiddenPaymentSourceKeys`)을 비워 "전체"로 되돌린다. 보이지 않는 필터가 숫자를 바꾸지 않게 한다.
@@ -734,7 +734,7 @@ components:
 ### Calendar (씀씀이 지도)
 - **격자:** 7열, 좌우 여백 16, 주 사이 선 없음. 요일 머리 12/600 ink-soft, 일요일 `--sunday`, 토요일 `--saturday`. 4~5주 달은 다음 달만 있는 마지막 주를 뺀다.
 - **칸:** 위에서 아래로 날짜 → 금액 줄 → 씀씀이 원. 높이는 첫 화면 구성에 따라 금액+원 68 / 금액만 52 / 원만 54 / 둘 다 끔 40(데스크톱 76 / 58 / 60 / 46). iOS는 원이 있으면 테가 아래 칸에 닿지 않을 여유 4를 더하고 `@ScaledMetric`으로 함께 커진다.
-- **날짜:** 24 원 안에 14/500 숫자 글꼴(데스크톱 28 원 / 15, iOS 25). 선택 = accent-fill 원 + on-accent + 700, 오늘 = 1.5px 먹 안쪽 테두리 + 700(선택되면 채움만), 다른 달 = 칸 전체 투명도 45%, hover = 날짜 원에 control.
+- **날짜:** 24 원 안에 14/500 숫자 글꼴(데스크톱 28 원 / 15, iOS 24 `@ScaledMetric`). 선택 = accent-fill 원 + on-accent + 700, 오늘 = 1.5px 먹 안쪽 테두리 + 700(선택되면 채움만), 다른 달 = 칸 전체 투명도 45%, hover = 날짜 원에 control.
 - **금액:** 10.5/500 숫자 글꼴, 수입 "+" `--income`, 지출 "-" `--expense`, 1,000 이상 K, 1,000,000 이상 M. 있는 것만 수입 → 지출 순으로 날짜 바로 아래부터 쌓는다.
 - **씀씀이 원:** 지름 = 6 + 9 × √(그날 지출 ÷ 하루 예산), 최대 24. 하루 예산 = 월 예산 ÷ 그 달 일수(그룹 탭이면 그 그룹 예산). 예산이 없으면 그 달 지출이 있는 날들의 지출 중앙값. 24에서 멈춘 날(하루 예산의 약 4배 초과)은 1.5px 틈 + 1.5px 바깥 테. 색 `--spend`, 수입에는 원이 없다. 원은 글자 아래 남은 자리에만 그려 금액을 덮지 않는다. 주간 달력에서도 기준은 한 달 전체라 펼쳐도 크기가 같다. 웹 `spendDot.ts`, iOS `SpendingDisc`.
 - **주간 달력:** 격자 위 줄에 ‹ 11월 29일 – 12월 5일 ›(13/600, `NumberedText`, 화살표 44×44)와 오른쪽 "한 달 보기 ⌄" / "한 주 보기 ⌃"(13/600 accent). 밀기는 한 주씩.
@@ -745,7 +745,7 @@ components:
 
 ### Transaction Row
 - **Style:** 최소 높이 60, 안쪽 8·12, 반경 12(눌림 면). 왼쪽 카테고리 원 38, 카테고리 이름 15/700 + 배지, 그 아래 "● 분류, 메모"(12.5, ink-soft, 점은 분류 색), 오른쪽 금액 16/500(종류 색 + 부호, "원"은 한 단계 작게) 위, 날짜 11.5/400 아래.
-- **배지:** micro, 반경 4, 안쪽 1·5. "반복" recurring, "고정" fixed, 바탕은 같은 색 8% 틴트(iOS 12%).
+- **배지:** micro, 반경 4, 안쪽 1·5. "반복" recurring, "고정" fixed, 바탕은 같은 색 8% 틴트(웹·iOS 같음, micro 글자 4.5:1 유지).
 - **State:** hover 먹 4%, 누름 먹 6%. 휴대폰은 왼쪽으로 밀어 삭제, 마우스 환경은 행 끝 휴지통.
 
 ### Floating Buttons
@@ -852,7 +852,8 @@ components:
 | 수입·지출·씀씀이·고정 | `--income` `--expense` `--spend` `--fixed` | `Theme.income` `.expense` `.spendMark` `.fixed` |
 | 위험·반복 | `--danger` `--recurring` | `Theme.danger` `.recurring` |
 | 일요일·토요일 | `--sunday` `--saturday` | `Theme.sunday` `.saturday` |
-| 카드 테두리 | 없음 | `Theme.cardEdge` (Light·Dark는 투명) |
+| 카드 테두리 | 없음 | 없음 |
+| 떠 있는 보조 버튼 고리 | BlackPink `--shadow-2`의 `0 0 0 1px var(--rule)` | `Theme.floatingEdge` (BlackPink만, 나머지 투명) |
 | 테마 값 정의 | `[data-theme='…']` 블록, `@media (prefers-color-scheme: dark)` | `MCPalette.light/.dark/.pink/.blackPink`, `.system = .dynamic(light:dark:)` |
 | 상단 색상 | `data/headerColors.ts` `HEADER_PALETTES`, `headerPanelVars()` → `--p-*` | `HeaderColor.colors(for:)` → `HeaderPanelStyle`, `\.headerPanelStyle` |
 | 상태 표시줄 색 | `data/statusBar.ts` (`--status-bar-bg`, `theme-color`) | `HeaderPanelColors.isDarkPanel` → 상태 표시줄 글자색 |
@@ -870,7 +871,7 @@ components:
 | 반경 | `--r-xs --r-sm --r-md --r-lg --r-full` (+ 리터럴 16·18) | `MCRadius.xs .sm .md .lg .list`, `Circle()`/`Capsule()` |
 | 그림자 | `--shadow-1 --shadow-2 --shadow-3 --shadow-accent` | `View.mcShadow(.popover / .floating / .sheet, in:)`, 추가 버튼은 `.shadow` 직접 |
 | 카드 | surface 면 (설정 `.card` 반경 16, `DayList` 반경 18) | `View.mcCard(radius:)` |
-| 총 자산 선 | `.totalRuled` (1.5px rule-strong) | `LedgerTotalRule()` |
+| 총 자산 선 | `.totalRuled` (1.5px rule-strong) | `LedgerTotalRule()` (1.5pt rule-strong 한 줄) |
 | 빈 상태 | `.empty` (아이콘 + 문구, 최소 96) | `MCEmptyState(systemImage:message:)` |
 | 사용자 색 위 글자 | `readableOn(hex)` (`web/src/domain/palette.ts`) | `Color.readableOn(_:)` |
 | 움직임 | `--dur-press --dur-state --dur-sheet --ease-out` | `MCMotion.press/.state/.sheet`, `withMCAnimation`, `View.mcAnimation(_:value:)` |
@@ -897,16 +898,12 @@ components:
 
 ### 웹과 iOS가 다른 값 (코드 확인, 2026-12-12)
 
-- **Pink 테마:** 웹 바탕 #FCEDF2 / control #F6DDE6 / income #8E3570 / expense #B8322F / spend #F0587E, iOS 바탕 #FFF5F7 / control #FCE8EE / income #9E3C7A / expense #C2255A / spendMark #EC5F86.
-- **BlackPink 테마:** 웹 control #27242B / ink-soft #A8979F / income #5CA4FF / expense·danger #FF7A72 / sunday #FF7A72 / saturday #5CA4FF / spend #FF453A, iOS control #2A272E / textSecondary #9E8C99 / income #4C9AFF / expense·danger #FF453A / sunday #FF5C5C / saturday #5C8FF0 / spendMark #FF5C5C.
-- **Light·Dark 세부:** rule-strong 웹 #8A919D·#7A828F, iOS #9AA2AE·#6E7581. Light recurring 웹 #1F7A55, iOS #2A7354. 어둡게 accent 위 글자: 웹은 accent를 채우지 않고 accent-fill(#2F6BDB) 위 흰 글자, iOS `onAccent`는 #1D2025(글자용 파랑 위 어두운 글자), `onActionFill`이 흰색.
-- **카드 테두리:** iOS Pink·BlackPink는 `cardEdge` 1pt 테두리(카드·칩), 웹은 모든 테마에서 없음.
-- **총 자산 선:** 웹 1.5px rule-strong 한 줄, iOS `LedgerTotalRule` 1pt 두 줄(겹줄) 그대로.
-- **설정 행 높이:** 웹 최소 58(아이콘 타일 32), iOS 최소 56(아이콘 칸 28).
-- **결제수단 칩:** 웹 높이 30·13.5px, iOS 32·`.label`(13). 꺼짐 고리 색: 웹 글자색, iOS 분류 색.
-- **달력 날짜 원:** 웹 24(데스크톱 28), iOS 25(`@ScaledMetric`).
-- **떠 있는 버튼 아래 여백:** 웹 26 + 안전 영역, iOS 14.
-- **배지 틴트:** 웹 8%(micro 글자 4.5:1 유지), iOS 12%.
+웹 값이 정본이다(대비 확인을 거친 토큰). 2026-12-12에 iOS를 웹 값으로 맞췄다: Pink·BlackPink·Light·Dark 테마 색(`MCPalette`), 카드·칩·패널 테두리 없앰, 총 자산 선 1.5pt 한 줄, 결제수단 칩 높이 30, 달력 날짜 원 24, 배지 틴트 8%, iOS 세그먼트 선택 칸 1pt rule(모든 테마). 남은 차이는 아래뿐이다.
+
+- **설정 행 높이 (일부러 다름):** 웹 최소 58(아이콘 타일 32), iOS 최소 56(아이콘 칸 28). 각 플랫폼 목록 관례를 따른다.
+- **떠 있는 버튼 아래 여백 (일부러 다름):** 웹 26 + 안전 영역, iOS 14. iOS는 안전 영역 안쪽 기준이라 숫자가 다르다.
+- **어둡게 accent 위 글자:** 웹은 accent를 채우지 않고 accent-fill(#2F6BDB) 위 흰 글자, iOS `onAccent`는 #1D2025(글자용 파랑 위 어두운 글자), `onActionFill`이 흰색.
+- **결제수단 칩 글자·꺼짐 고리:** 웹 13.5px, iOS `.label`(13). 꺼짐 고리 색: 웹 글자색, iOS 분류 색.
 
 ### 1차 개편 계획(`docs/design-redesign-plan.md` 2장) 대비, 아직 남은 것
 

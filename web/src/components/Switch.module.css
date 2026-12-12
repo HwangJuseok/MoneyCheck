@@ -1,5 +1,5 @@
-/* iOS-style toggle. Off: paper-pressed track with a rule-strong edge (≥3:1 on paper and paper-fresh).
-   On: tint fill (inline, default accent). Knob is paper-fresh with a 1px rule edge. */
+/* iOS-style toggle. Off: --control track with a 1.5px --rule-strong edge (Light: 3.2:1 on --surface,
+   2.8:1 on --bg). On: tint fill (inline, default accent). Knob is --surface with a 1px --rule-strong edge. */
 .switch {
   position: relative;
   flex-shrink: 0;

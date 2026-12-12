@@ -2,8 +2,9 @@
    Colors are defined per theme here only. Component css should use the role tokens
    (--bg --surface --control --text --text-secondary --faded --rule --rule-strong --accent (text) --accent-fill
    (fill) --on-accent --income --expense --spend --fixed --danger --recurring --shadow-1/2/3 --shadow-accent).
-   The month summary panel uses --p-* (header color pref), set inline on the panel. The old names at the bottom of each block
-   (--divider --track --emerald --shadow --accent-2 --sunday --saturday) are aliases kept until W2–W5. */
+   --sunday / --saturday are real per-theme vars (calendar weekend text). The month summary panel uses --p-* (header
+   color pref), set inline on the panel. The old names at the bottom of each block (--divider --track --emerald
+   --shadow --accent-2) are aliases kept until W2–W5. */
 
 /* ---------- Scales shared by every theme ---------- */
 :root {
@@ -66,7 +67,7 @@
   --text-secondary: #5d6472;
   --faded: #a8aeb9; /* disabled / other-month only */
   --rule: #e6e8ec;
-  --rule-strong: #8a919d; /* >=3:1 edges (switch off, unassigned dot) */
+  --rule-strong: #8a919d; /* edges (switch off, unassigned dot): 3.2:1 on surface, 2.8:1 on ground */
   --accent: #1f62e0; /* action blue as text */
   --accent-fill: #1f62e0; /* action blue as a fill (selected day, primary buttons) */
   --on-accent: #ffffff;

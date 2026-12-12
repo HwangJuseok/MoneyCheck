@@ -164,8 +164,8 @@ public enum Theme {
     /// 동작 채움: 고른 날 원, 내역 추가 버튼
     public static var actionFill: Color { color(\.actionFill) }
     public static var onActionFill: Color { color(\.onActionFill) }
-    /// 카드 테두리 (Light·Dark는 투명)
-    public static var cardEdge: Color { color(\.cardEdge) }
+    /// 떠 있는 보조 버튼의 1pt 고리 (BlackPink만, 나머지는 투명)
+    public static var floatingEdge: Color { color(\.floatingEdge) }
 
     // MARK: 기존 이름 (새 역할 색으로 연결)
 

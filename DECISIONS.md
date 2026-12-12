@@ -234,3 +234,4 @@
 - [질문 2026-12-12] 재개편 배포 시점: ①지금 웹 먼저 배포(main 병합→Vercel, DB 변경 없음; 무료 글꼴은 웹 배포 뒤라야 iOS가 받음) 후 스토어 스크린샷 재촬영 ②스토어 스크린샷·DESIGN.md까지 끝낸 뒤 한 번에 ③아직 배포 안 함. 추천 ①.
 - [답 2026-12-12] 지금 웹 먼저 배포.
 - DESIGN.md 재개편 기준으로 갱신(2026-12-12). 문서 작업 중 찾은 웹·iOS 어긋남(Pink·BlackPink·rule-strong 등 테마 값, iOS 저축 겹줄·Pink 카드 테두리, 칩 30/32·날짜 원 24/25 등 작은 수치, 옛 CSS 주석)은 DESIGN.md Plan Deviations에 기록. 스스로 정함: 맞출 때는 웹 값(1차 개편 W1에서 대비 측정함) 기준으로 iOS를 맞춤 — 후속 작업.
+- iOS 테마 값을 웹에 맞춤(2026-12-12): Light·Dark rule-strong, Light recurring, Pink·BlackPink 색, 저축 합계 선 1.5pt 한 줄, Pink 카드 테두리 제거(떠 있는 버튼 고리는 BlackPink만 floatingEdge), 칩 30·날짜 원 24·배지 틴트 8%. 세그먼트 칸은 웹처럼 1pt rule 선(Light·Dark에 새로 생김). 일부러 남긴 차이: 설정 행 58/56, 떠 있는 버튼 아래 여백. iOS 빌드 성공·경고 0, 웹 759. Pink 화면은 iOS 테마가 앱 데이터에 저장돼 화면 조작 없이 못 바꿔 미확인(스토어 스크린샷 때 함께 확인).

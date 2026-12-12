@@ -1,5 +1,5 @@
-/* Track = paper-pressed. Filled variant: the selected segment takes the given color (inline).
-   Pill variant: the selected segment is raised paper-fresh with a 1px rule. */
+/* Track = --control. Filled variant: the selected segment takes the given color (inline).
+   Pill variant: the selected segment is --surface with a 1px --rule. */
 .group {
   display: flex;
   gap: 2px;

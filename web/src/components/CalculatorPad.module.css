@@ -1,5 +1,5 @@
-/* Calculator bottom sheet. Display = paper-fresh + 1px rule; keys = paper-pressed.
-   Ink roles: clear = red-ink, operators = ochre-ink (= fills ochre), 입력 완료 = accent. */
+/* Calculator bottom sheet. Display = --surface + 1px --rule; keys = --control.
+   Text roles: clear = --danger, operators = --fixed ("=" filled --fixed), 입력 완료 = --accent-fill. */
 .pad {
   display: flex;
   flex-direction: column;

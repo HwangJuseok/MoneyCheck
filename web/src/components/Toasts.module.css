@@ -11,7 +11,7 @@
   pointer-events: none;
 }
 
-/* Popover paper: paper-fresh + 1px rule + popover shadow. Errors: red-ink border and a leading icon. */
+/* Popover surface: --surface + 1px --rule + --shadow-1. Errors: --danger border and a leading icon. */
 .toast {
   pointer-events: auto;
   display: flex;

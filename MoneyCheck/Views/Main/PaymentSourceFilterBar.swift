@@ -108,7 +108,7 @@ public struct PaymentSourceFilterBar: View {
                 action()
             }
         } label: {
-            // 보이는 칩 높이 32, 위아래 6씩 더해 눌림 영역 44
+            // 보이는 칩 높이 30, 위아래 7씩 더해 눌림 영역 44
             HStack(spacing: 6) {
                 if case .color(let dotColor) = dot {
                     ZStack {
@@ -127,19 +127,13 @@ public struct PaymentSourceFilterBar: View {
             }
             .padding(.horizontal, MCSpace.sm)
             .padding(.vertical, 6)
-            .frame(minHeight: 32)
+            .frame(minHeight: 30)
             .foregroundStyle(isFilled ? Theme.background : (isActive ? Theme.text : Theme.textSecondary))
             .background(
                 Capsule()
                     .fill(isFilled ? Theme.text : Theme.surface)
             )
-            .overlay {
-                if !isFilled {
-                    Capsule()
-                        .strokeBorder(Theme.cardEdge, lineWidth: 1)
-                }
-            }
-            .padding(.vertical, 6)
+            .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

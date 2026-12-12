@@ -181,7 +181,6 @@ public struct MainView: View {
         }
         .background(Theme.surface, in: shape)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.cardEdge, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("상세 패널")
     }
@@ -338,7 +337,7 @@ public struct MainView: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(width: 48, height: 48)
                     .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.cardEdge, lineWidth: 1))
+                    .overlay(Circle().strokeBorder(Theme.floatingEdge, lineWidth: 1))
                     .mcShadow(.floating, in: Circle())
                     .contentShape(Circle())
             }
