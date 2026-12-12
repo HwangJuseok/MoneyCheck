@@ -45,6 +45,43 @@ body{font-family:"Apple SD Gothic Neo",sans-serif;color:var(--ink);-webkit-font-
 .over .bar .f{border-radius:4px 0 0 4px}
 
 
+.sum.n3{grid-template-columns:1fr 1fr 1fr}
+.sum.n3 dd{font-size:18px}
+.sum.n3 > div:nth-child(2){text-align:center}
+.sum.n1{grid-template-columns:1fr}
+.sum.n1 dt{font-size:14px}
+.sum.n1 dd{font-size:34px;letter-spacing:-.015em}
+.noamt .cell .lbl{display:none}
+.nodisc .cell .pit{display:none}
+.noamt .cell{height:54px}.nodisc .cell{height:52px}.noamt.nodisc .cell{height:40px}
+body:not(:has(.chips)) .dow{margin-top:14px}
+.edit [data-k]{position:relative;outline:1.5px dashed color-mix(in srgb,var(--ink) 30%,transparent);outline-offset:4px;border-radius:4px}
+.edit .panel [data-k]{outline-color:color-mix(in srgb,var(--p-fg) 35%,transparent)}
+.edit .off dd,.edit .off .bar,.edit .off .line span,.edit .off .chip{opacity:.3}
+.edit .off dt,.edit .off .line b{color:var(--gray)}
+.edit .panel .off dt{color:var(--p-sec)}
+.edit .chips .bdg{align-self:center;margin-right:0}
+.bdg{display:inline-grid;vertical-align:-5px;margin-right:6px;flex:none;width:20px;height:20px;border-radius:50%;place-items:center;background:var(--surface);color:var(--gray);box-shadow:inset 0 0 0 1.5px var(--faint);z-index:3}
+.bdg.on{background:var(--act);color:#fff;box-shadow:none}
+.budget .line b .bdg svg{color:#fff}
+
+/* ── 화면 배치 ── */
+.strip{--p-fg:var(--ink);--p-sec:var(--gray);--p-track:var(--track2);--p-fill:var(--ink);--p-warn:#D63A43;
+  background:var(--surface);color:var(--ink);border-radius:16px;padding:12px 14px 14px;margin:4px 0 10px}
+.strip .sum{margin-top:0;grid-template-columns:repeat(var(--n),1fr);row-gap:8px}
+.strip .sum dt{font-size:11.5px}
+.strip .sum dd{font-size:16.5px}
+.strip .sum.n1 dd{font-size:22px}
+.strip .sum.n3 > div{text-align:center}.strip .sum > div:first-child{text-align:left}.strip .sum.n2 > div:last-child,.strip .sum.n3 > div:last-child{text-align:right}
+.strip .budget{margin-top:12px}
+.strip .budget .line b{font-size:14px}.strip .budget .line b .fu{font-size:15px}
+.strip .bar{height:6px}
+.lay-cal .panel{padding-bottom:14px}
+.weekhead{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px}
+.weekhead b{font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px}
+.weekhead b span{color:var(--gray);display:grid}
+.weekhead .ex{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:600;color:var(--act-text)}
+.lay-week .list{margin-top:8px}
 /* ── 그룹 선택 변형 ── */
 /* 1안: 판 안 캡슐 */
 .pg{display:flex;align-items:center;gap:8px;margin-top:10px}
@@ -175,9 +212,24 @@ document.querySelector('.cd').innerHTML=icon('chevron-down',18,2.6);
 const over=q.get('over')==='1';
 const S=over?{inc:'3,250,000',exp:'1,150,000',mon:'2,100,000',yr:'4,604,400'}:{inc:'3,250,000',exp:'968,250',mon:'2,281,750',yr:'4,786,150'};
 const W='<span class="won">원</span>';
-document.getElementById('sum').innerHTML=`<div><dt>수입</dt><dd class="fu">${S.inc}${W}</dd></div><div class="r"><dt>월간 합계</dt><dd class="fu">${S.mon}${W}</dd></div><div><dt>지출</dt><dd class="fu">${S.exp}${W}</dd></div><div class="r"><dt>연간 합계</dt><dd class="fu">${S.yr}${W}</dd></div>`;
-document.getElementById('budget').innerHTML=budgetHTML(over);
-if(over)document.getElementById('budget').classList.add('over');
+// 첫 화면 구성: ?show=inc,exp,mon,yr,bud,chips,amt,disc (없으면 모두 켬)
+const SHOW=new Set((q.get('show')||'inc,exp,mon,yr,bud,chips,amt,disc').split(','));
+const EDIT=q.get('edit')==='1';
+const ITEMS=[['inc','수입',S.inc],['exp','지출',S.exp],['mon','월간 합계',S.mon],['yr','연간 합계',S.yr]].filter(x=>EDIT||SHOW.has(x[0]));
+const sumEl=document.getElementById('sum');sumEl.classList.add('n'+ITEMS.length);
+const cellH=(k,l,v,cls='')=>`<div class="${cls}" data-k="${k}"><dt>${l}</dt><dd class="fu">${v}${W}</dd></div>`;
+if(ITEMS.length===4){const [a,b,c,d]=ITEMS;sumEl.innerHTML=cellH(...a)+cellH(...c,'r')+cellH(...b)+cellH(...d,'r');}
+else sumEl.innerHTML=ITEMS.map((x,i)=>cellH(...x,i===ITEMS.length-1&&ITEMS.length>1?'r':'')).join('');
+if(EDIT){document.body.classList.add('edit');document.getElementById('budget').dataset.k='bud';document.querySelector('.chips').dataset.k='chips';
+  setTimeout(()=>document.querySelectorAll('[data-k]').forEach(e=>{const on=SHOW.has(e.dataset.k);if(!on)e.classList.add('off');
+    const b=`<span class="bdg ${on?'on':''}">${on?icon('check',12,3.4):icon('plus',12,3)}</span>`;
+    const t=e.querySelector('dt')||e.querySelector('.line b');if(t)t.insertAdjacentHTML('afterbegin',b);else e.insertAdjacentHTML('afterbegin',b)}),0);}
+else{
+if(!SHOW.has('bud'))document.getElementById('budget').remove();
+if(!SHOW.has('chips'))document.querySelector('.chips').remove();}
+document.body.classList.toggle('noamt',!SHOW.has('amt'));document.body.classList.toggle('nodisc',!SHOW.has('disc'));
+if(document.getElementById('budget'))document.getElementById('budget').innerHTML=budgetHTML(over);
+if(over&&document.getElementById('budget'))document.getElementById('budget').classList.add('over');
 document.getElementById('mg').insertAdjacentHTML('afterbegin',icon('sliders-horizontal',16));
 document.getElementById('ic1').innerHTML=icon('coffee',20);document.getElementById('ic2').innerHTML=icon('shopping-cart',20);
 document.getElementById('ocr').innerHTML=icon('scan-text',22);document.getElementById('add').innerHTML=icon('pencil',24,2.2);
@@ -198,5 +250,20 @@ if(G){document.body.classList.add('g'+G);}
 if(G==='1'){seg.remove();document.querySelector('.sum').insertAdjacentHTML('beforebegin',`<div class="pg" role="tablist" aria-label="그룹"><div class="cap">${pillsHTML()}</div><div class="gm" aria-label="그룹 관리">${icon('sliders-horizontal',18)}</div></div>`);}
 if(G==='2'){seg.outerHTML=`<div class="gp" role="tablist" aria-label="그룹">${pillsHTML()}<div class="mg">${icon('sliders-horizontal',16)}그룹 관리</div></div>`;}
 if(G==='3'){seg.remove();const m=document.querySelector('.month');m.outerHTML=`<div class="mcenter">${m.outerHTML}<div class="gpill" role="button" aria-haspopup="menu" aria-label="그룹: 전체">전체${icon('chevron-down',14,2.6)}</div>${q.get('menu')?`<div class="menu" role="menu"><div class="it on">전체<span class="ck">${icon('check',18,2.6)}</span></div><div class="it"><i class="dot" style="background:#10B981"></i>생활비</div><div class="it"><i class="dot" style="background:#E84393"></i>개인</div><hr><div class="it mg">${icon('sliders-horizontal',17)}그룹 관리</div></div>`:''}</div>`;}
+
+// 화면 배치: ?layout=sum(기본)|cal|week
+const LAY=q.get('layout')||'sum';document.body.classList.add('lay-'+LAY);
+if(LAY==='cal'){
+  const sum=document.getElementById('sum'),bud=document.getElementById('budget');
+  const strip=document.createElement('div');strip.className='strip';
+  if(ITEMS.length<4){sum.style.setProperty('--n',ITEMS.length);sum.innerHTML=ITEMS.map(x=>cellH(...x)).join('');}
+  else sum.style.setProperty('--n',2);
+  strip.appendChild(sum);if(bud)strip.appendChild(bud);
+  document.getElementById('grid').after(strip);
+}
+if(LAY==='week'){
+  const g=document.getElementById('grid');[...g.children].slice(7).forEach(c=>c.remove());
+  document.getElementById('dow').insertAdjacentHTML('beforebegin',`<div class="weekhead"><b><span>${icon('chevron-left',18,2.4)}</span><span class="fu" style="color:var(--ink)">11월 29일 – 12월 5일</span><span>${icon('chevron-right',18,2.4)}</span></b><div class="ex">한 달 보기${icon('chevron-down',16,2.4)}</div></div>`);
+}
 </script>
 </body></html>

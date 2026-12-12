@@ -1,23 +1,24 @@
-/* Group tabs as a segmented control (design comp D / C): a track (--control, radius 11, 3px inset) holding
-   32px segments (radius 9); the selected one is the surface with ink 700, the others ink-soft 600. The group
-   color is a dot before the name. The track scrolls sideways when there are many groups; "그룹 관리" (action
-   blue) sits at the end of the row. */
+/* Group tabs on the header panel (design comp D, group variant 1 "판 안 캡슐"): a fully rounded capsule track
+   (--p-cap, 3px inset) holding 32px pills. The selected pill is the panel ink (--p-fg) with the panel color
+   (--p-bg) as its text; the others are panel ink on the track. The group color is a dot before the name, with a
+   thin panel-colored ring so it stays apart from any pill or track color. The track scrolls sideways when there
+   are many groups; "그룹 관리" is a 38px round icon button (--p-btn) at the end of the row. */
 
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 14px var(--sp-4) 0;
-  flex-shrink: 0;
+  gap: 8px;
+  /* Dashboard keeps its own 14px top padding; comp: 10px above the row, 12px below. */
+  margin: 10px 0 -2px;
 }
 
 .tabs {
   min-width: 0;
   display: flex;
-  gap: 2px;
+  gap: 0;
   padding: 3px;
-  border-radius: 11px;
-  background: var(--control);
+  border-radius: 20px;
+  background: var(--p-cap, var(--p-btn));
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -35,18 +36,18 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 9px;
+  border-radius: 16px;
   font-size: 14px;
   font-weight: 600;
   line-height: var(--lh-tight);
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--p-fg);
   transition:
     color var(--dur-state) var(--ease-out),
     background var(--dur-state) var(--ease-out);
 }
 
-/* 44px touch target over the 32px segment. */
+/* 44px touch target over the 32px pill. */
 .tab::before {
   content: '';
   position: absolute;
@@ -55,19 +56,25 @@
 
 .tab[aria-selected='true'] {
   font-weight: 700;
-  color: var(--text);
-  background: var(--surface);
+  color: var(--p-bg);
+  background: var(--p-fg);
 }
 
 @media (hover: hover) {
   .tab:not([aria-selected='true']):hover {
-    color: var(--text);
+    background: color-mix(in srgb, var(--p-fg) 10%, transparent);
   }
 }
 
+/* Inside the scroll box, so the ring is drawn inset (an outset ring would be clipped). */
 .tab:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--p-fg);
   outline-offset: -2px;
+}
+
+.tab[aria-selected='true']:focus-visible {
+  outline-color: var(--p-bg);
+  outline-offset: -4px;
 }
 
 .dot {
@@ -75,31 +82,44 @@
   height: 8px;
   border-radius: var(--r-full);
   flex-shrink: 0;
+  box-shadow: 0 0 0 1.5px var(--p-bg);
 }
 
 .manage {
+  position: relative;
   flex-shrink: 0;
   margin-left: auto;
-  min-height: 44px;
-  padding: 0 2px;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--accent);
-  border-radius: var(--r-sm);
+  justify-content: center;
+  background: var(--p-btn);
+  color: var(--p-fg);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background var(--dur-state) var(--ease-out);
+}
+
+/* 44px touch target over the 38px button. */
+.manage::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 
 @media (hover: hover) {
   .manage:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    background: color-mix(in srgb, var(--p-fg) 10%, var(--p-btn));
   }
 }
 
+.manage:active {
+  transform: scale(0.94);
+}
+
 .manage:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline: 2px solid var(--p-fg);
+  outline-offset: 2px;
 }

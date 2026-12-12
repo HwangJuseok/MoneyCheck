@@ -1,0 +1,29 @@
+:root{--ground:#F1F2F4;--surface:#FFFFFF;--ink:#1E2229;--gray:#5D6472;--faint:#A8AEB9;--line:#E6E8EC;--act:#1F62E0;--act-text:#1F62E0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;background:var(--ground)}
+body{font-family:"Apple SD Gothic Neo",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;word-break:keep-all;padding-bottom:40px}
+.fu{font-family:Futura,"Apple SD Gothic Neo",sans-serif;font-weight:500}
+.status{height:47px;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 30px;font:600 16px "Apple SD Gothic Neo"}
+.status .sys{display:flex;gap:6px;align-items:center}
+.nav{height:44px;display:flex;align-items:center;padding:0 8px}
+.nav .back{display:flex;align-items:center;color:var(--act-text);font-size:17px;gap:2px}
+h1{font-size:30px;font-weight:800;padding:4px 16px 6px;letter-spacing:-.01em}
+.lead{font-size:14px;color:var(--gray);padding:0 16px 14px;line-height:1.5}
+h3{font-size:14px;font-weight:700;color:var(--gray);padding:6px 30px 7px}
+.group{background:var(--surface);border-radius:16px;margin:0 16px;overflow:hidden}
+.foot{font-size:12.5px;color:var(--gray);padding:7px 30px 16px;line-height:1.5}
+.rowi{min-height:50px;display:flex;align-items:center;padding:0 14px;gap:10px;font-size:16px;font-weight:500}
+.rowi+.rowi{box-shadow:inset 0 1px 0 var(--line)}
+.rowi .v{margin-left:auto;color:var(--gray);font-size:15px}
+.rowi .chev{color:var(--faint);display:grid}
+.rowi small{display:block;font-size:12.5px;color:var(--gray);margin-top:1px}
+.tg{margin-left:auto;flex:none;width:51px;height:31px;border-radius:16px;background:var(--act);position:relative}
+.tg::after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.tg.off{background:#CDD2D9}.tg.off::after{right:auto;left:2px}
+.tg.dis{opacity:.45}
+.pvwrap{margin:0 16px 14px;background:#E4E7EB;border-radius:18px;padding:14px 0 0;display:flex;justify-content:center;overflow:hidden;position:relative}
+.pv{border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 0 0 1px rgba(30,34,41,.08)}
+.pv iframe{border:0;width:390px;height:844px;transform-origin:0 0;display:block}
+.capsule{display:flex;background:#E1E4E9;border-radius:20px;padding:3px;margin:0 16px 14px}
+.capsule .s{flex:1;height:36px;border-radius:17px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--gray)}
+.capsule .s.on{background:var(--ink);color:#fff;font-weight:700}

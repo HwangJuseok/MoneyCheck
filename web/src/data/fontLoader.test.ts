@@ -1,0 +1,178 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createFontLoader, WEB_FONTS, type FontEnvironment, type LoadableFace } from './fontLoader'
+import {
+  DOWNLOADABLE_FONT_STYLES,
+  FONT_STYLE_LABELS,
+  FONT_STYLES,
+  fontStyleFromIOS,
+  isDownloadableFontStyle,
+  loadPrefs,
+  parseFontStyle,
+} from './prefs'
+import type { KeyValueStorage } from './storage'
+
+function memoryStorage(entries: Record<string, string> = {}): KeyValueStorage {
+  const map = new Map(Object.entries(entries))
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => void map.set(key, value),
+    removeItem: (key) => void map.delete(key),
+  }
+}
+
+interface MockFace extends LoadableFace {
+  family: string
+  source: string
+  weight: string
+}
+
+function mockEnvironment(options: { fail?: (source: string) => boolean } = {}) {
+  const created: MockFace[] = []
+  const added: MockFace[] = []
+  let resolveAll: (() => void) | null = null
+  const gate = new Promise<void>((resolve) => {
+    resolveAll = resolve
+  })
+  const env: FontEnvironment = {
+    createFace: (family, source, descriptors) => {
+      const face: MockFace = {
+        family,
+        source,
+        weight: descriptors.weight,
+        load: async () => {
+          await gate
+          if (options.fail?.(source)) throw new Error('network')
+          return face
+        },
+      }
+      created.push(face)
+      return face
+    },
+    addFace: (face) => void added.push(face as MockFace),
+  }
+  return { env, created, added, release: () => resolveAll?.() }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('font style prefs', () => {
+  it('keeps the existing stored values and adds the four downloadable styles', () => {
+    expect(FONT_STYLES.slice(0, 5)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
+    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['pretendard', 'jua', 'gaegu', 'gowundodum'])
+    expect(DOWNLOADABLE_FONT_STYLES.every((s) => (FONT_STYLES as readonly string[]).includes(s))).toBe(true)
+    expect(FONT_STYLE_LABELS).toMatchObject({ pretendard: 'Pretendard', jua: '주아', gaegu: '개구', gowundodum: '고운돋움' })
+  })
+
+  it('parses stored values and falls back to the system font for unknown ones', () => {
+    expect(parseFontStyle('jua')).toBe('jua')
+    expect(parseFontStyle('serif')).toBe('serif')
+    expect(parseFontStyle('comic-sans')).toBe('system')
+    expect(parseFontStyle('')).toBe('system')
+    expect(parseFontStyle(null)).toBe('system')
+    expect(loadPrefs(memoryStorage({ 'mc.fontStyle': 'gowundodum' })).fontStyle).toBe('gowundodum')
+    expect(loadPrefs(memoryStorage({ 'mc.fontStyle': 'some-future-font' })).fontStyle).toBe('system')
+  })
+
+  it('maps iOS AppFontStyle rawValues, including the new ones', () => {
+    expect(fontStyleFromIOS('주아')).toBe('jua')
+    expect(fontStyleFromIOS('Pretendard')).toBe('pretendard')
+    expect(fontStyleFromIOS('개구')).toBe('gaegu')
+    expect(fontStyleFromIOS('고운돋움')).toBe('gowundodum')
+    expect(fontStyleFromIOS('없는 글꼴')).toBe('system')
+  })
+
+  it('knows which styles are downloadable', () => {
+    expect(isDownloadableFontStyle('jua')).toBe(true)
+    expect(isDownloadableFontStyle('system')).toBe(false)
+    expect(isDownloadableFontStyle('nope')).toBe(false)
+  })
+
+  it('points every downloadable style at same-origin /fonts/ files', () => {
+    for (const style of DOWNLOADABLE_FONT_STYLES) {
+      const spec = WEB_FONTS[style]
+      expect(spec.family.startsWith('MC ')).toBe(true)
+      expect(spec.faces.length).toBeGreaterThan(0)
+      for (const face of spec.faces) expect(face.url).toMatch(/^\/fonts\/[a-z]+\/[A-Za-z-]+\.(woff2|ttf|otf)$/)
+    }
+  })
+})
+
+describe('createFontLoader', () => {
+  it('fetches nothing for built-in styles', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const { env, created } = mockEnvironment()
+    const getEnv = vi.fn(() => env)
+    const loader = createFontLoader(getEnv)
+    for (const style of ['system', 'serif', 'rounded', 'monospace', 'light', 'unknown']) {
+      await loader.load(style)
+      expect(loader.status(style)).toBe('loaded')
+    }
+    expect(getEnv).not.toHaveBeenCalled()
+    expect(created).toHaveLength(0)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('loads every face once, then adds them and reports loaded', async () => {
+    const { env, created, added, release } = mockEnvironment()
+    const loader = createFontLoader(() => env)
+    const seen: string[] = []
+    loader.subscribe(() => seen.push(loader.status('gaegu')))
+
+    expect(loader.status('gaegu')).toBe('idle')
+    const first = loader.load('gaegu')
+    const second = loader.load('gaegu')
+    expect(second).toBe(first)
+    expect(loader.status('gaegu')).toBe('loading')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(added).toHaveLength(0)
+
+    release()
+    await first
+    expect(created.map((f) => [f.family, f.weight])).toEqual([
+      ['MC Gaegu', '400'],
+      ['MC Gaegu', '700'],
+    ])
+    expect(created[0].source).toBe("url(/fonts/gaegu/Gaegu-Regular.ttf) format('truetype')")
+    expect(added).toHaveLength(2)
+    expect(loader.status('gaegu')).toBe('loaded')
+    expect(seen).toEqual(['loading', 'loaded'])
+
+    await loader.load('gaegu')
+    expect(created).toHaveLength(2)
+  })
+
+  it('reports an error, adds nothing, and retries on the next call', async () => {
+    let failing = true
+    const { env, created, added, release } = mockEnvironment({ fail: (source) => failing && source.includes('Bold') })
+    release()
+    const loader = createFontLoader(() => env)
+
+    await expect(loader.load('pretendard')).rejects.toThrow('network')
+    expect(loader.status('pretendard')).toBe('error')
+    expect(added).toHaveLength(0)
+
+    failing = false
+    await loader.load('pretendard')
+    expect(loader.status('pretendard')).toBe('loaded')
+    expect(created).toHaveLength(4)
+    expect(added.map((f) => f.weight)).toEqual(['400', '700'])
+  })
+
+  it('fails cleanly when the FontFace API is missing', async () => {
+    const loader = createFontLoader(() => null)
+    await expect(loader.load('jua')).rejects.toThrow()
+    expect(loader.status('jua')).toBe('error')
+  })
+
+  it('keeps styles independent', async () => {
+    const { env, release } = mockEnvironment()
+    release()
+    const loader = createFontLoader(() => env)
+    await loader.load('jua')
+    expect(loader.status('jua')).toBe('loaded')
+    expect(loader.status('gowundodum')).toBe('idle')
+  })
+})

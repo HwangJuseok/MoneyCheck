@@ -9,7 +9,8 @@ import { GroupTabs } from '../components/GroupTabs'
 import { PaymentSourceChips } from '../components/PaymentSourceChips'
 import { RightPanel } from '../components/RightPanel'
 import { TopBar } from '../components/TopBar'
-import { headerPanelVars } from '../data/headerColors'
+import { headerPalette, headerPanelVars } from '../data/headerColors'
+import { setStatusBarColor } from '../data/statusBar'
 import { useIsDarkScheme } from '../hooks/useColorScheme'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useOnline } from '../hooks/useOnline'
@@ -81,20 +82,37 @@ function DemoBadge() {
   )
 }
 
+/**
+ * The status-bar area takes the header panel color (design comp D: the panel reaches the very top), see
+ * data/statusBar.ts: the page canvas (<html> background) and theme-color are the panel color while this screen
+ * is shown, and go back to the ground when it goes away (login, onboarding, …). The fixed strip below (as tall
+ * as the top safe area) keeps the panel color under the status bar of the home-screen app while the page is
+ * scrolled, instead of the numbers running under the clock.
+ */
+function useStatusBarColor(color: string): void {
+  useEffect(() => {
+    setStatusBarColor(color)
+    return () => setStatusBarColor(null)
+  }, [color])
+}
+
 export function MainScreen() {
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const rightTab = useApp((s) => s.rightTab)
   const headerColor = useApp((s) => s.prefs.headerColor)
   const dark = useIsDarkScheme()
   useMainKeyboard()
+  useStatusBarColor(headerPalette(headerColor, dark).bg)
 
   const onList = desktop ? () => actions().setRightTab('month') : () => actions().openSheet({ kind: 'list' })
   const onGraph = desktop ? () => actions().setRightTab('graph') : () => actions().openSheet({ kind: 'graph' })
 
   return (
     <div className={styles.screen} data-layout={desktop ? 'desktop' : 'single'}>
+      <div className={styles.statusBar} aria-hidden="true" />
       <main className={styles.main}>
-        {/* Header panel (design comp D): top bar + month summary on the 상단 색상 colors, from the very top. */}
+        {/* Header panel (design comp D): top bar, group tabs and month summary on the 상단 색상 colors, from the
+            very top. */}
         <div className={styles.panel} style={headerPanelVars(headerColor, dark) as React.CSSProperties}>
           <TopBar
             onList={onList}
@@ -102,11 +120,11 @@ export function MainScreen() {
             listActive={desktop && rightTab === 'month'}
             graphActive={desktop && rightTab === 'graph'}
           />
+          <GroupTabs />
           <Dashboard />
         </div>
         <StatusBanner />
         <DemoBadge />
-        <GroupTabs />
         <PaymentSourceChips />
         <Calendar />
         {!desktop && <DayList />}

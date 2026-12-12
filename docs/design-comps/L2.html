@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>첫 화면 구성</title><link rel="stylesheet" href="set.css">
+<style>
+.pvwrap{padding:16px 0 16px}
+.pv{border-radius:22px;box-shadow:0 0 0 1px rgba(30,34,41,.1),0 6px 16px rgba(30,34,41,.1)}
+.lays{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 16px}
+.lay{background:var(--surface);border-radius:16px;padding:10px 10px 11px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px;font-weight:600;position:relative}
+.lay small{display:block;font-size:12px;color:var(--gray);font-weight:500;text-align:center;margin-top:-5px}
+.lay.on{box-shadow:inset 0 0 0 2px var(--act)}
+.lay .ck{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--act);color:#fff;display:grid;place-items:center}
+.th{width:74px;height:132px;border-radius:10px;background:#EEF0F3;box-shadow:inset 0 0 0 1px #DADDE3;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.th .hd{background:#fff;padding:5px 6px;display:flex;flex-direction:column;gap:3px;box-shadow:0 1px 0 #DADDE3}
+.th i{display:block;height:3px;border-radius:2px;background:#B9BFC8}
+.th i.k{background:#1E2229}
+.th .row2{display:flex;justify-content:space-between}.th .row2 i{width:40%}
+.th .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 2px;padding:2px 6px}
+.th .cal b{width:5px;height:5px;border-radius:50%;background:#C4C9D1;justify-self:center}
+.th .cal b.r{background:#F0525A}
+.th .card{background:#fff;margin:0 5px;border-radius:5px;padding:4px 5px;display:flex;flex-direction:column;gap:3px}
+.capsule{margin:0 16px 6px}
+.note{font-size:12.5px;color:var(--gray);padding:2px 30px 12px;line-height:1.5}
+.cust{display:flex;justify-content:space-between;align-items:center;margin:0 16px 12px;background:#E6EEFD;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#163A86}
+.cust a{color:var(--act-text);font-weight:700;text-decoration:none}
+.gap{height:12px}
+.reset{margin:16px 16px 0;height:48px;border-radius:14px;background:var(--surface);display:grid;place-items:center;font-size:16px;font-weight:600;color:var(--act-text)}
+</style></head><body>
+<script src="common.js"></script><script src="Lcommon.js"></script>
+<div id="st"></div><div class="nav"><div class="back" id="back">설정</div></div>
+<h1>첫 화면 구성</h1>
+<p class="lead">배치와 보이는 항목을 고르면 미리보기에 바로 보여요.</p>
+<div class="pvwrap" id="pv"></div>
+<h3>화면 배치</h3>
+<div class="lays" role="radiogroup" aria-label="화면 배치" id="lays"></div>
+<p class="foot">그룹 고르기는 늘 맨 위 색 판 안에, 결제수단 칩은 늘 달력 바로 위에 있어요.</p>
+<h3>보이는 항목</h3>
+<div class="capsule" role="radiogroup" aria-label="보이는 항목"><div class="s" id="p-simple">간단</div><div class="s" id="p-normal">보통</div><div class="s" id="p-full">자세히</div></div>
+<div id="custom"></div>
+<p class="note" id="pnote"></p>
+<div class="group">
+  <div class="rowi">수입<span class="tg" data-k="inc"></span></div>
+  <div class="rowi">지출<span class="tg" data-k="exp"></span></div>
+  <div class="rowi">월간 합계<span class="tg" data-k="mon"></span></div>
+  <div class="rowi">연간 합계<span class="tg" data-k="yr"></span></div>
+</div>
+<p class="foot">요약 숫자는 하나 이상 켜 두어야 해요.</p>
+<div class="group"><div class="rowi"><div>남은 예산 막대<small>예산을 정하지 않은 달에는 저절로 숨겨져요</small></div><span class="tg" data-k="bud"></span></div></div>
+<div class="gap"></div>
+<div class="group">
+  <div class="rowi"><div>결제수단 칩<small>끄면 모든 결제수단을 함께 보여 줘요</small></div><span class="tg" data-k="chips"></span></div>
+  <div class="rowi">날짜별 금액<span class="tg" data-k="amt"></span></div>
+  <div class="rowi"><div>지출 원<small>그날 쓴 돈만큼 커지는 원</small></div><span class="tg" data-k="disc"></span></div>
+</div>
+<div class="reset">처음 상태로 되돌리기</div>
+<script>
+head();
+const q=new URLSearchParams(location.search);
+const PRESETS={simple:['exp','bud','amt'],normal:['inc','exp','mon','bud','chips','amt','disc'],full:['inc','exp','mon','yr','bud','chips','amt','disc']};
+const NAMES={simple:'간단',normal:'보통',full:'자세히'};
+const lay=q.get('layout')||'cal';
+const show=(q.get('show')||PRESETS.normal.join(',')).split(',');
+const eq=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const preset=Object.keys(PRESETS).find(k=>eq(PRESETS[k],show));
+if(preset)document.getElementById('p-'+preset).classList.add('on');
+else{const base=q.get('base')||'normal';const diff=[...new Set([...PRESETS[base],...show])].filter(k=>PRESETS[base].includes(k)!==show.includes(k)).length;
+  document.getElementById('custom').innerHTML=`<div class="cust"><span>직접 구성: ${NAMES[base]}에서 ${diff}개를 바꿨어요</span><a>${NAMES[base]}으로 되돌리기</a></div>`;}
+document.getElementById('pnote').textContent='간단: 지출, 남은 예산, 날짜별 금액. 보통: 연간 합계만 빼고 모두. 자세히: 모두 보여요.';
+document.querySelectorAll('.tg').forEach(t=>{if(!show.includes(t.dataset.k))t.classList.add('off')});
+document.getElementById('pv').innerHTML=preview(`D.html?g=1&layout=${lay}&show=${show.join(',')}`,.52,844);
+// 배치 썸네일
+const cal=(rows,red)=>`<div class="cal">${Array.from({length:rows*7},(_,i)=>`<b class="${red.includes(i)?'r':''}"></b>`).join('')}</div>`;
+const sumHd=`<div class="hd"><i class="k" style="width:60%"></i><div class="row2"><i></i><i></i></div><div class="row2"><i class="k"></i><i class="k"></i></div><div class="row2"><i></i><i></i></div><div class="row2"><i class="k"></i><i class="k"></i></div><i class="k" style="width:100%;height:4px"></i></div>`;
+const thinHd=`<div class="hd"><i class="k" style="width:60%"></i><i style="width:45%"></i></div>`;
+const list=(n)=>`<div class="card">${Array.from({length:n},()=>`<i style="width:80%"></i><i class="k" style="width:55%"></i>`).join('')}</div>`;
+const LAYS=[
+  ['sum','요약 먼저','처음 설정',sumHd+cal(5,[2,3,5,6,7])+list(1)],
+  ['cal','달력 먼저','달력이 위로',thinHd+cal(5,[2,3,5,6,7])+`<div class="card"><div class="row2"><i class="k"></i><i class="k"></i></div><i class="k" style="width:100%;height:4px"></i></div>`+list(1)],
+  ['week','주간 달력','내역을 크게',sumHd+cal(1,[2,3,5,6])+list(3)],
+];
+document.getElementById('lays').innerHTML=LAYS.map(([k,n,sub,inner])=>`<div class="lay ${k===lay?'on':''}" role="radio" aria-checked="${k===lay}">${k===lay?`<span class="ck">${icon('check',12,3.4)}</span>`:''}<div class="th" aria-hidden="true">${inner}</div>${n}<small>${sub}</small></div>`).join('');
+</script>
+</body></html>

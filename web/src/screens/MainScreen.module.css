@@ -42,6 +42,27 @@
   color: var(--p-fg);
 }
 
+/* Status-bar strip (useStatusBarColor in MainScreen.tsx): fixed, as tall as the top safe area, in the panel color,
+   so the status bar of the home-screen app stays on the panel while the page scrolls. 0px on desktop browsers.
+   On touch screens at least 1px: Safari 26 takes the color of a fixed element at the top edge for the area under
+   the status bar. Under sheets (z 100). */
+.statusBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 50;
+  background: var(--status-bar-bg, var(--bg));
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .statusBar {
+    height: max(env(safe-area-inset-top, 0px), 1px);
+  }
+}
+
 .screen[data-layout='desktop'] {
   height: 100dvh;
   overflow: hidden;

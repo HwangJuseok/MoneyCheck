@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   CreditCard,
+  Hash,
   Info,
   Layers,
   LayoutGrid,
@@ -15,6 +16,7 @@ import {
 import { won } from '../../domain'
 import { useApp } from '../../data/appStore'
 import { paymentsEnabled } from '../../data/payments'
+import { NUMBER_FONT_LABELS } from '../../data/numberFont'
 import { FONT_STYLE_LABELS, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
@@ -42,6 +44,7 @@ interface SettingsHubProps {
 export function SettingsHub({ onOpen }: SettingsHubProps) {
   const theme = useApp((s) => s.prefs.theme)
   const fontStyle = useApp((s) => s.prefs.fontStyle)
+  const numberFont = useApp((s) => s.prefs.numberFont)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
   const categoryCount = useApp((s) => s.categories.filter((c) => !c.deleted).length)
   const sourceCount = useApp((s) => s.paymentSources.filter((p) => !p.deleted).length)
@@ -55,6 +58,7 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
       <SettingsGroup title="일반">
         <SettingsRow icon={Palette} title="테마 설정" value={THEME_LABELS[theme]} onClick={() => onOpen('theme')} />
         <SettingsRow icon={Type} title="글자 스타일" value={FONT_STYLE_LABELS[fontStyle]} onClick={() => onOpen('font')} />
+        <SettingsRow icon={Hash} title="숫자 글꼴" value={NUMBER_FONT_LABELS[numberFont]} onClick={() => onOpen('numberFont')} />
       </SettingsGroup>
 
       <SettingsHeaderColorCard />

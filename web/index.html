@@ -14,6 +14,49 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MoneyCheck" />
+    <!--
+      저장된 기기 설정으로 첫 화면 전에 정합니다 (src/data/statusBar.ts, src/data/numberFont.ts와 같은 규칙,
+      src/data/statusBar.test.ts가 이 스크립트를 직접 돌려 확인).
+      1) 홈 화면 앱 상태 표시줄: 밝은 상단 판(기본·하늘, 밝은 화면)은 'default'(검은 글자), 나머지는
+         'black-translucent'(판이 상태 표시줄 밑까지, 흰 글자). 흰 판 위 흰 시계 글자가 안 보이는 문제를 막습니다.
+      2) 숫자 글꼴: <html data-num>을 미리 넣고, 고른 앱 숫자 글꼴(보통·굵게 WOFF, 각 8KB 안팎)만 미리 받습니다.
+    -->
+    <script>
+      ;(function () {
+        try {
+          var store = window.localStorage
+          var theme = store.getItem('mc.theme')
+          if (['System', 'Light', 'Dark', 'Pink', 'BlackPink'].indexOf(theme) < 0) theme = 'System'
+          var dark =
+            theme === 'Dark' ||
+            theme === 'BlackPink' ||
+            (theme === 'System' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var header = store.getItem('mc.headerColor')
+          if (['basic', 'sky', 'cobalt', 'navy', 'green', 'pink'].indexOf(header) < 0) header = 'basic'
+          var lightPanel = !dark && (header === 'basic' || header === 'sky')
+          var meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+          if (meta) meta.setAttribute('content', lightPanel ? 'default' : 'black-translucent')
+
+          var num = store.getItem('mc.numberFont')
+          if (['dongle', 'kongal', 'malang', 'sseukssak', 'futura', 'followText'].indexOf(num) < 0) num = 'dongle'
+          document.documentElement.setAttribute('data-num', num)
+          var files = { dongle: 'Dongle', kongal: 'Kongal', malang: 'Malang', sseukssak: 'Sseukssak' }
+          if (files[num]) {
+            ;['Regular', 'Bold'].forEach(function (weight) {
+              var link = document.createElement('link')
+              link.rel = 'preload'
+              link.as = 'font'
+              link.type = 'font/woff'
+              link.crossOrigin = 'anonymous'
+              link.href = '/fonts/numerals/MoneyCheck' + files[num] + '-' + weight + '.woff'
+              document.head.appendChild(link)
+            })
+          }
+        } catch (e) {
+          /* 기본값(black-translucent, 동글)으로 시작 */
+        }
+      })()
+    </script>
     <!-- 아이폰 홈 화면 앱 실행 화면 (scripts/make-splash.mjs로 생성). 밝은 화면 먼저, 어두운 화면(prefers-color-scheme: dark)은 뒤에 -->
     <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/splash-320x568@2x-light.png" />
     <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/splash-375x667@2x-light.png" />

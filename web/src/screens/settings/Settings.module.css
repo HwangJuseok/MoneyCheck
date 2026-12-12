@@ -947,6 +947,41 @@ button.row.muted:disabled {
   font-weight: var(--font-weight-base);
 }
 
+/* 숫자 글꼴 rows: the sample line in that row's numeral font (data-num) over the current 글자 스타일. */
+.numberSample {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font);
+  font-size: 18px;
+  font-weight: var(--font-weight-base);
+  line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  /* wraps instead of cutting off on narrow phones (the checkmark takes room on the chosen row) */
+  overflow-wrap: anywhere;
+}
+
+.fontStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fontSpinner {
+  flex-shrink: 0;
+  animation: fontSpin 0.9s linear infinite;
+}
+
+@keyframes fontSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fontError {
+  color: var(--danger);
+}
+
 /* ----- theme swatch ----- */
 
 .themeSwatch {

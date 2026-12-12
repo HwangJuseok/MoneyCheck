@@ -242,30 +242,88 @@
   --shadow: var(--shadow-2);
 }
 
-/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. No web fonts. Numerals follow the chosen style. */
+/* Font styles (iOS AppFontStyle), Korean-friendly fallbacks. Numerals use the 숫자 글꼴 (--font-num) in front of
+   every style; see below. Built-in styles use only fonts already on the device. The four downloadable styles (Pretendard, 주아, 개구,
+   고운돋움) name an "MC …" family that data/fontLoader.ts adds to document.fonts after the first download;
+   until then (or if it fails) the system stack below it shows. */
 :root {
   /* 시스템 폰트 (default): Futura for numerals and Latin, Apple SD Gothic Neo for Korean (design comp D).
      Both ship with macOS / iOS; elsewhere the stack falls through to Pretendard / Noto Sans KR / Malgun Gothic. */
   --font-base: Futura, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system,
     sans-serif;
-  --font: var(--font-base);
+  /* Stack used under a downloadable font while it loads (no Futura: numerals follow the chosen font). */
+  --font-download-fallback: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+  /* 숫자 글꼴 (data/numberFont.ts, <html data-num>): a family placed in front of every style. Its @font-face rules
+     (styles/numerals.css) cover only digits, signs and the Hangul units, so other text falls through to the
+     style's own stack (--font-text). Default: MoneyCheck Dongle. */
+  --font-num: 'MoneyCheck Dongle';
+}
+
+[data-num='kongal'] {
+  --font-num: 'MoneyCheck Kongal';
+}
+
+[data-num='malang'] {
+  --font-num: 'MoneyCheck Malang';
+}
+
+[data-num='sseukssak'] {
+  --font-num: 'MoneyCheck Sseukssak';
+}
+
+[data-num='futura'] {
+  --font-num: 'MoneyCheck Futura';
+}
+
+/* 글자 스타일 따라가기: a family no @font-face declares, so browsers skip it and numerals use --font-text. (Not
+   var(--font-text): that would pin the page's style into the 글자 스타일 preview rows.) */
+[data-num='followText'] {
+  --font-num: 'MoneyCheck Follow Text';
+}
+
+/* Repeated on [data-font] so a preview element (settings 글자 스타일 rows) gets its own style, not the page's. */
+:root,
+[data-font] {
+  --font-text: var(--font-base);
   --font-weight-base: 400;
+  --font: var(--font-num), var(--font-text);
+}
+
+/* A [data-num] element (settings 숫자 글꼴 samples) recomposes --font with its own numeral family. */
+[data-num] {
+  --font: var(--font-num), var(--font-text);
 }
 
 [data-font='serif'] {
-  --font: Georgia, 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', 'Batang', serif;
+  --font-text: Georgia, 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', 'Batang', serif;
 }
 
 [data-font='rounded'] {
-  --font: 'Avenir Next', ui-rounded, 'SF Pro Rounded', 'Nanum Square Round', 'Apple SD Gothic Neo', 'Noto Sans KR',
+  --font-text: 'Avenir Next', ui-rounded, 'SF Pro Rounded', 'Nanum Square Round', 'Apple SD Gothic Neo', 'Noto Sans KR',
     'Malgun Gothic', sans-serif;
 }
 
 [data-font='monospace'] {
-  --font: Menlo, ui-monospace, 'SF Mono', 'D2Coding', Consolas, 'Noto Sans Mono CJK KR', monospace;
+  --font-text: Menlo, ui-monospace, 'SF Mono', 'D2Coding', Consolas, 'Noto Sans Mono CJK KR', monospace;
 }
 
 [data-font='light'] {
-  --font: 'Helvetica Neue', system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --font-text: 'Helvetica Neue', system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
   --font-weight-base: 300;
+}
+
+[data-font='pretendard'] {
+  --font-text: 'MC Pretendard', var(--font-download-fallback);
+}
+
+[data-font='jua'] {
+  --font-text: 'MC Jua', var(--font-download-fallback);
+}
+
+[data-font='gaegu'] {
+  --font-text: 'MC Gaegu', var(--font-download-fallback);
+}
+
+[data-font='gowundodum'] {
+  --font-text: 'MC Gowun Dodum', var(--font-download-fallback);
 }

@@ -1,4 +1,5 @@
 @import './styles/themes.css';
+@import './styles/numerals.css';
 
 * {
   box-sizing: border-box;
@@ -8,7 +9,17 @@ html,
 body {
   margin: 0;
   padding: 0;
+}
+
+/* The page canvas is the status-bar color (data/statusBar.ts): the header panel color on the main screen
+   (--status-bar-bg, set by MainScreen), the ground elsewhere. Safari 26 tints the area under the status bar and
+   its top scroll-edge blur from the page (not from theme-color), so the canvas has to match the panel or a darker
+   blurred band shows over it. The body paints the ground over the page itself, so the canvas only shows above
+   it; no vertical rubber band (it would show the panel color under the last row). */
+html {
   height: 100%;
+  background-color: var(--status-bar-bg, var(--bg));
+  overscroll-behavior-y: none;
 }
 
 body {

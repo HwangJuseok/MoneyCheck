@@ -3,10 +3,23 @@
 
 import { ALL_GROUP_KEY, APP_THEMES, type AppTheme } from '../domain'
 import { DEFAULT_HEADER_COLOR, parseHeaderColor, type HeaderColor } from './headerColors'
+import { DEFAULT_NUMBER_FONT, parseNumberFont, type NumberFont } from './numberFont'
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
-export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light'] as const
+export const FONT_STYLES = ['system', 'serif', 'rounded', 'monospace', 'light', 'pretendard', 'jua', 'gaegu', 'gowundodum'] as const
 export type FontStyle = (typeof FONT_STYLES)[number]
+
+/**
+ * Styles whose font files are downloaded from our own /fonts/ the first time they are used
+ * (data/fontLoader.ts). Nothing is fetched for the other styles. Older clients that do not know these
+ * values read them as 'system' (parseFontStyle).
+ */
+export const DOWNLOADABLE_FONT_STYLES = ['pretendard', 'jua', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
+export type DownloadableFontStyle = (typeof DOWNLOADABLE_FONT_STYLES)[number]
+
+export function isDownloadableFontStyle(style: string): style is DownloadableFontStyle {
+  return (DOWNLOADABLE_FONT_STYLES as readonly string[]).includes(style)
+}
 
 /** Korean labels (iOS AppFontStyle rawValues), in the same order as FONT_STYLES. */
 export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
@@ -15,6 +28,15 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   rounded: '둥근 고딕',
   monospace: '고정폭 폰트',
   light: '얇은 캡션',
+  pretendard: 'Pretendard',
+  jua: '주아',
+  gaegu: '개구',
+  gowundodum: '고운돋움',
+}
+
+/** Stored value → font style. Unknown / missing values (e.g. a style from a newer client) become 'system'. */
+export function parseFontStyle(value: string | null | undefined): FontStyle {
+  return (FONT_STYLES as readonly string[]).includes(value ?? '') ? (value as FontStyle) : 'system'
 }
 
 export const THEME_LABELS: Record<AppTheme, string> = {
@@ -33,6 +55,8 @@ export interface Prefs {
   showYearlyTotal: boolean
   /** 상단 색상: month summary panel colors, independent of the theme (data/headerColors.ts). */
   headerColor: HeaderColor
+  /** 숫자 글꼴 (data/numberFont.ts), device-local like iOS. */
+  numberFont: NumberFont
   lastPaymentSourceID: string | null
 }
 
@@ -42,6 +66,7 @@ export const DEFAULT_PREFS: Prefs = {
   calendarStartWeekday: 1,
   showYearlyTotal: true,
   headerColor: DEFAULT_HEADER_COLOR,
+  numberFont: DEFAULT_NUMBER_FONT,
   lastPaymentSourceID: null,
 }
 
@@ -51,6 +76,7 @@ export const PREF_KEYS = {
   calendarStartWeekday: 'mc.calendarStartWeekday',
   showYearlyTotal: 'mc.showYearlyTotal',
   headerColor: 'mc.headerColor',
+  numberFont: 'mc.numberFont',
   lastPaymentSourceID: 'mc.lastPaymentSourceID',
 } as const satisfies Record<keyof Prefs, string>
 
@@ -71,12 +97,14 @@ export function loadPrefs(storage: KeyValueStorage): Prefs {
   const yearly = storage.getItem(PREF_KEYS.showYearlyTotal)
   const last = storage.getItem(PREF_KEYS.lastPaymentSourceID)
   const header = storage.getItem(PREF_KEYS.headerColor)
+  const numberFont = storage.getItem(PREF_KEYS.numberFont)
   return {
     theme: (APP_THEMES as readonly string[]).includes(theme ?? '') ? (theme as AppTheme) : DEFAULT_PREFS.theme,
-    fontStyle: (FONT_STYLES as readonly string[]).includes(font ?? '') ? (font as FontStyle) : DEFAULT_PREFS.fontStyle,
+    fontStyle: parseFontStyle(font),
     calendarStartWeekday: weekday === '2' ? 2 : 1,
     showYearlyTotal: yearly == null ? DEFAULT_PREFS.showYearlyTotal : yearly === 'true',
     headerColor: parseHeaderColor(header),
+    numberFont: parseNumberFont(numberFont),
     lastPaymentSourceID: last ? last.toLowerCase() : null,
   }
 }

@@ -29,8 +29,10 @@ function Tab({ title, selected, color, onClick }: TabProps) {
 }
 
 /**
- * Group tabs [전체][그룹…] above the payment-source chips (GROUPS_PLAN §3). Rendered only while at least one
- * live group exists, so a household without groups sees the same screen as before.
+ * Group tabs [전체][그룹…] on the header panel, between the top bar and the month figures (design comp D,
+ * group variant 1: capsule switch in the panel colors; GROUPS_PLAN §3). "그룹 관리" is a round icon button at
+ * the end of the row. Rendered only while at least one live group exists, so a household without groups sees
+ * the same screen as before.
  */
 export function GroupTabs() {
   const groups = usePaymentGroups()
@@ -58,9 +60,14 @@ export function GroupTabs() {
           )
         })}
       </div>
-      <button type="button" className={styles.manage} onClick={openGroupSettings}>
-        <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-        그룹 관리
+      <button
+        type="button"
+        className={styles.manage}
+        aria-label="그룹 관리"
+        title="그룹 관리"
+        onClick={openGroupSettings}
+      >
+        <SlidersHorizontal size={18} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   )

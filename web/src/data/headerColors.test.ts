@@ -10,6 +10,7 @@ import {
   headerPanelVars,
   parseHeaderColor,
 } from './headerColors'
+import { contrastRatio } from '../domain/palette'
 import { DEFAULT_PREFS, PREF_KEYS, loadPrefs, savePref } from './prefs'
 import { createMemoryStorage } from './storage'
 
@@ -59,10 +60,34 @@ describe('header color pref', () => {
     expect(headerPalette('cobalt', true).bg).toBe('#0F3C93')
     expect(headerPalette('pink', false).warn).toBe('#FFD25E')
     for (const key of HEADER_COLORS) {
-      expect(Object.keys(HEADER_PALETTES[key].light).sort()).toEqual(['bg', 'btn', 'fg', 'fill', 'sec', 'track', 'warn'])
-      expect(Object.keys(HEADER_PALETTES[key].dark).sort()).toEqual(['bg', 'btn', 'fg', 'fill', 'sec', 'track', 'warn'])
+      expect(Object.keys(HEADER_PALETTES[key].light).sort()).toEqual(['bg', 'btn', 'cap', 'fg', 'fill', 'sec', 'track', 'warn'])
+      expect(Object.keys(HEADER_PALETTES[key].dark).sort()).toEqual(['bg', 'btn', 'cap', 'fg', 'fill', 'sec', 'track', 'warn'])
     }
     expect(headerPanelVars('green', false)).toMatchObject({ '--p-bg': '#1F6B50', '--p-fg': '#FFFFFF', '--p-sec': '#D5EDE3' })
+    // Group capsule track (comp panels.js cap): a dark wash on the strong light panels, the button ground elsewhere.
+    expect(headerPalette('cobalt', false).cap).toBe('rgba(0,0,0,.16)')
+    expect(headerPalette('cobalt', true).cap).toBe(headerPalette('cobalt', true).btn)
+    expect(headerPalette('basic', false).cap).toBe('#F1F2F4')
+    expect(headerPanelVars('pink', false)['--p-cap']).toBe('rgba(0,0,0,.16)')
+  })
+
+  it('keeps the group capsule readable (AA) on every preset', () => {
+    // rgba(r,g,b,a) or #RRGGBB laid over an opaque #RRGGBB ground → #RRGGBB.
+    const over = (color: string, ground: string): string => {
+      const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+      const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(color.replace(/\s/g, ''))
+      if (!m) return color
+      const a = Number(m[4])
+      const g = hex(ground)
+      return `#${[1, 2, 3].map((i, k) => Math.round(Number(m[i]) * a + g[k] * (1 - a)).toString(16).padStart(2, '0')).join('')}`
+    }
+    for (const key of HEADER_COLORS) {
+      for (const p of [HEADER_PALETTES[key].light, HEADER_PALETTES[key].dark]) {
+        const track = over(p.cap, p.bg)
+        expect(contrastRatio(p.fg, track), `${key} ${p.bg} names on the track`).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(p.bg, p.fg), `${key} ${p.bg} selected name`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 
   it('travels in the backup settings bundle as an optional field', () => {

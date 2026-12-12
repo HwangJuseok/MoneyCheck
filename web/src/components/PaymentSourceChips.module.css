@@ -8,8 +8,8 @@
   display: flex;
   gap: 7px;
   overflow-x: auto;
-  /* Vertical room keeps the focus ring inside the scroll box. */
-  padding: 10px var(--sp-4);
+  /* Vertical room keeps the focus ring inside the scroll box; 14px under the header panel (comp D). */
+  padding: 14px var(--sp-4) 10px;
   scrollbar-width: none;
   flex-shrink: 0;
 }

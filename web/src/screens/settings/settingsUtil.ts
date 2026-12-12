@@ -17,11 +17,13 @@ import {
 } from '../../domain'
 import { paymentsEnabled } from '../../data/payments'
 import { isHeaderColor } from '../../data/headerColors'
+import { parseNumberFont } from '../../data/numberFont'
 import { fontStyleFromIOS, type Prefs } from '../../data/prefs'
 
 export const SETTINGS_PAGES = [
   'theme',
   'font',
+  'numberFont',
   'calendar',
   'categories',
   'groups',
@@ -37,6 +39,7 @@ export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 export const SETTINGS_PAGE_TITLES: Record<SettingsPage, string> = {
   theme: '테마 설정',
   font: '글자 스타일',
+  numberFont: '숫자 글꼴',
   calendar: '캘린더 설정',
   categories: '카테고리 관리',
   groups: '그룹 관리',
@@ -151,6 +154,8 @@ export function prefsFromBackupSettings(settings: BackupSettings | null): Partia
   if ((APP_THEMES as readonly string[]).includes(settings.theme)) prefs.theme = settings.theme as AppTheme
   // 상단 색상 (optional): an unknown value leaves this device's choice alone.
   if (isHeaderColor(settings.headerColor)) prefs.headerColor = settings.headerColor
+  // 숫자 글꼴 (optional): present → restored, an unknown value becomes the default 동글 (as on iOS).
+  if (typeof settings.numberFont === 'string') prefs.numberFont = parseNumberFont(settings.numberFont)
   return prefs
 }
 

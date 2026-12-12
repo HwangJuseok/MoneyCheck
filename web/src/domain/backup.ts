@@ -28,6 +28,8 @@ export interface BackupSettings {
   showYearlyTotal: boolean
   /** Optional 상단 색상 key ('basic' | 'sky' | 'cobalt' | 'navy' | 'green' | 'pink'); older files have none. */
   headerColor?: string
+  /** Optional 숫자 글꼴 ('dongle' | 'kongal' | 'malang' | 'sseukssak' | 'futura' | 'followText'); older files have none. */
+  numberFont?: string
 }
 
 export interface BackupState {
@@ -314,6 +316,7 @@ function parseSettings(value: unknown): BackupSettings | null {
   }
   // Optional and passed through as text; prefsFromBackupSettings ignores values it does not know.
   if (typeof value.headerColor === 'string') settings.headerColor = value.headerColor
+  if (typeof value.numberFont === 'string') settings.numberFont = value.numberFont
   return settings
 }
 
