@@ -6,7 +6,7 @@
 - **진행 중인 작업 없음.** 시뮬레이터 최종 스크린샷 1~5번(iPhone·iPad)까지 끝. 6번 가족 공유만 사용자 몫(아래 "다음 할 일" 맨 위). 웹·서버는 main에 배포된 상태.
 - 운영: 웹·서버 https://mnck.vercel.app (Vercel, main에 푸시하면 자동 배포). Supabase(Tokyo)에 **0001~0008 모두 적용됨**(사용자 확인). Vercel Production에 `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET` 설정됨.
 - 기능 플래그: 결제 꺼짐(`PAYMENTS_ENABLED`·`VITE_PAYMENTS_ENABLED`·iOS `AppConfig.paymentsEnabled`), Apple 로그인 숨김(`VITE_APPLE_SIGN_IN`, iOS `AppConfig.appleSignInEnabled=false`), AI 동의·나이 확인 켜짐.
-- 테스트 기준: 웹 666, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
+- 테스트 기준: 웹 667, DB(PGlite) 119, iOS는 GitHub Actions 빌드(최근 main 48662527023 성공, Swift 경고 0).
 - 작업 환경(2026-12-12 확인): 이제 **Mac**(Xcode 26.3, 시뮬레이터 있음, Node 26)에서 작업합니다. 로컬 iOS 빌드·시뮬레이터 스크린샷이 가능해졌습니다. 이 Mac에는 `gh`가 없고 `node_modules`도 아직 설치 전입니다(`npm ci` 필요). 아래 PowerShell 안내는 예전 Windows 기준입니다.
 
 ### 새 작업 시작하는 법
@@ -40,7 +40,11 @@
 - [~] W6 웹 마무리 점검 / I7 iOS 마무리(접근성 이름, 루트 글꼴 Dynamic Type, 남은 하드코딩 정리, 작은 화면) 동시 진행 중
 - [x] I7 iOS 커밋 5bddcae(검색·설정 접근성 이름은 메인이 추가)
 - [x] 스토어 스크린샷 재촬영(새 디자인, 2026-12-12): `~/Desktop/MoneyCheck-App-Store-스크린샷-2026-12/`에 아이폰 1320×2868·아이패드 2064×2752 각 5장(알파 없음), 예전 것은 '이전-디자인/'. 아이패드 1·4·5는 2열(패널: 선택한 날/그래프/선택한 날).
-- [ ] W6 웹 마무리 결과 확인·커밋 → DESIGN.md 최종본 + 마무리 검토(새 맥락) → main 병합 요청
+- [x] W6 웹 커밋 269db51(대비 전 화면 4.5 이상, 테마×글자 스타일 배치 점검, 키보드·움직임 줄이기)
+- [x] DESIGN.md 최종본 커밋 54838c8(코드 기준, 계획과 다른 17곳 기록), .impeccable/design.json
+- [x] Impeccable 마무리 검토: recapture ×2(캡처 문제) → disposition: fix(7건) → iOS 72c0cfd, 웹 07f9882로 반영(웹 667 통과)
+- [~] 후속: iOS 예산 캡션 중복 제거, 따뜻한 세그먼트 공용화(그래프·설정), DESIGN.md 반영, iOS 캡처 재촬영 진행 중
+- [ ] 검토자 판정 받기(verdict pass) → main 병합 요청
 - 관찰(개편과 무관, 원래 동작): 그래프는 그룹 선택과 상관없이 전체 내역 기준(웹·iOS 동일). iPad 2열에서 그룹 탭과 나란히 보여 헷갈릴 수 있음 → 다음 할 일 후보.
 - [ ] 다음: I6 iPad 2열 → W6+I7 마무리 점검·스토어 스크린샷 재촬영·DESIGN.md 최종본·마무리 검토
 - [ ] W2 → W3 → W4 → W5 → W6 / I2 → I3 → I4 → I5 → I6(iPad 2열) → I7(스크린샷 재촬영, DESIGN.md 최종본, 마무리 검토)
