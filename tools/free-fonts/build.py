@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fontTools import subset
+from fontTools.misc.timeTools import timestampFromString
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
@@ -57,6 +58,8 @@ SRC = HERE / "src"
 OUT = ROOT / "web" / "public" / "fonts"
 
 DIGIT_CHARS = "0123456789"
+# head.modified of every output: fixed, so the same sources always give byte-identical files
+BUILD_TIMESTAMP = timestampFromString("Sun Dec 13 00:00:00 2026")
 
 
 @dataclass(frozen=True)
@@ -91,16 +94,29 @@ FONTS: tuple[FontSpec, ...] = (
     # 감자꽃 (1024 units/em): digits 232 (1) … 520 (4), widest ink 445 (4).
     FontSpec("gamjaflower", "gamjaflower", "MoneyCheckGamjaFlower", "MoneyCheck Gamja Flower",
              (Face("GamjaFlower-Regular.ttf", "8ca159585c416d244dfd30b419b16a623aa142e8", "Regular"),),
-             digit_advance=485, subset_ios=False),
+             digit_advance=485, subset_ios=True),
     # 나눔펜: digits 190 (1) … 464 (4), widest ink 437 (4), most digits 300-390. The name must not contain "Nanum"
     # (OFL Reserved Font Name).
     FontSpec("nanumpen", "nanumpenscript", "MoneyCheckPenScript", "MoneyCheck Pen Script",
              (Face("NanumPenScript-Regular.ttf", "e99544f1718d51d5c4baa1ad7a1e5d291f61f475", "Regular"),),
-             digit_advance=455, subset_ios=False),
+             digit_advance=455, subset_ios=True),
     # 하이멜로디 (1024 units/em): digits 222 (1) … 474 (4), widest ink 378 (4).
     FontSpec("himelody", "himelody", "MoneyCheckHiMelody", "MoneyCheck Hi Melody",
              (Face("HiMelody-Regular.ttf", "1de38d0f3aba8c53ebcb94be367959faab1d21c1", "Regular"),),
-             digit_advance=420, subset_ios=False),
+             digit_advance=420, subset_ios=True),
+    # Subset for iOS only (the web keeps serving the original WOFF2): 고운바탕 (명조체) 8.4 / 8.2 MB, 고운돋움 7.2 MB with
+    # all 11,172 syllables; 개구 3.2 / 3.0 MB has only the 2,350 KS X 1001 syllables already, most of it is hinting.
+    FontSpec("serif", "gowunbatang", "MoneyCheckGowunBatang", "MoneyCheck Gowun Batang",
+             (Face("GowunBatang-Regular.ttf", "3b20e46c2ab5cdec8d687499cb791223b7d4236b", "Regular"),
+              Face("GowunBatang-Bold.ttf", "3c2f1a251fa2ea0eb9060f4e8a8f2b280fc5cae5", "Bold")),
+             digit_advance=None, subset_ios=True),
+    FontSpec("gowundodum", "gowundodum", "MoneyCheckGowunDodum", "MoneyCheck Gowun Dodum",
+             (Face("GowunDodum-Regular.ttf", "847dceef1abac41c09bd0001f37838e6a38be537", "Regular"),),
+             digit_advance=None, subset_ios=True),
+    FontSpec("gaegu", "gaegu", "MoneyCheckGaegu", "MoneyCheck Gaegu",
+             (Face("Gaegu-Regular.ttf", "9762f395c88146197b2a8f5cafc1daf6acc72f88", "Regular"),
+              Face("Gaegu-Bold.ttf", "feb5773561512393b474453f69a793179ca5a1bc", "Bold")),
+             digit_advance=None, subset_ios=True),
 )
 
 
@@ -310,7 +326,8 @@ def build(spec: FontSpec) -> list[Path]:
     for face in spec.faces:
         source = check_source(spec, face)
         postscript = f"{spec.stem}-{face.style}"
-        font = TTFont(source)
+        font = TTFont(source, recalcTimestamp=False)
+        font["head"].modified = BUILD_TIMESTAMP
         original = source_names(font, face)
         changes: list[str] = []
         if spec.digit_advance is not None:
@@ -326,11 +343,11 @@ def build(spec: FontSpec) -> list[Path]:
             buffer = io.BytesIO()
             font.save(buffer)
             web_path = out_dir / f"{postscript}.woff2"
-            web_font = TTFont(io.BytesIO(buffer.getvalue()))
+            web_font = TTFont(io.BytesIO(buffer.getvalue()), recalcTimestamp=False)
             web_font.flavor = "woff2"
             web_font.save(web_path)
             written.append(web_path)
-            font = TTFont(io.BytesIO(buffer.getvalue()))
+            font = TTFont(io.BytesIO(buffer.getvalue()), recalcTimestamp=False)
 
         ios_path = out_dir / f"{postscript}-ios.ttf"
         if spec.subset_ios:

@@ -208,7 +208,7 @@ describe('font style prefs', () => {
 
   it('matches the iOS download specs (FontDownloadManager.swift): same folders, files, family names and real sizes', () => {
     const swift = readFileSync(new URL('../../../MoneyCheck/Services/FontDownloadManager.swift', import.meta.url), 'utf8')
-    const specs = [...swift.matchAll(/directory: "([a-z]+)", fileNames: \[([^\]]+)\],\s*familyName: "([^"]+)", summary: "([^"]+)", sizeLabel: "([^"]+)"/g)]
+    const specs = [...swift.matchAll(/directory: "([a-z]+)",\s*fileNames: \[([^\]]+)\],\s*familyName: "([^"]+)", summary: "([^"]+)", sizeLabel: "([^"]+)"/g)]
     expect(specs).toHaveLength(DOWNLOADABLE_FONT_STYLES.length)
     for (const [, directory, names, familyName, summary, sizeLabel] of specs) {
       const files = [...names.matchAll(/"([^"]+)"/g)].map((m) => m[1])
@@ -262,8 +262,11 @@ describe('font style prefs', () => {
     }
     // the row's "처음 고를 때 …를 내려받아요" size
     expect(spec.sizeLabel).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
-    // iOS downloads the official TTFs from the same folder (FontDownloadManager)
-    for (const name of ['GowunBatang-Regular.ttf', 'GowunBatang-Bold.ttf', 'OFL.txt']) expect(existsSync(new URL(name, dir)), name).toBe(true)
+    // iOS downloads its smaller subset TTFs, "MoneyCheck Gowun Batang", from the same folder (FontDownloadManager,
+    // tools/free-fonts/build.py)
+    for (const name of ['MoneyCheckGowunBatang-Regular-ios.ttf', 'MoneyCheckGowunBatang-Bold-ios.ttf', 'OFL.txt']) {
+      expect(existsSync(new URL(name, dir)), name).toBe(true)
+    }
     // the page stack names 고운바탕 first, the device serifs (AppleMyungjo on macOS) while it downloads
     const css = readFileSync(new URL('../styles/themes.css', import.meta.url), 'utf8')
     expect(css).toContain("[data-font='serif'] {\n  --font-text: 'MC Gowun Batang', var(--font-serif-fallback);")

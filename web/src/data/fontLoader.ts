@@ -43,8 +43,9 @@ export interface WebFontSpec {
 
 export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
   // 명조체: 고운바탕 (Gowun Batang). iOS ships no Korean myeongjo, so the device serif stack alone drew Hangul in
-  // gothic on iPhone. WOFF2 converted losslessly from the official TTFs (8.4 + 8.2 MB → 0.5 + 0.5 MB); iOS downloads
-  // the TTFs from the same folder (CTFontManager takes TTF / OTF only).
+  // gothic on iPhone. WOFF2 converted losslessly from the official TTFs (8.4 + 8.2 MB → 0.5 + 0.5 MB). iOS downloads
+  // TTFs from the same folder (CTFontManager takes TTF / OTF only): "MoneyCheck Gowun Batang", a subset with the
+  // KS X 1001 syllables, symbols and app characters and no hinting (1.6 + 1.5 MB, tools/free-fonts/build.py).
   serif: {
     family: 'MC Gowun Batang',
     faces: [
@@ -62,7 +63,8 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
     sizeLabel: '1.6MB',
   },
   // 개구, 고운돋움: WOFF2 converted losslessly from the official TTFs like 고운바탕 (3.2 + 3.0 → 0.3 + 0.5 MB,
-  // 7.2 → 0.4 MB); the TTFs stay next to them for iOS (FontDownloadManager).
+  // 7.2 → 0.4 MB); iOS downloads the smaller "MoneyCheck Gaegu" / "MoneyCheck Gowun Dodum" subset TTFs from the
+  // same folders (FontDownloadManager, tools/free-fonts/build.py).
   gaegu: {
     family: 'MC Gaegu',
     faces: [
@@ -82,7 +84,8 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
   // regular) and Bold. 도현, 감자꽃, 나눔펜, 하이멜로디 and 베이글 had proportional digits and no tnum, so they are
   // served as "MoneyCheck <Name>" (tools/free-fonts/build.py: digits 0-9 set to one width, everything else as in the
   // original, full glyph set; 나눔펜's is "MoneyCheck Pen Script" because "Nanum" is an OFL Reserved Font Name).
-  // 해바라기 already has equal digits and is the original file.
+  // 해바라기 already has equal digits and is the original file. iOS gets the same fonts as TTF, 감자꽃·나눔펜·
+  // 하이멜로디 as KS X 1001 subsets (12.6 / 3.2 / 12.6 MB → 1.2 / 1.3 / 1.2 MB).
   dohyeon: {
     family: 'MC Do Hyeon',
     faces: [{ url: '/fonts/dohyeon/MoneyCheckDoHyeon-Regular.woff2', format: 'woff2', weight: '100 900' }],

@@ -6,6 +6,10 @@ import Combine
 /// 해바라기, 베이글)의 글꼴 파일.
 /// 주아는 기본 글꼴이라 앱에 들어 있다(Fonts/MoneyCheckJua-Regular.ttf).
 /// 앱에 넣지 않고 우리 웹 주소의 /fonts/ 아래(web/public/fonts, 글꼴마다 OFL 사용권 문서 포함)에서 받는다.
+/// 원본 TTF가 3MB를 넘는 글꼴(고운바탕·고운돋움·개구·감자꽃·하이멜로디·나눔펜)은 iOS용으로 줄인 수정판을 받는다:
+/// 한글은 KS X 1001 2,350자 + 자모, ASCII·Latin-1·흔한 기호와 앱 문구에 쓰는 글자만 남기고 힌팅을 뺐다
+/// (tools/free-fonts/build.py, OFL에 따라 이름을 "MoneyCheck <이름>"으로 바꿈). 그 밖의 드문 글자(예: 똠)는
+/// 시스템 글꼴로 이어 그린다. 웹은 전체 글자를 그대로 쓴다.
 struct DownloadableFontSpec {
     /// /fonts/ 아래 폴더 이름 (웹과 같은 경로)
     let directory: String
@@ -25,17 +29,18 @@ extension AppFontStyle {
         switch self {
         case .serif:
             // iOS에는 기본 설치된 한글 명조가 없어 고운바탕(OFL)을 받는다. 받기 전에는 시스템 세리프(New York)로 보인다.
-            return DownloadableFontSpec(directory: "gowunbatang", fileNames: ["GowunBatang-Regular.ttf", "GowunBatang-Bold.ttf"],
-                                        familyName: "Gowun Batang", summary: "부드러운 바탕", sizeLabel: "16.6MB")
+            return DownloadableFontSpec(directory: "gowunbatang",
+                                        fileNames: ["MoneyCheckGowunBatang-Regular-ios.ttf", "MoneyCheckGowunBatang-Bold-ios.ttf"],
+                                        familyName: "MoneyCheck Gowun Batang", summary: "부드러운 바탕", sizeLabel: "3.1MB")
         case .pretendard:
             return DownloadableFontSpec(directory: "pretendard", fileNames: ["Pretendard-Regular.otf", "Pretendard-Bold.otf"],
                                         familyName: "Pretendard", summary: "깔끔한 고딕", sizeLabel: "3.2MB")
         case .gaegu:
-            return DownloadableFontSpec(directory: "gaegu", fileNames: ["Gaegu-Regular.ttf", "Gaegu-Bold.ttf"],
-                                        familyName: "Gaegu", summary: "귀여운 손글씨", sizeLabel: "6.1MB")
+            return DownloadableFontSpec(directory: "gaegu", fileNames: ["MoneyCheckGaegu-Regular-ios.ttf", "MoneyCheckGaegu-Bold-ios.ttf"],
+                                        familyName: "MoneyCheck Gaegu", summary: "귀여운 손글씨", sizeLabel: "3.3MB")
         case .gowunDodum:
-            return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
-                                        familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
+            return DownloadableFontSpec(directory: "gowundodum", fileNames: ["MoneyCheckGowunDodum-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "1.3MB")
         // 2026-12-13 추가: Google Fonts 공식 저장소(github.com/google/fonts, ofl/)의 글꼴, SIL OFL 1.1.
         // 한글은 모두 KS X 1001 2,350자 이상(감자꽃·하이멜로디·나눔펜은 11,172자 전부), 굵기는 해바라기만 두 벌.
         // 해바라기 말고는 숫자 폭이 제각각이라 숫자 0~9를 같은 폭으로 맞춘 수정판 "MoneyCheck <이름>"을 받는다
@@ -46,13 +51,13 @@ extension AppFontStyle {
                                         familyName: "MoneyCheck Do Hyeon", summary: "굵고 반듯한 제목체", sizeLabel: "0.9MB")
         case .gamjaFlower:
             return DownloadableFontSpec(directory: "gamjaflower", fileNames: ["MoneyCheckGamjaFlower-Regular-ios.ttf"],
-                                        familyName: "MoneyCheck Gamja Flower", summary: "동글동글 손글씨", sizeLabel: "12.6MB")
+                                        familyName: "MoneyCheck Gamja Flower", summary: "동글동글 손글씨", sizeLabel: "1.2MB")
         case .nanumPen:
             return DownloadableFontSpec(directory: "nanumpenscript", fileNames: ["MoneyCheckPenScript-Regular-ios.ttf"],
-                                        familyName: "MoneyCheck Pen Script", summary: "펜으로 쓴 손글씨", sizeLabel: "3.2MB")
+                                        familyName: "MoneyCheck Pen Script", summary: "펜으로 쓴 손글씨", sizeLabel: "1.3MB")
         case .hiMelody:
             return DownloadableFontSpec(directory: "himelody", fileNames: ["MoneyCheckHiMelody-Regular-ios.ttf"],
-                                        familyName: "MoneyCheck Hi Melody", summary: "발랄한 손글씨", sizeLabel: "12.6MB")
+                                        familyName: "MoneyCheck Hi Melody", summary: "발랄한 손글씨", sizeLabel: "1.2MB")
         case .sunflower:
             // 보통은 Medium(500), 굵게는 Bold
             return DownloadableFontSpec(directory: "sunflower", fileNames: ["Sunflower-Medium.ttf", "Sunflower-Bold.ttf"],
