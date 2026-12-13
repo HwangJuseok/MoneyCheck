@@ -47,7 +47,7 @@ extension AppFontStyle {
     }
 }
 
-/// 앱에 넣은 직접 만든 글꼴과 기본 글꼴 주아(Jua-Regular.ttf) 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
+/// 앱에 넣은 직접 만든 글꼴과 기본 글꼴 주아(MoneyCheckJua-Regular.ttf, 숫자 같은 폭 수정판) 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
 enum BundledHandmadeFonts {
     private static var didRegister = false
     /// 스타일별로 쓸 수 있는 글꼴 이름 (한 번 확인하면 기억한다)
@@ -60,7 +60,8 @@ enum BundledHandmadeFonts {
         didRegister = true
         let urls = (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [])
             + (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [])
-        for url in urls where url.lastPathComponent.hasPrefix("MoneyCheck") || url.lastPathComponent == juaFileName {
+        // MoneyCheck*.ttf: 직접 만든 글꼴 + 주아(MoneyCheckJua-Regular.ttf)
+        for url in urls where url.lastPathComponent.hasPrefix("MoneyCheck") {
             var error: Unmanaged<CFError>?
             if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) {
                 // 이미 등록된 경우(같은 프로세스에서 다시 부름)는 무시한다.
@@ -69,15 +70,16 @@ enum BundledHandmadeFonts {
         }
     }
 
-    /// 앱에 든 주아 파일 이름
-    static let juaFileName = "Jua-Regular.ttf"
+    /// 앱에 든 주아(숫자 같은 폭 수정판)의 패밀리·PostScript 이름 (tools/jua-tabular/build.py)
+    static let juaFamilyName = "MoneyCheck Jua"
+    static let juaPostScriptName = "MoneyCheckJua-Regular"
 
-    /// 주아를 쓸 수 있으면 패밀리 이름("Jua"), 파일이 없으면 nil(그때는 시스템 글꼴로 그린다).
+    /// 주아를 쓸 수 있으면 패밀리 이름("MoneyCheck Jua"), 파일이 없으면 nil(그때는 시스템 글꼴로 그린다).
     static var juaFamily: String? {
         if let cached = juaResolved { return cached }
         registerAll()
-        // PostScript 이름 Jua-Regular로 확인한다 (패밀리 "Jua", 한 벌뿐)
-        let family = UIFont(name: "Jua-Regular", size: 17) != nil ? AppFontStyle.jua.family : nil
+        // PostScript 이름으로 확인한다 (한 벌뿐)
+        let family = UIFont(name: juaPostScriptName, size: 17) != nil ? juaFamilyName : nil
         juaResolved = .some(family)
         return family
     }

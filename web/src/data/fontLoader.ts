@@ -104,11 +104,14 @@ export function handmadeFontFiles(style: HandmadeFontStyle): string[] {
 /** Every handmade WOFF2 file the app references (styles/handmadeFonts.css, index.html). */
 export const ALL_HANDMADE_FONT_FILES: readonly string[] = HANDMADE_FONT_STYLES.flatMap(handmadeFontFiles)
 
-/** 주아 (the default 글꼴): shipped like the handmade fonts, declared in styles/juaFont.css, preloaded by index.html. */
+/**
+ * 주아 (the default 글꼴): shipped like the handmade fonts, declared in styles/juaFont.css, preloaded by index.html.
+ * The file is "MoneyCheck Jua", Jua with equal-width digits (tools/jua-tabular/build.py).
+ */
 export const JUA_FONT = {
   family: 'MC Jua',
   /** Single weight, declared for every weight (font-weight: 100 900) so no synthetic bold is drawn. */
-  file: '/fonts/jua/Jua-Regular.woff2',
+  file: '/fonts/jua/MoneyCheckJua-Regular.woff2',
 } as const
 
 export type FontLoadStatus = 'idle' | 'loading' | 'loaded' | 'error'

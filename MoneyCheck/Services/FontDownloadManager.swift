@@ -3,7 +3,7 @@ import CoreText
 import Combine
 
 /// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움)의 글꼴 파일.
-/// 주아는 기본 글꼴이라 앱에 들어 있다(Fonts/Jua-Regular.ttf).
+/// 주아는 기본 글꼴이라 앱에 들어 있다(Fonts/MoneyCheckJua-Regular.ttf).
 /// 앱에 넣지 않고 우리 웹 주소의 /fonts/ 아래(web/public/fonts, 글꼴마다 OFL 사용권 문서 포함)에서 받는다.
 struct DownloadableFontSpec {
     /// /fonts/ 아래 폴더 이름 (웹과 같은 경로)

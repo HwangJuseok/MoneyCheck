@@ -71,8 +71,8 @@ headerColors:
 typography:
   # 모든 역할이 같은 스택 = 설정 "글꼴"(--font = --font-amount = --font-text). 기본 주아(MC Jua) 뒤에
   # 받는 동안 쓰는 --font-download-fallback. 다른 글꼴을 고르면 모든 역할의 스택이 함께 바뀐다.
-  # 숫자 요소(month-title, amount-*, calendar-*)는 같은 글꼴에 tnum(직접 만든 글꼴은 숫자가 원래 고정폭,
-  # 주아는 tnum이 없어 숫자 폭이 글자마다 다르다).
+  # 숫자 요소(month-title, amount-*, calendar-*)는 같은 글꼴에 tnum(직접 만든 글꼴과 기본 주아(숫자 폭을 맞춘
+  # 수정판 MoneyCheck Jua)는 숫자가 원래 고정폭).
   # 주아는 한 벌이라 모든 굵기를 그 한 벌로 그린다. 직접 만든 글꼴은 400·700 두 벌뿐이라 600 이상(800 포함)은 굵게(700) 파일로 그린다.
   month-title:
     fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
@@ -434,7 +434,7 @@ components:
 
 첫 화면은 위에서부터 색 판(맨 위 막대 → 그룹 캡슐 → 이번 달 요약과 예산 막대) → 결제수단 칩 → 씀씀이 원 달력 → 선택한 날 목록이다. 이 순서는 설정 "첫 화면 구성"에서 바꿀 수 있지만 맨 위 막대와 그룹 캡슐은 늘 색 판 안 맨 위에 있다. 주 동작 "내역 추가"는 오른쪽 아래 파란 원 하나다. 면은 평평하다. 깊이는 바탕(ground)과 면(surface)의 색 차이로 만들고, 그림자는 실제로 떠 있는 것(떠 있는 버튼, 팝오버·토스트, 시트·대화상자)에만 쓴다.
 
-숫자가 이 앱의 얼굴이다. 글자와 숫자는 설정 "글꼴" 하나로 정하고, 기본은 굵고 둥근 무료 글꼴 "주아"다(2026-12-13 동글에서 바꿈, 앱·사이트에 포함). 이 앱을 위해 직접 만든 동글·뚱글·말랑·쓱싹·콩알(한글 11,172자·영문·기호까지 들어 있음)도 고를 수 있다. 금액·날짜·건수 같은 숫자 요소는 같은 글꼴에 고정폭 숫자를 쓴다(주아는 고정폭 숫자가 없어 그 글꼴의 숫자 그대로).
+숫자가 이 앱의 얼굴이다. 글자와 숫자는 설정 "글꼴" 하나로 정하고, 기본은 굵고 둥근 무료 글꼴 "주아"다(2026-12-13 동글에서 바꿈, 앱·사이트에 포함). 이 앱을 위해 직접 만든 동글·뚱글·말랑·쓱싹·콩알(한글 11,172자·영문·기호까지 들어 있음)도 고를 수 있다. 금액·날짜·건수 같은 숫자 요소는 같은 글꼴에 고정폭 숫자를 쓴다(주아는 숫자 0~9의 폭을 같게 고친 수정판을 쓴다).
 
 밝게·어둡게 둘 다 1급이다. 어둡게는 같은 무채색을 어둡게 내린 값(#1D2025 바탕, #282C33 면)이고, 상단 색상도 프리셋마다 어두운 짝을 따로 갖는다. Pink·BlackPink 테마는 같은 구조에 분홍 바탕·분홍 동작색을 얹은 것이다. 웹과 iPhone/iPad는 같은 가계부라 색·용어·배치는 같고, 조작 방식만 각 플랫폼을 따른다.
 
@@ -537,8 +537,8 @@ components:
 ## Typography
 
 **Display Font:** 없음. 큰 숫자(월 제목, 요약 금액)도 고른 글꼴로 그린다.
-**Body Font:** 설정 "글꼴"(`--font`). 기본 주아 = `'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif`(주아 뒤는 `--font-download-fallback`). iOS는 패밀리 `Jua`(PostScript 이름 `Jua-Regular`, 한 벌).
-**Numeral Font:** 따로 없음. 숫자 요소도 같은 글꼴이다(웹 `--font-amount` = `--font-text`). 직접 만든 글꼴은 그 글꼴의 숫자(원래 고정폭), 나머지 글꼴은 그 글꼴의 숫자 + `tabular-nums` / `.monospacedDigit()`(기본 주아는 고정폭 숫자(tnum)가 없어 숫자 폭이 글자마다 조금 다르다. 글꼴을 고쳐 만들지 않고 그대로 쓴다).
+**Body Font:** 설정 "글꼴"(`--font`). 기본 주아 = `'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif`(주아 뒤는 `--font-download-fallback`). iOS는 패밀리 `MoneyCheck Jua`(PostScript 이름 `MoneyCheckJua-Regular`, 한 벌).
+**Numeral Font:** 따로 없음. 숫자 요소도 같은 글꼴이다(웹 `--font-amount` = `--font-text`). 직접 만든 글꼴은 그 글꼴의 숫자(원래 고정폭), 나머지 글꼴은 그 글꼴의 숫자 + `tabular-nums` / `.monospacedDigit()`(기본 주아는 원래 고정폭 숫자(tnum)가 없어 숫자 0~9의 폭을 같게 고친 수정판 `MoneyCheck Jua`를 쓴다).
 
 **Character:** 기본 주아는 굵고 둥근 한 벌로 문장과 숫자를 함께 그린다. 숫자 요소는 같은 글꼴 안에서 고정폭 숫자와 크기로 구분하고, 다른 글꼴을 섞지 않는다.
 
@@ -550,7 +550,7 @@ components:
 
 | 웹 값 | 이름 (iOS rawValue) | 종류 | 글꼴 |
 |---|---|---|---|
-| `jua` | 주아(기본) | 무료 글꼴, 앱에 포함 | Jua (웹 `MC Jua`) |
+| `jua` | 주아(기본) | 무료 글꼴, 앱에 포함 | MoneyCheck Jua = 숫자 폭 맞춘 Jua (웹 `MC Jua`) |
 | `dongle` | 동글 | 직접 만듦, 앱에 포함 | MoneyCheck Dongle |
 | `ttunggle` | 뚱글 | 직접 만듦, 앱에 포함 | MoneyCheck Ttunggle |
 | `malang` | 말랑 | 직접 만듦, 앱에 포함 | MoneyCheck Malang |
@@ -566,9 +566,10 @@ components:
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum |
 
 **기본 글꼴 주아 (Jua).** 무료 글꼴(SIL OFL 1.1, 웹 `public/fonts/jua/OFL.txt`, iOS `MoneyCheck/Fonts/Jua-OFL.txt`)이고 2026-12-13부터 기본이다. 직접 만든 글꼴처럼 앱·사이트에 들어 있어 내려받기 화면이 없다.
-- 한 벌(보통)뿐이라 모든 굵기를 그 한 벌로 그린다(웹 `font-weight: 100 900`, 가짜 굵게 없음). 한글은 자주 쓰는 2,367자만 있어 드문 글자는 뒤 스택·시스템 글꼴로 보인다. 숫자는 고정폭이 아니다(tnum 없음).
-- 웹: `styles/juaFont.css`가 `'MC Jua'` WOFF2(약 0.4MB) 하나를 선언하고, `index.html`이 저장된 글꼴이 주아(또는 저장 값 없음)이면 그 파일을 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 받은 뒤 적용한다.
-- iOS: `MoneyCheck/Fonts/Jua-Regular.ttf`(2.1MB)를 `BundledHandmadeFonts.registerAll()`이 직접 만든 글꼴과 함께 등록하고, `AppFontStyle.registeredFamily`(`BundledHandmadeFonts.juaFamily`)가 패밀리 `Jua`를 돌려준다. 숫자 요소는 `.monospacedDigit()`을 붙이지만 tnum이 없어 효과가 없다.
+- 한 벌(보통)뿐이라 모든 굵기를 그 한 벌로 그린다(웹 `font-weight: 100 900`, 가짜 굵게 없음). 한글은 자주 쓰는 2,367자만 있어 드문 글자는 뒤 스택·시스템 글꼴로 보인다.
+- 숫자 같은 폭: 원래 주아는 숫자 폭이 제각각(1 = 411, 4 = 628)이고 tnum이 없어 금액 자릿수가 맞지 않았다. `tools/jua-tabular/build.py`가 공식 `Jua-Regular.ttf`(같은 폴더, sha1 확인)에서 숫자 0~9만 폭 600으로 맞추고 윤곽을 가운데로 옮긴 수정판을 만든다(다른 글리프·힌팅·커닝은 바이트까지 같음). OFL에 따라 이름을 `MoneyCheck Jua`(PostScript `MoneyCheckJua-Regular`)로 바꾸고 저작권·사용권 기록은 그대로 두며, 설명(name ID 10)에 수정 내용을 적었다. 글꼴 파일은 30일 캐시라 새 경로(`/fonts/jua/MoneyCheckJua-Regular.woff2`)에 둔다.
+- 웹: `styles/juaFont.css`가 `'MC Jua'` WOFF2(`MoneyCheckJua-Regular.woff2`, 약 0.4MB) 하나를 선언하고, `index.html`이 저장된 글꼴이 주아(또는 저장 값 없음)이면 그 파일을 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 받은 뒤 적용한다.
+- iOS: `MoneyCheck/Fonts/MoneyCheckJua-Regular.ttf`(2.1MB)를 `BundledHandmadeFonts.registerAll()`이 직접 만든 글꼴과 함께 등록하고, `AppFontStyle.registeredFamily`(`BundledHandmadeFonts.juaFamily`)가 패밀리 `MoneyCheck Jua`를 돌려준다.
 
 **직접 만든 글꼴 5종 (동글·뚱글·말랑·쓱싹·콩알).** MoneyCheck가 직접 만든 글꼴이고 SIL OFL 1.1이다(웹 `public/fonts/handmade/OFL.txt`, iOS `MoneyCheck/Fonts/OFL.txt`).
 - 한 벌에 한글 음절 11,172자(U+AC00–D7A3) 전부, ASCII 전부, 호환 자모 51자(U+3131–3163), 기호 15자(U+00A0 · × ÷ – — ‘ ’ “ ” • … ₩ → −, `check_font.py`가 확인)와 고정폭 숫자가 들어 있다. 그 밖의 글자(이모지 등)는 뒤 스택·시스템 글꼴이 이어 그린다.

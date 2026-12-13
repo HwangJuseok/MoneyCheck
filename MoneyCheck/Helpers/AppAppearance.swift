@@ -41,8 +41,10 @@ public final class ThemeManager: ObservableObject {
 public enum AppFontStyle: String, CaseIterable, Identifiable {
     // 목록 순서 = 선언 순서(allCases, 웹 FONT_STYLES와 같음): 기본 주아, 그다음 직접 만든 글꼴.
     // rawValue는 웹 FONT_STYLE_LABELS와 같다.
-    // 주아(Jua, SIL OFL 1.1): 기본 글꼴. 직접 만든 글꼴처럼 앱에 포함(Fonts/Jua-Regular.ttf, 사용권 Fonts/Jua-OFL.txt)하고
-    // 앱 시작 때 등록한다(BundledHandmadeFonts.registerAll). 한 벌(보통)뿐이고 숫자는 비고정폭이라 monospacedDigit을 붙인다.
+    // 주아(Jua, SIL OFL 1.1): 기본 글꼴. 직접 만든 글꼴처럼 앱에 포함(Fonts/MoneyCheckJua-Regular.ttf, 사용권
+    // Fonts/Jua-OFL.txt)하고 앱 시작 때 등록한다(BundledHandmadeFonts.registerAll). 한 벌(보통)뿐이다.
+    // 원래 주아는 숫자 폭이 제각각이라 숫자 0~9를 같은 폭으로 맞춘 수정판 "MoneyCheck Jua"를 쓴다
+    // (tools/jua-tabular/build.py, 설치된 원래 주아와 이름이 겹치지 않게 이름을 바꿈).
     case jua = "주아"
     // 직접 만든 글꼴 5종 (앱에 포함, Fonts/MoneyCheck*-Regular|Bold.ttf). 글자·숫자 모두 이 글꼴로 그린다.
     // 웹·백업 키(dongle 등)는 FontMerge.handmade.
@@ -83,8 +85,8 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         case .rounded: return "Avenir Next"
         case .monospaced: return "Menlo"
         case .caption: return "Helvetica Neue"
-        // 앱에 든 Jua-Regular.ttf의 패밀리 이름 (PostScript 이름 Jua-Regular)
-        case .jua: return "Jua"
+        // 앱에 든 MoneyCheckJua-Regular.ttf의 패밀리 이름 (PostScript 이름 MoneyCheckJua-Regular)
+        case .jua: return BundledHandmadeFonts.juaFamilyName
         case .serif, .pretendard, .gaegu, .gowunDodum: return downloadSpec?.familyName
         }
     }
