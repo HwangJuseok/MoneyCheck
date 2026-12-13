@@ -45,7 +45,7 @@ function cmapCodePoints(buffer: Buffer): Set<number> {
 /** iOS copy of each subset (MoneyCheck/Fonts, registered by FontStylePreview.registerAll). */
 const IOS_FILES: Record<(typeof DOWNLOADABLE_FONT_STYLES)[number], string> = {
   serif: 'MoneyCheck/Fonts/MCPreview-GowunBatang.ttf',
-  pretendard: 'MoneyCheck/Fonts/MCPreview-Pretendard.otf',
+  pretendard: 'MoneyCheck/Fonts/MCPreview-CleanGothic.otf',
   gaegu: 'MoneyCheck/Fonts/MCPreview-Gaegu.ttf',
   gowundodum: 'MoneyCheck/Fonts/MCPreview-GowunDodum.ttf',
   dohyeon: 'MoneyCheck/Fonts/MCPreview-DoHyeon.ttf',

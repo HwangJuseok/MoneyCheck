@@ -41,7 +41,7 @@ export interface PreviewFontSpec {
 
 export const PREVIEW_FONTS: Record<DownloadableFontStyle, PreviewFontSpec> = {
   serif: { family: 'MC Preview Gowun Batang', url: '/fonts/preview/MCPreview-GowunBatang.woff2' },
-  pretendard: { family: 'MC Preview Pretendard', url: '/fonts/preview/MCPreview-Pretendard.woff2' },
+  pretendard: { family: 'MC Preview Clean Gothic', url: '/fonts/preview/MCPreview-CleanGothic.woff2' },
   gaegu: { family: 'MC Preview Gaegu', url: '/fonts/preview/MCPreview-Gaegu.woff2' },
   gowundodum: { family: 'MC Preview Gowun Dodum', url: '/fonts/preview/MCPreview-GowunDodum.woff2' },
   dohyeon: { family: 'MC Preview Do Hyeon', url: '/fonts/preview/MCPreview-DoHyeon.woff2' },

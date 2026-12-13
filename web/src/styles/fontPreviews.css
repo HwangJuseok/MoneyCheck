@@ -12,8 +12,8 @@
 }
 
 @font-face {
-  font-family: 'MC Preview Pretendard';
-  src: url('/fonts/preview/MCPreview-Pretendard.woff2') format('woff2');
+  font-family: 'MC Preview Clean Gothic';
+  src: url('/fonts/preview/MCPreview-CleanGothic.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;

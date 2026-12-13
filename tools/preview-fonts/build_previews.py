@@ -18,8 +18,8 @@ Output (Regular weight only):
     plus the OFL texts of the source fonts next to them.
 
 Licensing: all are SIL OFL 1.1. Pretendard declares the Reserved Font Name "Pretendard" and Nanum Pen the names
-"Nanum, Naver Nanum, …", so a modified version (a subset) may not use those names (Nanum Pen's subset is
-"MC Preview Pen Script"); the others declare none. For consistency every subset gets a new family name,
+"Nanum, Naver Nanum, …", so a modified version (a subset) may not use those names (Pretendard's subset is "MC Preview Clean
+Gothic", Nanum Pen's "MC Preview Pen Script"); the others declare none. For consistency every subset gets a new family name,
 "MC Preview <Name>" (PostScript "MCPreview-<Name>"), and keeps the source copyright / license name records.
 """
 
@@ -39,7 +39,8 @@ IOS_OUT = ROOT / "MoneyCheck" / "Fonts"
 # style key (web FontStyle) → (source file, row label, new family name part)
 STYLES = {
     "serif": ("gowunbatang/GowunBatang-Regular.ttf", "명조체", "GowunBatang"),
-    "pretendard": ("pretendard/Pretendard-Regular.otf", "Pretendard", "Pretendard"),
+    # Pretendard reserves the name "Pretendard" (OFL RFN): the subset is "MC Preview Clean Gothic".
+    "pretendard": ("pretendard/Pretendard-Regular.otf", "Pretendard", "CleanGothic"),
     "gaegu": ("gaegu/Gaegu-Regular.ttf", "개구", "Gaegu"),
     "gowundodum": ("gowundodum/GowunDodum-Regular.ttf", "고운돋움", "GowunDodum"),
     # added 2026-12-13 (official TTFs from github.com/google/fonts, ofl/<name>)
@@ -54,6 +55,7 @@ STYLES = {
 
 # family name part → spaced family name (the rest are single words)
 SPACED = {
+    "CleanGothic": "Clean Gothic",
     "GowunDodum": "Gowun Dodum",
     "GowunBatang": "Gowun Batang",
     "DoHyeon": "Do Hyeon",

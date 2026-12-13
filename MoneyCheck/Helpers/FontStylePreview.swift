@@ -30,7 +30,7 @@ enum FontStylePreview {
     static func previewFamily(for style: AppFontStyle) -> String? {
         switch style {
         case .serif: return "MC Preview Gowun Batang"
-        case .pretendard: return "MC Preview Pretendard"
+        case .pretendard: return "MC Preview Clean Gothic"
         case .gaegu: return "MC Preview Gaegu"
         case .gowunDodum: return "MC Preview Gowun Dodum"
         case .doHyeon: return "MC Preview Do Hyeon"
