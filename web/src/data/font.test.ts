@@ -55,6 +55,12 @@ describe('글꼴 choices', () => {
       'Pretendard',
       '개구',
       '고운돋움',
+      '도현',
+      '감자꽃',
+      '나눔펜',
+      '하이멜로디',
+      '해바라기',
+      '베이글',
     ])
     expect(DEFAULT_FONT_STYLE).toBe('jua')
     expect(DEFAULT_PREFS.fontStyle).toBe('jua')

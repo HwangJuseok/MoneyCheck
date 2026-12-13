@@ -38,6 +38,12 @@ export const FONT_STYLES = [
   'pretendard',
   'gaegu',
   'gowundodum',
+  'dohyeon',
+  'gamjaflower',
+  'nanumpen',
+  'himelody',
+  'sunflower',
+  'bagel',
 ] as const
 export type FontStyle = (typeof FONT_STYLES)[number]
 
@@ -53,11 +59,23 @@ export function isFontStyle(value: string | null | undefined): value is FontStyl
 
 /**
  * Styles whose font files are downloaded from our own /fonts/ the first time they are used
- * (data/fontLoader.ts): 명조체 (Gowun Batang), Pretendard, 개구 and 고운돋움. Nothing is fetched for the system styles.
+ * (data/fontLoader.ts): 명조체 (Gowun Batang), Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디, 해바라기
+ * and 베이글 (all free Google Fonts under the SIL OFL 1.1). Nothing is fetched for the system styles.
  * The handmade fonts (styles/handmadeFonts.css) and 주아 (styles/juaFont.css) are declared statically instead
  * (fetched by the browser when used, the saved one preloaded by index.html).
  */
-export const DOWNLOADABLE_FONT_STYLES = ['serif', 'pretendard', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
+export const DOWNLOADABLE_FONT_STYLES = [
+  'serif',
+  'pretendard',
+  'gaegu',
+  'gowundodum',
+  'dohyeon',
+  'gamjaflower',
+  'nanumpen',
+  'himelody',
+  'sunflower',
+  'bagel',
+] as const satisfies readonly FontStyle[]
 export type DownloadableFontStyle = (typeof DOWNLOADABLE_FONT_STYLES)[number]
 
 export function isDownloadableFontStyle(style: string): style is DownloadableFontStyle {
@@ -83,6 +101,12 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   pretendard: 'Pretendard',
   gaegu: '개구',
   gowundodum: '고운돋움',
+  dohyeon: '도현',
+  gamjaflower: '감자꽃',
+  nanumpen: '나눔펜',
+  himelody: '하이멜로디',
+  sunflower: '해바라기',
+  bagel: '베이글',
 }
 
 /** Name on the settings rows: the label, with "(기본)" for the default (주아(기본)). */

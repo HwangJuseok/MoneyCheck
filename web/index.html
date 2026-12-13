@@ -40,7 +40,10 @@
           if (meta) meta.setAttribute('content', lightPanel ? 'default' : 'black-translucent')
 
           var handmade = { dongle: 'Dongle', ttunggle: 'Ttunggle', malang: 'Malang', sseukssak: 'Sseukssak', kongal: 'Kongal' }
-          var styles = ['jua', 'system', 'serif', 'rounded', 'monospace', 'light', 'pretendard', 'gaegu', 'gowundodum']
+          var styles = [
+            'jua', 'system', 'serif', 'rounded', 'monospace', 'light', 'pretendard', 'gaegu', 'gowundodum',
+            'dohyeon', 'gamjaflower', 'nanumpen', 'himelody', 'sunflower', 'bagel'
+          ]
           var known = function (v) {
             return Object.prototype.hasOwnProperty.call(handmade, v) || styles.indexOf(v) >= 0
           }

@@ -443,7 +443,7 @@ components:
 - 맨 위 색 판은 상단 색상 프리셋 6종(기본·하늘·코발트·남색·초록·분홍)에서 고르고, 테마와 따로 움직인다. 아래 모서리는 직각.
 - 그룹 선택은 색 판 안의 캡슐 스위치(그룹 1안), 맨 위 막대는 월 왼쪽 + 동그라미 없는 아이콘 4개(맨 위 1안).
 - 달력은 씀씀이 지도: 칸마다 날짜 → 금액 → 하루 예산 기준 √ 크기의 빨간 원.
-- 글꼴은 14종 하나의 목록이고 글자·숫자 모두에 쓴다: 기본 주아(앱에 포함) + 직접 만든 5종(동글·뚱글·말랑·쓱싹·콩알) + 기기 글꼴 4종(시스템 폰트·둥근 고딕·고정폭 폰트·얇은 캡션) + 처음 고를 때 내려받는 4종(명조체 = 고운바탕, Pretendard·개구·고운돋움).
+- 글꼴은 20종 하나의 목록이고 글자·숫자 모두에 쓴다: 기본 주아(앱에 포함) + 처음 고를 때 내려받는 무료 글꼴 10종(명조체 = 고운바탕, Pretendard·개구·고운돋움·도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글) + 기기 글꼴 4종(시스템 폰트·둥근 고딕·고정폭 폰트·얇은 캡션) + 직접 만든 5종(동글·뚱글·말랑·쓱싹·콩알).
 - 카드는 테두리·그림자 없이 바탕과 면의 색 차이로만 나눈다.
 - 첫 화면 구성(배치·블록 순서·프리셋·스위치 8개)과 상단 색상·글꼴은 기기에만 저장하고 동기화하지 않는다.
 
@@ -564,6 +564,12 @@ components:
 | `pretendard` | Pretendard | 처음 고를 때 내려받기 | Pretendard |
 | `gaegu` | 개구 | 처음 고를 때 내려받기 | Gaegu |
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum |
+| `dohyeon` | 도현 | 처음 고를 때 내려받기 | Do Hyeon |
+| `gamjaflower` | 감자꽃 | 처음 고를 때 내려받기 | Gamja Flower |
+| `nanumpen` | 나눔펜 | 처음 고를 때 내려받기 | Nanum Pen (Nanum Pen Script) |
+| `himelody` | 하이멜로디 | 처음 고를 때 내려받기 | Hi Melody |
+| `sunflower` | 해바라기 | 처음 고를 때 내려받기 | Sunflower (보통 = Medium, 굵게 = Bold) |
+| `bagel` | 베이글 | 처음 고를 때 내려받기 | Bagel Fat One |
 
 **기본 글꼴 주아 (Jua).** 무료 글꼴(SIL OFL 1.1, 웹 `public/fonts/jua/OFL.txt`, iOS `MoneyCheck/Fonts/Jua-OFL.txt`)이고 2026-12-13부터 기본이다. 직접 만든 글꼴처럼 앱·사이트에 들어 있어 내려받기 화면이 없다.
 - 한 벌(보통)뿐이라 모든 굵기를 그 한 벌로 그린다(웹 `font-weight: 100 900`, 가짜 굵게 없음). 한글은 자주 쓰는 2,367자만 있어 드문 글자는 뒤 스택·시스템 글꼴로 보인다.
@@ -581,15 +587,17 @@ components:
 - 웹: `styles/handmadeFonts.css`가 `@font-face` 10개를 `unicode-range` 없이 선언한다. `index.html`이 첫 화면 전에 저장된 글꼴로 `<html data-font>`를 넣고, 직접 만든 글꼴이면 그 글꼴의 보통·굵게 WOFF2만 `<link rel="preload">`로 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 두 벌을 받은 뒤에 적용한다(받는 동안 바뀌지 않음).
 - iOS: `BundledHandmadeFonts.registerAll()`(`NumberFont.swift`)이 앱 시작 때 `CTFontManagerRegisterFontsForURL(.process)`로 이 앱에만 등록하고, `Font.custom(PostScript 이름, size:, relativeTo:)`로 쓴다(Dynamic Type 따름).
 
-**내려받는 글꼴 4종 (명조체 = 고운바탕, Pretendard, 개구, 고운돋움).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
-- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
-- iOS: `FontDownloadManager`가 같은 주소에서 TTF/OTF를 받아 `CTFontManagerRegisterFontsForURL`로 이 앱에만 등록한다(CTFontManager가 TTF/OTF만 받음. 명조체 16.6MB, Pretendard 3.2MB).
+**내려받는 글꼴 10종 (명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디, 해바라기, 베이글).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
+- 2026-12-13에 더한 6종(도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글)은 Google Fonts 공식 저장소(`github.com/google/fonts`, `ofl/<이름>/`)의 원본 TTF와 OFL.txt를 그대로 받았다. 모두 한글 KS X 1001 2,350자와 ASCII를 담는다(감자꽃·하이멜로디·나눔펜은 11,172자 전부, 해바라기만 ASCII 중 `` ` `` 하나가 없어 뒤 글꼴이 그림). 숫자는 해바라기만 고정폭이고 나머지는 비고정폭(tnum 없음). 한 벌짜리(도현·감자꽃·나눔펜·하이멜로디·베이글)는 웹에서 주아처럼 모든 굵기를 그 한 벌로 그린다(`font-weight: 100 900`, 가짜 굵게 없음). 해바라기는 Medium을 보통, Bold를 굵게로 쓴다. 나눔펜은 OFL 예약 글꼴 이름(Nanum …)이 있어 미리보기 부분 글꼴 이름을 `MC Preview Pen Script`로 했다(원본 파일은 고치지 않아 이름 그대로).
+- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB, 도현 0.2MB, 감자꽃 0.9MB, 나눔펜 0.6MB, 하이멜로디 0.9MB, 해바라기 0.3MB, 베이글 0.4MB, 모두 공식 TTF에서 무손실 변환). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
+- iOS: `FontDownloadManager`가 같은 주소에서 TTF/OTF를 받아 `CTFontManagerRegisterFontsForURL`로 이 앱에만 등록한다(CTFontManager가 TTF/OTF만 받음. 명조체 16.6MB, Pretendard 3.2MB, 개구 6.1MB, 고운돋움 7.2MB, 도현 0.9MB, 감자꽃 12.6MB, 나눔펜 3.2MB, 하이멜로디 12.6MB, 해바라기 1.5MB, 베이글 1.6MB. 파일 하나 20MB까지).
+- 웹 테스트(`fontLoader.test.ts`)가 iOS `FontDownloadManager.swift`의 폴더·파일·크기·설명이 웹 파일·`FONT_DESCRIPTIONS`와 맞는지 확인한다.
 - 행 설명 "부드러운 바탕 · 처음 고를 때 1.0MB를 내려받아요"(설명은 웹 `FONT_DESCRIPTIONS` = iOS `DownloadableFontSpec.summary`, 크기는 각 플랫폼이 받는 파일 기준), 받는 중 "글꼴을 내려받는 중이에요", 실패하면 다시 고르라는 문구.
 
 **글꼴 설정 화면 (웹 `SettingsFontPage` + `FontStylePreviewRow`, iOS `FontSettingsView` + `FontStylePreview`).**
-- 묶음 "글꼴 선택", 14행 라디오 목록. 행마다 글꼴 이름을 그 글꼴로 크게 그려 고르기 전에 모양을 보여 준다(견본 문장 없음). 고른 행은 오른쪽 체크.
+- 묶음 "글꼴 선택", 20행 라디오 목록. 행마다 글꼴 이름을 그 글꼴로 크게 그려 고르기 전에 모양을 보여 준다(견본 문장 없음). 고른 행은 오른쪽 체크.
 - 미리보기: 주아와 직접 만든 글꼴은 전체 글꼴(웹은 글꼴 화면이 열릴 때만 받음), 기기 글꼴은 그 스택, 아직 받지 않은 내려받는 글꼴은 행 이름 글자만 담은 작은 부분 글꼴 "MC Preview …"(웹 `public/fonts/preview/MCPreview-*.woff2` 각 약 1.5KB, `styles/fontPreviews.css`; iOS `MoneyCheck/Fonts/MCPreview-*.ttf|otf` 각 2–4KB; 생성 `tools/preview-fonts/build_previews.py`). 받은 뒤에는 전체 글꼴로 그린다.
-- 꼬리말: "고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. … 명조체·Pretendard·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
+- 꼬리말: "고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. … 크기가 적힌 글꼴은 처음 고를 때 한 번만 내려받아요."
 
 **저장과 이전.**
 - 웹: `mc.font`. 없으면 옛 `mc.fontStyle`(글자 스타일) + `mc.numberFont`(숫자 글꼴)를 한 번 합친 값을 쓴다(`loadFontStyle`, `mergeFontPrefs`; `index.html`이 같은 규칙을 되풀이). 옛 키는 읽기만 하고 지우지 않는다. 모르는 값·저장 값 없음은 기본 주아, 직접 고른 값(동글 포함)은 그대로.

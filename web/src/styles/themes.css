@@ -333,3 +333,27 @@
 [data-font='gowundodum'] {
   --font-text: 'MC Gowun Dodum', var(--font-download-fallback);
 }
+
+[data-font='dohyeon'] {
+  --font-text: 'MC Do Hyeon', var(--font-download-fallback);
+}
+
+[data-font='gamjaflower'] {
+  --font-text: 'MC Gamja Flower', var(--font-download-fallback);
+}
+
+[data-font='nanumpen'] {
+  --font-text: 'MC Nanum Pen', var(--font-download-fallback);
+}
+
+[data-font='himelody'] {
+  --font-text: 'MC Hi Melody', var(--font-download-fallback);
+}
+
+[data-font='sunflower'] {
+  --font-text: 'MC Sunflower', var(--font-download-fallback);
+}
+
+[data-font='bagel'] {
+  --font-text: 'MC Bagel Fat One', var(--font-download-fallback);
+}

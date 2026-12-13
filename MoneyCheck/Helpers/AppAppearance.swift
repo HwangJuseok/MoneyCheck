@@ -63,6 +63,13 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case pretendard = "Pretendard"
     case gaegu = "개구"
     case gowunDodum = "고운돋움"
+    // 무료 글꼴 6종 추가(2026-12-13, Google Fonts 공식 저장소, SIL OFL 1.1). 위와 같이 처음 고를 때 내려받는다.
+    case doHyeon = "도현"
+    case gamjaFlower = "감자꽃"
+    case nanumPen = "나눔펜"
+    case hiMelody = "하이멜로디"
+    case sunflower = "해바라기"
+    case bagel = "베이글"
 
     /// 새 설치·고른 적 없는 사용자의 글꼴: 주아 (SwiftData 기본값은 그대로 두고 코드에서 정한다)
     public static let defaultStyle: AppFontStyle = .jua
@@ -87,7 +94,9 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         case .caption: return "Helvetica Neue"
         // 앱에 든 MoneyCheckJua-Regular.ttf의 패밀리 이름 (PostScript 이름 MoneyCheckJua-Regular)
         case .jua: return BundledHandmadeFonts.juaFamilyName
-        case .serif, .pretendard, .gaegu, .gowunDodum: return downloadSpec?.familyName
+        case .serif, .pretendard, .gaegu, .gowunDodum,
+             .doHyeon, .gamjaFlower, .nanumPen, .hiMelody, .sunflower, .bagel:
+            return downloadSpec?.familyName
         }
     }
 
@@ -105,6 +114,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     var systemDesign: Font.Design {
         switch self {
         case .jua, .system, .caption, .pretendard, .gaegu, .gowunDodum: return .default
+        case .doHyeon, .gamjaFlower, .nanumPen, .hiMelody, .sunflower, .bagel: return .default
         case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return .default
         case .serif: return .serif
         case .rounded: return .rounded

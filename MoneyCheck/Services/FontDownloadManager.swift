@@ -2,7 +2,8 @@ import Foundation
 import CoreText
 import Combine
 
-/// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움)의 글꼴 파일.
+/// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디,
+/// 해바라기, 베이글)의 글꼴 파일.
 /// 주아는 기본 글꼴이라 앱에 들어 있다(Fonts/MoneyCheckJua-Regular.ttf).
 /// 앱에 넣지 않고 우리 웹 주소의 /fonts/ 아래(web/public/fonts, 글꼴마다 OFL 사용권 문서 포함)에서 받는다.
 struct DownloadableFontSpec {
@@ -35,6 +36,27 @@ extension AppFontStyle {
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
                                         familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
+        // 2026-12-13 추가: Google Fonts 공식 저장소(github.com/google/fonts, ofl/)의 원본 TTF, SIL OFL 1.1.
+        // 한글은 모두 KS X 1001 2,350자 이상(감자꽃·하이멜로디·나눔펜은 11,172자 전부), 굵기는 해바라기만 두 벌.
+        case .doHyeon:
+            return DownloadableFontSpec(directory: "dohyeon", fileNames: ["DoHyeon-Regular.ttf"],
+                                        familyName: "Do Hyeon", summary: "굵고 반듯한 제목체", sizeLabel: "0.9MB")
+        case .gamjaFlower:
+            return DownloadableFontSpec(directory: "gamjaflower", fileNames: ["GamjaFlower-Regular.ttf"],
+                                        familyName: "Gamja Flower", summary: "동글동글 손글씨", sizeLabel: "12.6MB")
+        case .nanumPen:
+            return DownloadableFontSpec(directory: "nanumpenscript", fileNames: ["NanumPenScript-Regular.ttf"],
+                                        familyName: "Nanum Pen", summary: "펜으로 쓴 손글씨", sizeLabel: "3.2MB")
+        case .hiMelody:
+            return DownloadableFontSpec(directory: "himelody", fileNames: ["HiMelody-Regular.ttf"],
+                                        familyName: "Hi Melody", summary: "발랄한 손글씨", sizeLabel: "12.6MB")
+        case .sunflower:
+            // 보통은 Medium(500), 굵게는 Bold
+            return DownloadableFontSpec(directory: "sunflower", fileNames: ["Sunflower-Medium.ttf", "Sunflower-Bold.ttf"],
+                                        familyName: "Sunflower", summary: "단정한 고딕", sizeLabel: "1.5MB")
+        case .bagel:
+            return DownloadableFontSpec(directory: "bagelfatone", fileNames: ["BagelFatOne-Regular.ttf"],
+                                        familyName: "Bagel Fat One", summary: "통통한 제목체", sizeLabel: "1.6MB")
         case .jua, .system, .rounded, .monospaced, .caption,
              .dongle, .ttunggle, .malang, .sseukssak, .kongal:
             return nil

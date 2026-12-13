@@ -36,7 +36,11 @@ nonisolated enum FontMerge {
     /// 시스템 폰트 (AppFontStyle.system.rawValue)
     static let systemName = "시스템 폰트"
     /// 합치기 전의 나머지 글자 스타일 (AppFontStyle rawValue). 이 값들은 그대로 둔다.
-    static let otherNames: Set<String> = ["명조체", "둥근 고딕", "고정폭 폰트", "얇은 캡션", "Pretendard", "주아", "개구", "고운돋움"]
+    /// (2026-12-13에 더한 무료 글꼴 6종도 여기에 둔다: 합치기 전에는 없던 값이라 이전 규칙에는 영향이 없다.)
+    static let otherNames: Set<String> = [
+        "명조체", "둥근 고딕", "고정폭 폰트", "얇은 캡션", "Pretendard", "주아", "개구", "고운돋움",
+        "도현", "감자꽃", "나눔펜", "하이멜로디", "해바라기", "베이글",
+    ]
 
     /// 앱 시작 때 한 번만 이전했는지 표시하는 UserDefaults 키
     static let migrationFlagKey = "fontMergedV1"

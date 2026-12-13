@@ -34,3 +34,51 @@
   font-style: normal;
   font-display: swap;
 }
+
+@font-face {
+  font-family: 'MC Preview Do Hyeon';
+  src: url('/fonts/preview/MCPreview-DoHyeon.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Gamja Flower';
+  src: url('/fonts/preview/MCPreview-GamjaFlower.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Pen Script';
+  src: url('/fonts/preview/MCPreview-PenScript.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Hi Melody';
+  src: url('/fonts/preview/MCPreview-HiMelody.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Sunflower';
+  src: url('/fonts/preview/MCPreview-Sunflower.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MC Preview Bagel Fat One';
+  src: url('/fonts/preview/MCPreview-BagelFatOne.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

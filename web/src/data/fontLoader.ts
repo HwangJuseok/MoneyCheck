@@ -7,7 +7,8 @@
 // first paint. Picking one in settings first waits for document.fonts.load, so the screen does not switch to the
 // fallback and then swap.
 //
-// Downloadable free fonts (명조체 = 고운바탕, Pretendard, 개구, 고운돋움) live on our own origin under
+// Downloadable free fonts (명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디, 해바라기,
+// 베이글) live on our own origin under
 // /fonts/<family>/ (each with its OFL text) and are fetched only when a user picks one, or on app start when the saved
 // style is one of them. Loaded faces are added to document.fonts under an "MC …" family name (styles/themes.css lists
 // that name first, with a system stack as fallback, so text renders in the fallback until the font is ready and then
@@ -73,6 +74,43 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
   gowundodum: {
     family: 'MC Gowun Dodum',
     faces: [{ url: '/fonts/gowundodum/GowunDodum-Regular.woff2', format: 'woff2', weight: '400' }],
+    sizeLabel: '0.4MB',
+  },
+  // Six more free Korean fonts (2026-12-13), official TTFs from github.com/google/fonts (ofl/<name>, SIL OFL 1.1),
+  // each converted losslessly to WOFF2; the TTFs stay next to them for iOS. All cover the 2,350 KS X 1001 syllables
+  // and ASCII (감자꽃·하이멜로디·나눔펜 all 11,172). Single-weight fonts serve every weight (100 900), like 주아, so
+  // the browser draws no synthetic bold; 해바라기 has Medium (used as regular) and Bold.
+  dohyeon: {
+    family: 'MC Do Hyeon',
+    faces: [{ url: '/fonts/dohyeon/DoHyeon-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    sizeLabel: '0.2MB',
+  },
+  gamjaflower: {
+    family: 'MC Gamja Flower',
+    faces: [{ url: '/fonts/gamjaflower/GamjaFlower-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    sizeLabel: '0.9MB',
+  },
+  nanumpen: {
+    family: 'MC Nanum Pen',
+    faces: [{ url: '/fonts/nanumpenscript/NanumPenScript-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    sizeLabel: '0.6MB',
+  },
+  himelody: {
+    family: 'MC Hi Melody',
+    faces: [{ url: '/fonts/himelody/HiMelody-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    sizeLabel: '0.9MB',
+  },
+  sunflower: {
+    family: 'MC Sunflower',
+    faces: [
+      { url: '/fonts/sunflower/Sunflower-Medium.woff2', format: 'woff2', weight: '400' },
+      { url: '/fonts/sunflower/Sunflower-Bold.woff2', format: 'woff2', weight: '700' },
+    ],
+    sizeLabel: '0.3MB',
+  },
+  bagel: {
+    family: 'MC Bagel Fat One',
+    faces: [{ url: '/fonts/bagelfatone/BagelFatOne-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.4MB',
   },
 }

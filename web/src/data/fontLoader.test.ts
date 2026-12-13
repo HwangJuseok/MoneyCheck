@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFontLoader, WEB_FONTS, type FontEnvironment, type LoadableFace } from './fontLoader'
+import { FONT_DESCRIPTIONS } from './fontPreview'
 import {
   DOWNLOADABLE_FONT_STYLES,
   FONT_STYLE_LABELS,
@@ -70,9 +71,29 @@ describe('font style prefs', () => {
     expect(FONT_STYLES.slice(0, 6)).toEqual(['jua', 'dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
     expect(FONT_STYLES.slice(6, 11)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
     // 명조체 keeps its stored value 'serif' but is downloaded too (고운바탕); 주아 ships with the app
-    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['serif', 'pretendard', 'gaegu', 'gowundodum'])
+    expect(DOWNLOADABLE_FONT_STYLES).toEqual([
+      'serif',
+      'pretendard',
+      'gaegu',
+      'gowundodum',
+      'dohyeon',
+      'gamjaflower',
+      'nanumpen',
+      'himelody',
+      'sunflower',
+      'bagel',
+    ])
     expect(DOWNLOADABLE_FONT_STYLES.every((s) => (FONT_STYLES as readonly string[]).includes(s))).toBe(true)
     expect(FONT_STYLE_LABELS).toMatchObject({ pretendard: 'Pretendard', jua: '주아', gaegu: '개구', gowundodum: '고운돋움' })
+    // six more free fonts (2026-12-13); the labels are the iOS AppFontStyle rawValues
+    expect(FONT_STYLE_LABELS).toMatchObject({
+      dohyeon: '도현',
+      gamjaflower: '감자꽃',
+      nanumpen: '나눔펜',
+      himelody: '하이멜로디',
+      sunflower: '해바라기',
+      bagel: '베이글',
+    })
   })
 
   it('parses stored values and falls back to the default 주아 for unknown ones', () => {
@@ -96,6 +117,12 @@ describe('font style prefs', () => {
     expect(fontStyleFromIOS('Pretendard')).toBe('pretendard')
     expect(fontStyleFromIOS('개구')).toBe('gaegu')
     expect(fontStyleFromIOS('고운돋움')).toBe('gowundodum')
+    expect(fontStyleFromIOS('도현')).toBe('dohyeon')
+    expect(fontStyleFromIOS('감자꽃')).toBe('gamjaflower')
+    expect(fontStyleFromIOS('나눔펜')).toBe('nanumpen')
+    expect(fontStyleFromIOS('하이멜로디')).toBe('himelody')
+    expect(fontStyleFromIOS('해바라기')).toBe('sunflower')
+    expect(fontStyleFromIOS('베이글')).toBe('bagel')
     expect(fontStyleFromIOS('동글')).toBe('dongle')
     expect(fontStyleFromIOS('뚱글')).toBe('ttunggle')
     expect(fontStyleFromIOS('콩알')).toBe('kongal')
@@ -127,6 +154,12 @@ describe('font style prefs', () => {
       pretendard: ['Pretendard-Regular.otf', 'Pretendard-Bold.otf'],
       gaegu: ['Gaegu-Regular.ttf', 'Gaegu-Bold.ttf'],
       gowundodum: ['GowunDodum-Regular.ttf'],
+      dohyeon: ['DoHyeon-Regular.ttf'],
+      gamjaflower: ['GamjaFlower-Regular.ttf'],
+      nanumpen: ['NanumPenScript-Regular.ttf'],
+      himelody: ['HiMelody-Regular.ttf'],
+      sunflower: ['Sunflower-Medium.ttf', 'Sunflower-Bold.ttf'],
+      bagel: ['BagelFatOne-Regular.ttf'],
     }
     for (const style of DOWNLOADABLE_FONT_STYLES) {
       const spec = WEB_FONTS[style]
@@ -141,6 +174,24 @@ describe('font style prefs', () => {
       }
       expect(spec.sizeLabel, style).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
       for (const name of [...iosFiles[style], 'OFL.txt']) expect(existsSync(new URL(name, dir)), `${style} ${name}`).toBe(true)
+    }
+  })
+
+  it('matches the iOS download specs (FontDownloadManager.swift): same folders, files and real TTF sizes', () => {
+    const swift = readFileSync(new URL('../../../MoneyCheck/Services/FontDownloadManager.swift', import.meta.url), 'utf8')
+    const specs = [...swift.matchAll(/directory: "([a-z]+)", fileNames: \[([^\]]+)\],\s*familyName: "[^"]+", summary: "([^"]+)", sizeLabel: "([^"]+)"/g)]
+    expect(specs).toHaveLength(DOWNLOADABLE_FONT_STYLES.length)
+    for (const [, directory, names, summary, sizeLabel] of specs) {
+      const files = [...names.matchAll(/"([^"]+)"/g)].map((m) => m[1])
+      const dir = new URL(`../../public/fonts/${directory}/`, import.meta.url)
+      const total = files.reduce((sum, name) => sum + statSync(new URL(name, dir)).size, 0)
+      expect(sizeLabel, directory).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
+      // one row description on both platforms (FONT_DESCRIPTIONS = DownloadableFontSpec.summary)
+      const style = DOWNLOADABLE_FONT_STYLES.find((s) => WEB_FONTS[s].faces[0].url.startsWith(`/fonts/${directory}/`))
+      expect(style, directory).toBeDefined()
+      expect(FONT_DESCRIPTIONS[style!], directory).toBe(summary)
+      // the iOS file limit (FontDownloadManager.maximumFileBytes)
+      for (const name of files) expect(statSync(new URL(name, dir)).size, name).toBeLessThan(20_000_000)
     }
   })
 

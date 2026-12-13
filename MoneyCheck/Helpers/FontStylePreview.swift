@@ -4,10 +4,11 @@ import CoreText
 /// 글꼴 미리보기. 글꼴 목록의 행마다 그 글꼴의 이름을 그 글꼴로 크게 그려서(이름이 곧 미리보기)
 /// 고르기 전에 모양을 볼 수 있게 한다 (웹 data/fontPreview.ts, FontStylePreviewRow.tsx).
 ///
-/// 내려받는 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움)은 처음 고를 때 전체 파일을 받으므로, 앱에는 그 스타일 이름의
+/// 내려받는 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글)은 처음 고를 때 전체 파일을 받으므로, 앱에는 그 스타일 이름의
 /// 글자만 담은 작은 글꼴(Fonts/MCPreview-*.ttf|otf, 각 2~4KB, Regular)을 넣어 둔다.
 /// tools/preview-fonts/build_previews.py가 만들고, 이름(rawValue)을 바꾸면 다시 돌린다. 사용권: Fonts/MCPreview-OFL.txt
-/// (SIL OFL 1.1, Pretendard의 예약 글꼴 이름 때문에 모두 "MC Preview …"로 이름을 바꿈).
+/// (SIL OFL 1.1, Pretendard의 예약 글꼴 이름 때문에 모두 "MC Preview …"로 이름을 바꿈. 나눔펜은 예약 이름 "Nanum"을
+/// 피해 "MC Preview Pen Script").
 /// 전체 글꼴을 받아 등록한 뒤에는 그 글꼴로 그린다. 기본 글꼴 주아는 앱에 전체가 들어 있어 미리보기 글꼴이 없다.
 enum FontStylePreview {
     /// 미리보기 글꼴 파일을 처음 쓸 때 한 번만 이 앱 안에(.process) 등록한다.
@@ -32,6 +33,12 @@ enum FontStylePreview {
         case .pretendard: return "MC Preview Pretendard"
         case .gaegu: return "MC Preview Gaegu"
         case .gowunDodum: return "MC Preview Gowun Dodum"
+        case .doHyeon: return "MC Preview Do Hyeon"
+        case .gamjaFlower: return "MC Preview Gamja Flower"
+        case .nanumPen: return "MC Preview Pen Script"
+        case .hiMelody: return "MC Preview Hi Melody"
+        case .sunflower: return "MC Preview Sunflower"
+        case .bagel: return "MC Preview Bagel Fat One"
         case .jua, .system, .rounded, .monospaced, .caption: return nil
         case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return nil
         }

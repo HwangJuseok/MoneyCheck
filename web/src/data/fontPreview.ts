@@ -4,15 +4,16 @@
 // System styles use fonts already on the device, so their rows just set data-font (styles/themes.css). So do 주아
 // and the five handmade fonts: their rows draw the name with the full font (styles/juaFont.css, 0.4 MB, and
 // styles/handmadeFonts.css, ~70–100 KB WOFF2 each), which the browser fetches only when the 글꼴 page shows those
-// rows (주아, the default, is usually loaded already). The four
-// downloadable styles (명조체 = 고운바탕, Pretendard, 개구, 고운돋움) fetch their full files only on first pick
-// (data/fontLoader.ts), so each ships a tiny subset holding only the glyphs of its own row name (~1.5 KB WOFF2,
-// public/fonts/preview, built by tools/preview-fonts/build_previews.py). styles/fontPreviews.css declares them; a
+// rows (주아, the default, is usually loaded already). The downloadable styles (명조체 = 고운바탕, Pretendard, 개구,
+// 고운돋움 and the six added 2026-12-13) fetch their full files only on first pick (data/fontLoader.ts), so each
+// ships a tiny subset holding only the glyphs of its own row name (~1.5 KB WOFF2, public/fonts/preview, built by
+// tools/preview-fonts/build_previews.py). styles/fontPreviews.css declares them; a
 // browser fetches one only when a preview element uses it. The full "MC …" family comes first in the preview
 // stack, so once a style is downloaded its row is drawn with the real font.
 //
-// The subsets are renamed "MC Preview …" (Pretendard declares a Reserved Font Name under the OFL, so a modified
-// version may not keep it; the others are renamed for consistency).
+// The subsets are renamed "MC Preview …" (Pretendard and Nanum Pen declare Reserved Font Names under the OFL, so a
+// modified version may not keep them — Nanum Pen's becomes "MC Preview Pen Script"; the others are renamed for
+// consistency).
 
 import { WEB_FONTS } from './fontLoader'
 import { FONT_STYLE_LABELS, isDownloadableFontStyle, type DownloadableFontStyle, type FontStyle } from './prefs'
@@ -23,6 +24,12 @@ export const FONT_DESCRIPTIONS: Record<DownloadableFontStyle, string> = {
   pretendard: '깔끔한 고딕',
   gaegu: '귀여운 손글씨',
   gowundodum: '부드러운 돋움',
+  dohyeon: '굵고 반듯한 제목체',
+  gamjaflower: '동글동글 손글씨',
+  nanumpen: '펜으로 쓴 손글씨',
+  himelody: '발랄한 손글씨',
+  sunflower: '단정한 고딕',
+  bagel: '통통한 제목체',
 }
 
 export interface PreviewFontSpec {
@@ -37,6 +44,13 @@ export const PREVIEW_FONTS: Record<DownloadableFontStyle, PreviewFontSpec> = {
   pretendard: { family: 'MC Preview Pretendard', url: '/fonts/preview/MCPreview-Pretendard.woff2' },
   gaegu: { family: 'MC Preview Gaegu', url: '/fonts/preview/MCPreview-Gaegu.woff2' },
   gowundodum: { family: 'MC Preview Gowun Dodum', url: '/fonts/preview/MCPreview-GowunDodum.woff2' },
+  dohyeon: { family: 'MC Preview Do Hyeon', url: '/fonts/preview/MCPreview-DoHyeon.woff2' },
+  gamjaflower: { family: 'MC Preview Gamja Flower', url: '/fonts/preview/MCPreview-GamjaFlower.woff2' },
+  // Nanum Pen declares the Reserved Font Names "Nanum, …": the subset (a modified version) must not carry them.
+  nanumpen: { family: 'MC Preview Pen Script', url: '/fonts/preview/MCPreview-PenScript.woff2' },
+  himelody: { family: 'MC Preview Hi Melody', url: '/fonts/preview/MCPreview-HiMelody.woff2' },
+  sunflower: { family: 'MC Preview Sunflower', url: '/fonts/preview/MCPreview-Sunflower.woff2' },
+  bagel: { family: 'MC Preview Bagel Fat One', url: '/fonts/preview/MCPreview-BagelFatOne.woff2' },
 }
 
 /** Every character a style's preview subset must cover: its row name. */

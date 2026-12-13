@@ -48,6 +48,12 @@ const IOS_FILES: Record<(typeof DOWNLOADABLE_FONT_STYLES)[number], string> = {
   pretendard: 'MoneyCheck/Fonts/MCPreview-Pretendard.otf',
   gaegu: 'MoneyCheck/Fonts/MCPreview-Gaegu.ttf',
   gowundodum: 'MoneyCheck/Fonts/MCPreview-GowunDodum.ttf',
+  dohyeon: 'MoneyCheck/Fonts/MCPreview-DoHyeon.ttf',
+  gamjaflower: 'MoneyCheck/Fonts/MCPreview-GamjaFlower.ttf',
+  nanumpen: 'MoneyCheck/Fonts/MCPreview-PenScript.ttf',
+  himelody: 'MoneyCheck/Fonts/MCPreview-HiMelody.ttf',
+  sunflower: 'MoneyCheck/Fonts/MCPreview-Sunflower.ttf',
+  bagel: 'MoneyCheck/Fonts/MCPreview-BagelFatOne.ttf',
 }
 
 describe('글꼴 previews (data/fontPreview.ts)', () => {
@@ -83,6 +89,9 @@ describe('글꼴 previews (data/fontPreview.ts)', () => {
       expect(PREVIEW_FONTS[style].family).toMatch(/^MC Preview /)
       expect(PREVIEW_FONTS[style].family).not.toBe(WEB_FONTS[style].family)
     }
+    // Nanum Pen reserves "Nanum" (OFL RFN): its modified subset must not carry it
+    expect(PREVIEW_FONTS.nanumpen.family).not.toMatch(/nanum/i)
+    expect(PREVIEW_FONTS.nanumpen.url).not.toMatch(/nanum/i)
   })
 
   it('declares every preview subset in styles/fontPreviews.css, loaded from index.css', () => {

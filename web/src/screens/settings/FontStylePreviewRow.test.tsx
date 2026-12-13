@@ -72,15 +72,21 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
       'Pretendard',
       '개구',
       '고운돋움',
+      '도현',
+      '감자꽃',
+      '나눔펜',
+      '하이멜로디',
+      '해바라기',
+      '베이글',
     ]
     const at = names.map((name) => html.indexOf(`>${name}</span>`))
     for (const [i, index] of at.entries()) expect(index, names[i]).toBeGreaterThan(0)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(html.split('role="radio"')).toHaveLength(15)
+    expect(html.split('role="radio"')).toHaveLength(21)
     expect(html).not.toContain('꼬박꼬박')
     // The default (주아, nothing saved) is the checked row.
     expect(html).toMatch(/aria-checked="true"[^]*?>주아\(기본\)<\/span>/)
-    expect(html).toContain('명조체·Pretendard·개구·고운돋움은 처음 고를 때 한 번만 내려받아요')
+    expect(html).toContain('크기가 적힌 글꼴은 처음 고를 때 한 번만 내려받아요')
     expect(html.split('aria-checked="true"')).toHaveLength(2)
   })
 
