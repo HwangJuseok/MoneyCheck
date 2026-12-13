@@ -1,7 +1,7 @@
 .fabs {
   position: absolute;
   right: var(--sp-4);
-  bottom: calc(26px + env(safe-area-inset-bottom));
+  bottom: calc(var(--fab-bottom) + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -45,8 +45,8 @@
 /* Secondary: 영수증 OCR — surface with an action-blue icon, 48. */
 .ocr {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: var(--fab-secondary-size);
+  height: var(--fab-secondary-size);
   background: var(--surface);
   color: var(--accent);
   box-shadow: var(--shadow-2);
@@ -60,8 +60,8 @@
 
 /* Primary: 내역 추가 — action-blue fill, 58. */
 .add {
-  width: 58px;
-  height: 58px;
+  width: var(--fab-size);
+  height: var(--fab-size);
   background: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: var(--shadow-accent);

@@ -335,7 +335,7 @@ public struct MainView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.accent)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .frame(width: 48, height: 48)
+                    .frame(width: FloatingActionMetrics.secondarySize, height: FloatingActionMetrics.secondarySize)
                     .background(Theme.surface, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.floatingEdge, lineWidth: 1))
                     .mcShadow(.floating, in: Circle())
@@ -350,7 +350,7 @@ public struct MainView: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Theme.onActionFill)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .frame(width: 58, height: 58)
+                    .frame(width: FloatingActionMetrics.primarySize, height: FloatingActionMetrics.primarySize)
                     .background(Theme.actionFill, in: Circle())
                     .shadow(color: colorScheme == .dark ? .black.opacity(0.45) : Theme.actionFill.opacity(0.35), radius: 8, y: 6)
                     .contentShape(Circle())
@@ -358,7 +358,7 @@ public struct MainView: View {
             .accessibilityLabel("내역 추가")
         }
         .padding(.trailing, MCSpace.screen)
-        .padding(.bottom, 14)
+        .padding(.bottom, FloatingActionMetrics.bottomPadding)
     }
 
     /// 상단 아이콘 버튼: 동그라미 없는 아이콘 + 눌림 영역 40×44.
@@ -393,6 +393,17 @@ public struct MainView: View {
             }
         }
     }
+}
+
+/// 떠 있는 버튼 크기. 한 열(아이폰)에서 선택한 날 목록 머리줄이 버튼 높이만큼 자리를 잡는 데도 쓴다.
+/// 버튼은 글자 크기(Dynamic Type)와 글꼴 설정에 따라 커지지 않는 고정 크기다.
+enum FloatingActionMetrics {
+    /// 주 동작 "내역 추가" 원 지름
+    static let primarySize: CGFloat = 58
+    /// 보조 동작 "영수증" 원 지름
+    static let secondarySize: CGFloat = 48
+    /// 화면(또는 패널) 아래 끝과 버튼 사이
+    static let bottomPadding: CGFloat = 14
 }
 
 /// 2열 배치 오른쪽 패널의 보기 (웹 RightPanel의 TABS와 같은 문구)

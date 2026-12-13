@@ -25,6 +25,17 @@
   padding: 10px 0 2px;
 }
 
+/* Single column (<1024px): the floating buttons (Fabs) are fixed at the bottom right of the viewport, so when this
+   card sits at the bottom of the screen they covered the first row's amount. The header reserves the buttons'
+   footprint (button + the gap under it) so the first row starts below them while the page is not scrolled.
+   The date text stays at the top left; a larger text size just makes the header taller. Desktop (right panel)
+   has its buttons elsewhere and keeps the plain header. */
+@media (max-width: 1023.98px) {
+  .header {
+    min-height: calc(var(--fab-size) + var(--fab-bottom));
+  }
+}
+
 .titleRow {
   display: flex;
   align-items: baseline;

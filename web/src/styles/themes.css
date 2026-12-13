@@ -37,6 +37,11 @@
   --r-lg: 20px; /* sheets, dialogs, side panel */
   --r-full: 999px;
 
+  /* Floating action buttons (components/Fabs.tsx): 내역 추가 (primary) / 영수증 (secondary), and the gap under them */
+  --fab-size: 58px;
+  --fab-secondary-size: 48px;
+  --fab-bottom: 26px;
+
   /* Motion */
   --dur-press: 120ms;
   --dur-state: 180ms;

@@ -156,6 +156,10 @@ struct SelectedDayListView: View {
 
                 Spacer(minLength: 0)
             }
+            // 한 열(아이폰)에서는 떠 있는 버튼이 화면 오른쪽 아래에 있어, 목록이 화면 맨 아래에 걸리면 첫 내역의 금액을 가린다.
+            // 머리줄이 큰 버튼 높이만큼 자리를 잡아, 스크롤하지 않은 상태에서 첫 내역이 버튼 아래에서 시작하게 한다.
+            // 글자는 위쪽 왼쪽 그대로, 글자가 커져 이보다 높아지면 글자 높이를 따른다. 2열은 버튼이 패널 안에 따로 있어 그대로.
+            .frame(minHeight: inCard ? FloatingActionMetrics.primarySize : nil, alignment: .topLeading)
             .padding(.horizontal, inCard ? MCSpace.xxs : 0)
             .padding(.top, inCard ? MCSpace.xs : 0)
 
