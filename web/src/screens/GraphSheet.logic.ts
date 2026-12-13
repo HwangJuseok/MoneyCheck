@@ -3,6 +3,7 @@
 import {
   addDays,
   addMonths,
+  applyTabScope,
   dayKey,
   endOfMonth,
   koreanMonthDay,
@@ -10,6 +11,8 @@ import {
   makeDate,
   startOfMonth,
   weekdayNumber,
+  type PaymentGroup,
+  type PaymentSource,
   type ResolvedCategory,
   type Transaction,
 } from '../domain'
@@ -74,6 +77,22 @@ export function shiftPeriod(period: GraphPeriod, date: Date, delta: number): Dat
     case '년간':
       return addMonths(date, 12 * delta)
   }
+}
+
+const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set()
+
+/**
+ * Live transactions the graph uses: the main screen's group-tab scope (applyTabScope) without the
+ * payment-source chip filter. "all" (or an unknown / deleted group) → every live transaction; a group →
+ * only transactions of that group's sources (unassigned ones excluded), same as the main screen.
+ */
+export function graphTransactions(
+  transactions: readonly Transaction[],
+  sources: readonly PaymentSource[],
+  groups: readonly PaymentGroup[],
+  groupKey: string,
+): Transaction[] {
+  return applyTabScope(transactions, NO_HIDDEN_KEYS, sources, groups, groupKey)
 }
 
 export interface CategorySummary {

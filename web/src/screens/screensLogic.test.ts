@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { availableCategories, customKey, makeDate, resolveCategory, type CategoryDef, type PaymentSource } from '../domain'
-import { makeTx } from '../domain/testUtils'
-import { categorySummaries, percentText, periodRange, periodTitle, shiftPeriod, startOfWeek } from './GraphSheet.logic'
+import { ALL_GROUP_KEY, applyTabScope, availableCategories, customKey, makeDate, resolveCategory, type CategoryDef, type PaymentSource } from '../domain'
+import { makeGroup, makeSource, makeTx } from '../domain/testUtils'
+import { categorySummaries, graphTransactions, percentText, periodRange, periodTitle, shiftPeriod, startOfWeek } from './GraphSheet.logic'
 import { daySections, signedNet } from './ListSheet.logic'
 import { EMPTY_CRITERIA, searchCategories, searchTransactions } from './SearchSheet.logic'
 import {
@@ -161,6 +161,74 @@ describe('GraphSheet.logic', () => {
     expect(income).toHaveLength(1)
     expect(income[0].percentage).toBe(1)
     expect(categorySummaries([], range, true, resolve)).toEqual([])
+  })
+
+  describe('graphTransactions (group tab scope)', () => {
+    const LIVING = 'cccccccc-0000-4000-8000-000000000001'
+    const PERSONAL = 'cccccccc-0000-4000-8000-000000000002'
+    const GONE = 'cccccccc-0000-4000-8000-000000000003'
+    const groups = [
+      makeGroup(LIVING, { name: '생활비' }),
+      makeGroup(PERSONAL, { name: '개인', sortOrder: 1 }),
+      makeGroup(GONE, { name: '삭제됨', deleted: true }),
+    ]
+    const card = makeSource('dddddddd-0000-4000-8000-000000000001', { groupId: LIVING })
+    const check = makeSource('dddddddd-0000-4000-8000-000000000002', { groupId: LIVING.toUpperCase() })
+    const mine = makeSource('dddddddd-0000-4000-8000-000000000003', { groupId: PERSONAL })
+    const loose = makeSource('dddddddd-0000-4000-8000-000000000004')
+    const sources = [card, check, mine, loose]
+    const txs = [
+      makeTx({ category: '식비', amount: 1000, paymentSourceId: card.id }),
+      makeTx({ category: '교통/차량', amount: 200, paymentSourceId: check.id.toUpperCase() }),
+      makeTx({ category: '식비', amount: 30, paymentSourceId: mine.id }),
+      makeTx({ category: '식비', amount: 4, paymentSourceId: loose.id }),
+      makeTx({ category: '교통/차량', amount: 5, paymentSourceId: null }),
+      makeTx({ category: '식비', amount: 60000, paymentSourceId: card.id, deleted: true }),
+    ]
+    const amounts = (list: readonly { amount: number }[]) => list.map((t) => t.amount)
+
+    it('전체: every live transaction (unassigned and group-less sources included)', () => {
+      expect(amounts(graphTransactions(txs, sources, groups, ALL_GROUP_KEY))).toEqual([1000, 200, 30, 4, 5])
+    })
+
+    it('a group: only its sources, case-insensitive ids, unassigned excluded', () => {
+      expect(amounts(graphTransactions(txs, sources, groups, LIVING))).toEqual([1000, 200])
+      expect(amounts(graphTransactions(txs, sources, groups, LIVING.toUpperCase()))).toEqual([1000, 200])
+      expect(amounts(graphTransactions(txs, sources, groups, PERSONAL))).toEqual([30])
+    })
+
+    it('a deleted or unknown group falls back to 전체', () => {
+      expect(amounts(graphTransactions(txs, sources, groups, GONE))).toEqual([1000, 200, 30, 4, 5])
+      expect(amounts(graphTransactions(txs, sources, groups, 'nope'))).toEqual([1000, 200, 30, 4, 5])
+    })
+
+    it('matches the main screen group scope with no chips hidden', () => {
+      for (const key of [ALL_GROUP_KEY, LIVING, PERSONAL, GONE]) {
+        expect(graphTransactions(txs, sources, groups, key)).toEqual(applyTabScope(txs, [], sources, groups, key))
+      }
+    })
+
+    it('ignores the payment-source chip filter', () => {
+      // The main screen hides `card`; the graph still counts it.
+      expect(amounts(applyTabScope(txs, [card.id], sources, groups, LIVING))).toEqual([200])
+      expect(amounts(graphTransactions(txs, sources, groups, LIVING))).toEqual([1000, 200])
+    })
+
+    it('feeds categorySummaries per group', () => {
+      const range = periodRange('월간', mon, 1)
+      const all = categorySummaries(graphTransactions(txs, sources, groups, ALL_GROUP_KEY), range, false, resolve)
+      expect(all.map((s) => [s.category.key, s.amount])).toEqual([
+        ['식비', 1034],
+        ['교통/차량', 205],
+      ])
+      const living = categorySummaries(graphTransactions(txs, sources, groups, LIVING), range, false, resolve)
+      expect(living.map((s) => [s.category.key, s.amount])).toEqual([
+        ['식비', 1000],
+        ['교통/차량', 200],
+      ])
+      const personal = categorySummaries(graphTransactions(txs, sources, groups, PERSONAL), range, false, resolve)
+      expect(personal.map((s) => [s.category.key, s.amount, s.percentage])).toEqual([['식비', 30, 1]])
+    })
   })
 
   it('formats percentages truncated', () => {

@@ -640,10 +640,10 @@ public final class BudgetViewModel {
     /// - 그룹 탭: 내역의 필터 키가 그 탭의 칩 키(그룹 분류)에 있고 숨김 집합에 없는 것만 (미지정 내역은 보이지 않음).
     private func makeVisibilityFilter() -> ((Transaction) -> Bool)? {
         let hidden = effectiveHiddenPaymentSourceKeys
-        if selectedPaymentGroup != nil {
-            let tabSourceIDs = Set(tabPaymentSources.map { $0.id })
+        if let tabSourceIDs = groupTabSourceIDs {
             return { transaction in
-                guard let id = transaction.paymentSourceID, tabSourceIDs.contains(id) else {
+                guard Self.isInGroupTab(transaction, tabSourceIDs: tabSourceIDs),
+                      let id = transaction.paymentSourceID else {
                     return false
                 }
                 return !hidden.contains(id.uuidString.lowercased())
@@ -658,6 +658,30 @@ public final class BudgetViewModel {
             }
             return !hidden.contains(id.uuidString.lowercased())
         }
+    }
+
+    /// 그룹 탭의 분류 id들. [전체] 탭이면 nil
+    private var groupTabSourceIDs: Set<UUID>? {
+        guard selectedPaymentGroup != nil else { return nil }
+        return Set(tabPaymentSources.map { $0.id })
+    }
+
+    /// 그룹 탭 범위에 드는 내역인지: 결제수단이 그 탭의 분류 중 하나 (미지정 내역은 들지 않음)
+    static func isInGroupTab(_ transaction: Transaction, tabSourceIDs: Set<UUID>) -> Bool {
+        guard let id = transaction.paymentSourceID else { return false }
+        return tabSourceIDs.contains(id)
+    }
+
+    /// 그룹 탭 범위만 적용한 내역 (결제수단 칩 숨김은 적용하지 않음).
+    /// tabSourceIDs가 nil([전체] 탭)이면 전부, 아니면 그 분류의 내역만. 메인 화면 그룹 필터와 같은 기준입니다.
+    static func transactionsInGroupTab(_ transactions: [Transaction], tabSourceIDs: Set<UUID>?) -> [Transaction] {
+        guard let tabSourceIDs else { return transactions }
+        return transactions.filter { isInGroupTab($0, tabSourceIDs: tabSourceIDs) }
+    }
+
+    /// 지금 고른 그룹 탭의 내역 (그래프용). [전체] 탭이면 모든 내역, 칩 숨김은 무시합니다.
+    public var groupTabTransactions: [Transaction] {
+        Self.transactionsInGroupTab(transactions, tabSourceIDs: groupTabSourceIDs)
     }
 
     private func scopedTransactions(_ scope: TransactionScope) -> [Transaction] {

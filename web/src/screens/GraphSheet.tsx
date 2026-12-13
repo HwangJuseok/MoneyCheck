@@ -1,8 +1,8 @@
 import { createElement, useId, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { formatNumber } from '../domain'
+import { ALL_GROUP_KEY, formatNumber } from '../domain'
 import { actions, useApp } from '../data/appStore'
-import { useAllTransactions, useCategoryResolver } from '../data/selectors'
+import { useCategoryResolver, usePaymentGroups, useSelectedGroupKey } from '../data/selectors'
 import { DonutChart } from '../components/DonutChart'
 import { iconForSymbol } from '../components/icons'
 import { PeriodNavigator } from '../components/PeriodNavigator'
@@ -10,6 +10,7 @@ import { SegmentedControl } from '../components/SegmentedControl'
 import {
   GRAPH_PERIODS,
   categorySummaries,
+  graphTransactions,
   percentText,
   periodRange,
   periodTitle,
@@ -36,20 +37,31 @@ export interface GraphContentProps {
   embedded?: boolean
 }
 
-/** Category donut + breakdown (iOS GraphView). Uses all transactions, grouped by resolved category. */
+/**
+ * Category donut + breakdown (iOS GraphView), grouped by resolved category. Uses the selected group tab's
+ * transactions (전체 → all live ones); the payment-source chip filter does not apply.
+ */
 export function GraphContent({ embedded = false }: GraphContentProps) {
   const [period, setPeriod] = useState<GraphPeriod>('월간')
   const [mode, setMode] = useState<Mode>('expense')
   const currentDate = useApp((s) => s.currentDate)
   const startWeekday = useApp((s) => s.prefs.calendarStartWeekday)
-  const all = useAllTransactions()
+  const transactions = useApp((s) => s.transactions)
+  const sources = useApp((s) => s.paymentSources)
+  const groups = usePaymentGroups()
+  const groupKey = useSelectedGroupKey()
+  const scoped = useMemo(
+    () => graphTransactions(transactions, sources, groups, groupKey),
+    [transactions, sources, groups, groupKey],
+  )
+  const groupName = groupKey === ALL_GROUP_KEY ? null : (groups.find((g) => g.id.toLowerCase() === groupKey)?.name ?? null)
   const resolve = useCategoryResolver()
   const periodId = useId()
 
   const isIncome = mode === 'income'
   const summaries = useMemo(
-    () => categorySummaries(all, periodRange(period, currentDate, startWeekday), isIncome, resolve),
-    [all, period, currentDate, startWeekday, isIncome, resolve],
+    () => categorySummaries(scoped, periodRange(period, currentDate, startWeekday), isIncome, resolve),
+    [scoped, period, currentDate, startWeekday, isIncome, resolve],
   )
   const total = summaries.reduce((sum, s) => sum + s.amount, 0)
   const [prevLabel, nextLabel] = PERIOD_NAV_LABELS[period]
@@ -83,6 +95,12 @@ export function GraphContent({ embedded = false }: GraphContentProps) {
         onPrev={() => actions().setCurrentDate(shiftPeriod(period, currentDate, -1))}
         onNext={() => actions().setCurrentDate(shiftPeriod(period, currentDate, 1))}
       />
+      {groupName && (
+        <p className={styles.group}>
+          <span className="visually-hidden">그룹 </span>
+          {groupName}
+        </p>
+      )}
 
       {summaries.length === 0 ? (
         <p className={styles.empty}>작성된 내역이 없어요</p>

@@ -48,20 +48,22 @@ public struct GraphView: View {
     private var chartData: [CategorySummary] {
         let calendar = Calendar.current
         let targetDate = viewModel.currentDate
+        // 메인 화면에서 고른 그룹 탭의 내역 ([전체]면 전부). 결제수단 칩 숨김은 적용하지 않습니다.
+        let scoped = viewModel.groupTabTransactions
 
         let filtered: [Transaction]
         switch selectedPeriod {
         case .weekly:
             guard let weekRange = weekCalendar.dateInterval(of: .weekOfYear, for: targetDate) else { return [] }
-            filtered = viewModel.transactions.filter {
+            filtered = scoped.filter {
                 $0.date >= weekRange.start && $0.date < weekRange.end
             }
         case .monthly:
-            filtered = viewModel.transactions.filter {
+            filtered = scoped.filter {
                 calendar.isDate($0.date, equalTo: targetDate, toGranularity: .month)
             }
         case .yearly:
-            filtered = viewModel.transactions.filter {
+            filtered = scoped.filter {
                 calendar.isDate($0.date, equalTo: targetDate, toGranularity: .year)
             }
         }
@@ -332,12 +334,23 @@ public struct GraphView: View {
 
             Spacer(minLength: MCSpace.xs)
 
-            Text(periodTitle)
-                .monospacedDigit()
-                .mcFont(.heading)
-                .foregroundStyle(Theme.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            VStack(spacing: 0) {
+                Text(periodTitle)
+                    .monospacedDigit()
+                    .mcFont(.heading)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                // 그룹 탭을 골랐을 때만: 어느 그룹의 그래프인지 기간 제목 아래 작게 ([전체]면 표시 없음)
+                if let group = viewModel.selectedPaymentGroup {
+                    Text(group.name)
+                        .mcFont(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .accessibilityLabel("\(group.name) 그룹")
+                }
+            }
 
             Spacer(minLength: MCSpace.xs)
 
