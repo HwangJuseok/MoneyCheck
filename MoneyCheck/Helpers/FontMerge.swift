@@ -31,8 +31,8 @@ nonisolated enum FontMerge {
         ("kongal", "콩알"),
     ]
 
-    /// 기본 글꼴 (새 설치, 예전 기본값 사용자): 동글
-    static let defaultName = "동글"
+    /// 기본 글꼴 (새 설치, 고른 적 없거나 모르는 값): 주아. 직접 고른 값(동글 포함)은 그대로 둔다.
+    static let defaultName = "주아"
     /// 시스템 폰트 (AppFontStyle.system.rawValue)
     static let systemName = "시스템 폰트"
     /// 합치기 전의 나머지 글자 스타일 (AppFontStyle rawValue). 이 값들은 그대로 둔다.
@@ -49,7 +49,7 @@ nonisolated enum FontMerge {
         Set(handmade.map(\.name)).union(otherNames).union([systemName])
     }
 
-    /// 저장된 '글꼴' 값 읽기 (웹 parseFontStyle과 같다): 아는 이름이면 그대로, 모르는 값·없음이면 기본 동글.
+    /// 저장된 '글꼴' 값 읽기 (웹 parseFontStyle과 같다): 아는 이름이면 그대로, 모르는 값·없음이면 기본 주아.
     /// "시스템 폰트"를 직접 고른 사용자는 그대로 시스템 폰트다. 1회 이전(merge)은 이 규칙을 거치지 않고 원래 문자열로 한다.
     static func storedName(_ value: String?) -> String {
         guard let value, knownNames.contains(value) else { return defaultName }
@@ -72,7 +72,7 @@ nonisolated enum FontMerge {
     /// 1. 글자 스타일이 직접 만든 글꼴이면 그 값
     /// 2. 시스템이 아닌 알려진 스타일이면 그 값
     /// 3. 시스템(또는 모르는 값·없음)이면: 숫자 글꼴이 직접 만든 글꼴이면 그 글꼴, futura·followText면 시스템,
-    ///    없거나 모르는 값이면 동글(예전 숫자 글꼴 기본값이 동글이었음)
+    ///    없거나 모르는 값이면 기본 주아(웹 mergeFontPrefs와 같다)
     static func merge(fontName: String?, numberFont: String?) -> String {
         if let fontName, isHandmade(fontName) || otherNames.contains(fontName) {
             return fontName

@@ -527,7 +527,7 @@ struct FontSettingsView: View {
     var body: some View {
         List {
             Section {
-                // 직접 만든 글꼴 먼저(동글 기본), 그다음 기기 글꼴·내려받는 글꼴. 준비 중인 직접 만든 글꼴은 숨긴다.
+                // 기본 주아, 직접 만든 글꼴, 그다음 기기 글꼴·내려받는 글꼴. 준비 중인 직접 만든 글꼴은 숨긴다.
                 ForEach(AppFontStyle.pickerCases(selected: selected)) { font in
                     Button {
                         select(font)
@@ -539,7 +539,7 @@ struct FontSettingsView: View {
             } header: {
                 Text("글꼴 선택")
             } footer: {
-                Text("고른 글꼴은 글자와 숫자 모두에 쓰여요. \(handmadeNames)은 MoneyCheck가 직접 만든 글꼴이에요. 명조체, Pretendard, 주아, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
+                Text("고른 글꼴은 글자와 숫자 모두에 쓰여요. \(handmadeNames)은 MoneyCheck가 직접 만든 글꼴이에요. 명조체, Pretendard, 개구, 고운돋움은 처음 고를 때 한 번만 내려받아요.")
             }
         }.screenSettingsStyle(title: "글꼴")
     }

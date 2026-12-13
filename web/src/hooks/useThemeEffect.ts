@@ -21,7 +21,7 @@ export function useThemeEffect(): void {
     root.dataset.font = font
   }, [theme, font])
 
-  // Handmade (동글, …; preloaded by index.html) and downloadable styles (Pretendard, 주아, …): load as soon as the
+  // 주아, handmade (동글, …; both preloaded by index.html) and downloadable styles (Pretendard, …): load as soon as the
   // saved style is known; the CSS fallback stack shows until the font is ready. A failure leaves the fallback (the
   // 글꼴 row shows it). System styles fetch nothing.
   useEffect(() => {

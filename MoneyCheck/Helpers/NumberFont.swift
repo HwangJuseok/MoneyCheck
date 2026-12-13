@@ -17,13 +17,13 @@ extension AppFontStyle {
         FontMerge.isHandmade(rawValue)
     }
 
-    /// 저장된 값(UserSettings.fontName)으로 만든다. 모르는 값·없음이면 기본 동글(웹 parseFontStyle과 같은 규칙,
+    /// 저장된 값(UserSettings.fontName)으로 만든다. 모르는 값·없음이면 기본 주아(웹 parseFontStyle과 같은 규칙,
     /// FontMerge.storedName). 직접 고른 "시스템 폰트"는 그대로 시스템 폰트다.
     init(storedValue: String?) {
         self = AppFontStyle(rawValue: FontMerge.storedName(storedValue)) ?? .defaultStyle
     }
 
-    /// 화면에 보이는 이름 ("동글(기본)")
+    /// 화면에 보이는 이름 ("주아(기본)")
     var displayName: String {
         self == AppFontStyle.defaultStyle ? "\(rawValue)(기본)" : rawValue
     }
@@ -47,24 +47,39 @@ extension AppFontStyle {
     }
 }
 
-/// 앱에 넣은 직접 만든 글꼴 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
+/// 앱에 넣은 직접 만든 글꼴과 기본 글꼴 주아(Jua-Regular.ttf) 등록 (이 앱 안에서만, .process). 앱 시작 때 한 번 부른다.
 enum BundledHandmadeFonts {
     private static var didRegister = false
     /// 스타일별로 쓸 수 있는 글꼴 이름 (한 번 확인하면 기억한다)
     private static var resolved: [AppFontStyle: (regular: String, bold: String)?] = [:]
+    /// 주아 패밀리 이름 확인 결과 (한 번 확인하면 기억한다)
+    private static var juaResolved: String??
 
     static func registerAll() {
         guard !didRegister else { return }
         didRegister = true
         let urls = (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [])
             + (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [])
-        for url in urls where url.lastPathComponent.hasPrefix("MoneyCheck") {
+        for url in urls where url.lastPathComponent.hasPrefix("MoneyCheck") || url.lastPathComponent == juaFileName {
             var error: Unmanaged<CFError>?
             if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) {
                 // 이미 등록된 경우(같은 프로세스에서 다시 부름)는 무시한다.
                 error?.release()
             }
         }
+    }
+
+    /// 앱에 든 주아 파일 이름
+    static let juaFileName = "Jua-Regular.ttf"
+
+    /// 주아를 쓸 수 있으면 패밀리 이름("Jua"), 파일이 없으면 nil(그때는 시스템 글꼴로 그린다).
+    static var juaFamily: String? {
+        if let cached = juaResolved { return cached }
+        registerAll()
+        // PostScript 이름 Jua-Regular로 확인한다 (패밀리 "Jua", 한 벌뿐)
+        let family = UIFont(name: "Jua-Regular", size: 17) != nil ? AppFontStyle.jua.family : nil
+        juaResolved = .some(family)
+        return family
     }
 
     /// 쓸 수 있는 보통·굵게 글꼴 이름. 준비 중이거나, 파일이 없거나, 한글이 없는 옛 숫자 전용 파일이면 nil.

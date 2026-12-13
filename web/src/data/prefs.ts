@@ -19,14 +19,16 @@ import {
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
 /**
- * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). The five handmade MoneyCheck fonts come first
- * (동글 is the default), then the system styles and the downloadable free fonts. 명조체 (serif) is also downloaded
- * (고운바탕, as no Korean myeongjo ships with iOS); its stored value stays 'serif'.
+ * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). 주아 (the free Jua font, shipped with the app like
+ * the handmade fonts) is the default and comes first, then the five handmade MoneyCheck fonts, the system styles and
+ * the downloadable free fonts. 명조체 (serif) is also downloaded (고운바탕, as no Korean myeongjo ships with iOS); its
+ * stored value stays 'serif'.
  */
 export const HANDMADE_FONT_STYLES = ['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'] as const
 export type HandmadeFontStyle = (typeof HANDMADE_FONT_STYLES)[number]
 
 export const FONT_STYLES = [
+  'jua',
   ...HANDMADE_FONT_STYLES,
   'system',
   'serif',
@@ -34,13 +36,12 @@ export const FONT_STYLES = [
   'monospace',
   'light',
   'pretendard',
-  'jua',
   'gaegu',
   'gowundodum',
 ] as const
 export type FontStyle = (typeof FONT_STYLES)[number]
 
-export const DEFAULT_FONT_STYLE: FontStyle = 'dongle'
+export const DEFAULT_FONT_STYLE: FontStyle = 'jua'
 
 export function isHandmadeFontStyle(style: string | null | undefined): style is HandmadeFontStyle {
   return (HANDMADE_FONT_STYLES as readonly string[]).includes(style ?? '')
@@ -52,10 +53,11 @@ export function isFontStyle(value: string | null | undefined): value is FontStyl
 
 /**
  * Styles whose font files are downloaded from our own /fonts/ the first time they are used
- * (data/fontLoader.ts): 명조체 (Gowun Batang) and the four free fonts. Nothing is fetched for the system styles. The handmade fonts are declared in
- * styles/handmadeFonts.css instead (fetched by the browser when used, preloaded by index.html).
+ * (data/fontLoader.ts): 명조체 (Gowun Batang), Pretendard, 개구 and 고운돋움. Nothing is fetched for the system styles.
+ * The handmade fonts (styles/handmadeFonts.css) and 주아 (styles/juaFont.css) are declared statically instead
+ * (fetched by the browser when used, the saved one preloaded by index.html).
  */
-export const DOWNLOADABLE_FONT_STYLES = ['serif', 'pretendard', 'jua', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
+export const DOWNLOADABLE_FONT_STYLES = ['serif', 'pretendard', 'gaegu', 'gowundodum'] as const satisfies readonly FontStyle[]
 export type DownloadableFontStyle = (typeof DOWNLOADABLE_FONT_STYLES)[number]
 
 export function isDownloadableFontStyle(style: string): style is DownloadableFontStyle {
@@ -67,6 +69,7 @@ export function isDownloadableFontStyle(style: string): style is DownloadableFon
  * The settings screens show the default with "(기본)" (fontDisplayName).
  */
 export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
+  jua: '주아',
   dongle: '동글',
   ttunggle: '뚱글',
   malang: '말랑',
@@ -78,17 +81,16 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   monospace: '고정폭 폰트',
   light: '얇은 캡션',
   pretendard: 'Pretendard',
-  jua: '주아',
   gaegu: '개구',
   gowundodum: '고운돋움',
 }
 
-/** Name on the settings rows: the label, with "(기본)" for the default (동글(기본), as the former 숫자 글꼴 row). */
+/** Name on the settings rows: the label, with "(기본)" for the default (주아(기본)). */
 export function fontDisplayName(style: FontStyle): string {
   return style === DEFAULT_FONT_STYLE ? `${FONT_STYLE_LABELS[style]}(기본)` : FONT_STYLE_LABELS[style]
 }
 
-/** Stored value → font style. Unknown / missing values (e.g. a style from a newer client) become the default 동글. */
+/** Stored value → font style. Unknown / missing values (e.g. a style from a newer client) become the default 주아. */
 export function parseFontStyle(value: string | null | undefined): FontStyle {
   return isFontStyle(value) ? value : DEFAULT_FONT_STYLE
 }
@@ -98,8 +100,8 @@ export function parseFontStyle(value: string | null | undefined): FontStyle {
  * 1. a handmade style → that style
  * 2. any other known style except 시스템 폰트 → that style
  * 3. 시스템 폰트 (or missing / unknown): a handmade numeral font (동글·콩알·말랑·쓱싹) → that font; Futura or
- *    글꼴 따라가기 → 시스템 폰트; missing / unknown → 동글.
- * So the old default (시스템 글자 + 동글 숫자) becomes 동글, and so does a new install. index.html repeats this.
+ *    글꼴 따라가기 → 시스템 폰트; missing / unknown → the default 주아.
+ * An explicitly stored 'dongle' (either key) stays 동글; a new install gets 주아. index.html repeats this.
  */
 export function mergeFontPrefs(fontStyle: string | null | undefined, numberFont: string | null | undefined): FontStyle {
   if (isFontStyle(fontStyle) && fontStyle !== 'system') return fontStyle

@@ -66,24 +66,27 @@ afterEach(() => {
 })
 
 describe('font style prefs', () => {
-  it('lists the handmade fonts first, then the former 글자 스타일 values and the downloadable styles', () => {
-    expect(FONT_STYLES.slice(0, 5)).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
-    expect(FONT_STYLES.slice(5, 10)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
-    // 명조체 keeps its stored value 'serif' but is downloaded too (고운바탕)
-    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['serif', 'pretendard', 'jua', 'gaegu', 'gowundodum'])
+  it('lists 주아 (the default) and the handmade fonts first, then the former 글자 스타일 values and the downloadable styles', () => {
+    expect(FONT_STYLES.slice(0, 6)).toEqual(['jua', 'dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
+    expect(FONT_STYLES.slice(6, 11)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
+    // 명조체 keeps its stored value 'serif' but is downloaded too (고운바탕); 주아 ships with the app
+    expect(DOWNLOADABLE_FONT_STYLES).toEqual(['serif', 'pretendard', 'gaegu', 'gowundodum'])
     expect(DOWNLOADABLE_FONT_STYLES.every((s) => (FONT_STYLES as readonly string[]).includes(s))).toBe(true)
     expect(FONT_STYLE_LABELS).toMatchObject({ pretendard: 'Pretendard', jua: '주아', gaegu: '개구', gowundodum: '고운돋움' })
   })
 
-  it('parses stored values and falls back to the default 동글 for unknown ones', () => {
+  it('parses stored values and falls back to the default 주아 for unknown ones', () => {
     expect(parseFontStyle('jua')).toBe('jua')
+    expect(parseFontStyle('dongle')).toBe('dongle')
     expect(parseFontStyle('serif')).toBe('serif')
     expect(parseFontStyle('ttunggle')).toBe('ttunggle')
-    expect(parseFontStyle('comic-sans')).toBe('dongle')
-    expect(parseFontStyle('')).toBe('dongle')
-    expect(parseFontStyle(null)).toBe('dongle')
+    expect(parseFontStyle('comic-sans')).toBe('jua')
+    expect(parseFontStyle('')).toBe('jua')
+    expect(parseFontStyle(null)).toBe('jua')
+    expect(loadPrefs(memoryStorage()).fontStyle).toBe('jua')
+    expect(loadPrefs(memoryStorage({ 'mc.font': 'dongle' })).fontStyle).toBe('dongle')
     expect(loadPrefs(memoryStorage({ 'mc.font': 'gowundodum' })).fontStyle).toBe('gowundodum')
-    expect(loadPrefs(memoryStorage({ 'mc.font': 'some-future-font' })).fontStyle).toBe('dongle')
+    expect(loadPrefs(memoryStorage({ 'mc.font': 'some-future-font' })).fontStyle).toBe('jua')
     // the former key alone still works (merge, data/prefs.ts)
     expect(loadPrefs(memoryStorage({ 'mc.fontStyle': 'gowundodum' })).fontStyle).toBe('gowundodum')
   })
@@ -100,7 +103,8 @@ describe('font style prefs', () => {
   })
 
   it('knows which styles are downloadable', () => {
-    expect(isDownloadableFontStyle('jua')).toBe(true)
+    expect(isDownloadableFontStyle('jua')).toBe(false)
+    expect(isDownloadableFontStyle('dongle')).toBe(false)
     expect(isDownloadableFontStyle('serif')).toBe(true)
     expect(isDownloadableFontStyle('system')).toBe(false)
     expect(isDownloadableFontStyle('rounded')).toBe(false)
@@ -121,7 +125,6 @@ describe('font style prefs', () => {
     const iosFiles: Record<string, string[]> = {
       serif: ['GowunBatang-Regular.ttf', 'GowunBatang-Bold.ttf'],
       pretendard: ['Pretendard-Regular.otf', 'Pretendard-Bold.otf'],
-      jua: ['Jua-Regular.ttf'],
       gaegu: ['Gaegu-Regular.ttf', 'Gaegu-Bold.ttf'],
       gowundodum: ['GowunDodum-Regular.ttf'],
     }
@@ -241,6 +244,20 @@ describe('createFontLoader', () => {
     expect(loader.status('ttunggle')).toBe('loaded')
     await loader.load('ttunggle')
     expect(declared).toHaveLength(2)
+  })
+
+  it('loads the shipped 주아 (one face for every weight, declared in styles/juaFont.css) through document.fonts', async () => {
+    const { env, created, added, declared, release } = mockEnvironment()
+    const loader = createFontLoader(() => env)
+    expect(loader.status('jua')).toBe('idle')
+    const pending = loader.load('jua')
+    release()
+    await pending
+    expect(declared).toEqual(["400 16px 'MC Jua'"])
+    expect(created).toHaveLength(0)
+    expect(added).toHaveLength(0)
+    expect(loader.status('jua')).toBe('loaded')
+    expect(WEB_FONTS).not.toHaveProperty('jua')
   })
 
   it('reports an error for a handmade font whose file is missing, so it is not applied', async () => {

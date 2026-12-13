@@ -7,15 +7,23 @@ const noop = () => undefined
 
 describe('글꼴 rows (FontStylePreviewRow)', () => {
   it('draws the name in the font itself, with the download line for a downloadable style', () => {
-    const html = renderToStaticMarkup(<FontStylePreviewRow style="jua" selected={false} onSelect={noop} />)
+    const html = renderToStaticMarkup(<FontStylePreviewRow style="gaegu" selected={false} onSelect={noop} />)
     expect(html).toContain('role="radio"')
     expect(html).toContain('aria-checked="false"')
-    expect(html).toContain('data-font="jua"')
-    expect(html).toContain('font-family:&#x27;MC Jua&#x27;, &#x27;MC Preview Jua&#x27;, var(--font-download-fallback)')
-    expect(html).toContain('>주아</span>')
-    expect(html).toContain('굵고 동글동글 · 처음 고를 때 0.4MB를 내려받아요')
+    expect(html).toContain('data-font="gaegu"')
+    expect(html).toContain('font-family:&#x27;MC Gaegu&#x27;, &#x27;MC Preview Gaegu&#x27;, var(--font-download-fallback)')
+    expect(html).toContain('>개구</span>')
+    expect(html).toContain('귀여운 손글씨 · 처음 고를 때 0.8MB를 내려받아요')
     expect(html).not.toContain('한국어/English')
     expect(html).not.toContain('<svg') // no checkmark when not selected
+  })
+
+  it('draws the default 주아 (shipped, not downloaded) through data-font, with no download line', () => {
+    const html = renderToStaticMarkup(<FontStylePreviewRow style="jua" selected={false} onSelect={noop} />)
+    expect(html).toContain('data-font="jua"')
+    expect(html).not.toContain('font-family:')
+    expect(html).toContain('>주아(기본)</span>')
+    expect(html).not.toContain('내려받')
   })
 
   it('uses the data-font stack for built-in styles, no second line, and the checkmark when selected', () => {
@@ -47,10 +55,11 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect(html).not.toContain('data-font')
   })
 
-  it('lists every style on the 글꼴 page, handmade fonts first, without a separate preview block', () => {
+  it('lists every style on the 글꼴 page, 주아 (기본) then the handmade fonts first, without a separate preview block', () => {
     const html = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings', page: 'font' }} close={noop} />)
     const names = [
-      '동글(기본)',
+      '주아(기본)',
+      '동글',
       '뚱글',
       '말랑',
       '쓱싹',
@@ -61,7 +70,6 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
       '고정폭 폰트',
       '얇은 캡션',
       'Pretendard',
-      '주아',
       '개구',
       '고운돋움',
     ]
@@ -70,8 +78,9 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(html.split('role="radio"')).toHaveLength(15)
     expect(html).not.toContain('꼬박꼬박')
-    // The default (동글, nothing saved) is the checked row.
-    expect(html).toMatch(/aria-checked="true"[^]*?>동글\(기본\)<\/span>/)
+    // The default (주아, nothing saved) is the checked row.
+    expect(html).toMatch(/aria-checked="true"[^]*?>주아\(기본\)<\/span>/)
+    expect(html).toContain('명조체·Pretendard·개구·고운돋움은 처음 고를 때 한 번만 내려받아요')
     expect(html.split('aria-checked="true"')).toHaveLength(2)
   })
 
@@ -88,7 +97,7 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect(page).toContain('>뚱글</span>')
     const hub = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings' }} close={noop} />)
     expect(hub).toContain('글꼴')
-    expect(hub).toContain('동글(기본)')
+    expect(hub).toContain('주아(기본)')
     expect(hub).not.toContain('숫자 글꼴')
   })
 })

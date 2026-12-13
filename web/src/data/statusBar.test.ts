@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { APP_THEMES } from '../domain'
 import { HEADER_COLORS } from './headerColors'
-import { handmadeFontFiles } from './fontLoader'
+import { handmadeFontFiles, JUA_FONT } from './fontLoader'
 import { createMemoryStorage } from './storage'
 import { FONT_STYLES, isHandmadeFontStyle, LEGACY_FONT_KEYS, loadFontStyle, PREF_KEYS } from './prefs'
 import { isDarkTheme, setStatusBarColor, statusBarStyleFor } from './statusBar'
@@ -69,19 +69,24 @@ describe('index.html launch script', () => {
     }
   })
 
-  it('sets data-font early and preloads only the saved handmade font (Regular + Bold WOFF2)', () => {
+  it('sets data-font early and preloads only the saved 주아 (one WOFF2) or handmade font (Regular + Bold WOFF2)', () => {
+    const preloads = (font: string) =>
+      font === 'jua' ? [JUA_FONT.file] : isHandmadeFontStyle(font) ? handmadeFontFiles(font) : []
     for (const font of FONT_STYLES) {
       const run = runLaunchScript({ 'mc.font': font }, false)
       expect(run.font).toBe(font)
-      expect(run.links.map((l) => l.href)).toEqual(isHandmadeFontStyle(font) ? handmadeFontFiles(font) : [])
+      expect(run.links.map((l) => l.href)).toEqual(preloads(font))
       for (const link of run.links) {
         expect(link).toMatchObject({ rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
       }
     }
+    // nothing saved (new install) → the default 주아; an explicit 동글 stays 동글
     const fresh = runLaunchScript({}, false)
-    expect(fresh.font).toBe('dongle')
-    expect(fresh.links.map((l) => l.href)).toEqual(handmadeFontFiles('dongle'))
-    expect(runLaunchScript({ 'mc.font': 'comic' }, false).font).toBe('dongle')
+    expect(fresh.font).toBe('jua')
+    expect(fresh.links.map((l) => l.href)).toEqual(['/fonts/jua/Jua-Regular.woff2'])
+    expect(runLaunchScript({ 'mc.font': 'comic' }, false).font).toBe('jua')
+    expect(runLaunchScript({ 'mc.font': 'dongle' }, false).links.map((l) => l.href)).toEqual(handmadeFontFiles('dongle'))
+    expect(runLaunchScript({ 'mc.numberFont': 'dongle' }, false).font).toBe('dongle')
   })
 
   it('merges the former 글자 스타일 + 숫자 글꼴 exactly like loadFontStyle when mc.font is missing', () => {
@@ -102,7 +107,7 @@ describe('index.html launch script', () => {
     expect(runLaunchScript({ 'mc.numberFont': 'malang' }, false).links.map((l) => l.href)).toEqual(handmadeFontFiles('malang'))
   })
 
-  it('starts on 동글 when storage is not available', () => {
+  it('starts on 주아 when storage is not available', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
     const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''
     const attributes: Record<string, string> = {}
@@ -113,7 +118,7 @@ describe('index.html launch script', () => {
     }
     const document = { documentElement: { setAttribute: (name: string, value: string) => void (attributes[name] = value) } }
     runInNewContext(script, { window, document })
-    expect(attributes['data-font']).toBe('dongle')
+    expect(attributes['data-font']).toBe('jua')
   })
 })
 

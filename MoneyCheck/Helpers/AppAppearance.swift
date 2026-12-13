@@ -39,9 +39,13 @@ public final class ThemeManager: ObservableObject {
 }
 
 public enum AppFontStyle: String, CaseIterable, Identifiable {
+    // 목록 순서 = 선언 순서(allCases, 웹 FONT_STYLES와 같음): 기본 주아, 그다음 직접 만든 글꼴.
+    // rawValue는 웹 FONT_STYLE_LABELS와 같다.
+    // 주아(Jua, SIL OFL 1.1): 기본 글꼴. 직접 만든 글꼴처럼 앱에 포함(Fonts/Jua-Regular.ttf, 사용권 Fonts/Jua-OFL.txt)하고
+    // 앱 시작 때 등록한다(BundledHandmadeFonts.registerAll). 한 벌(보통)뿐이고 숫자는 비고정폭이라 monospacedDigit을 붙인다.
+    case jua = "주아"
     // 직접 만든 글꼴 5종 (앱에 포함, Fonts/MoneyCheck*-Regular|Bold.ttf). 글자·숫자 모두 이 글꼴로 그린다.
-    // rawValue는 웹 FONT_STYLE_LABELS와 같고, 웹·백업 키(dongle 등)는 FontMerge.handmade.
-    // 목록 순서 = 선언 순서(allCases): 직접 만든 글꼴 먼저.
+    // 웹·백업 키(dongle 등)는 FontMerge.handmade.
     case dongle = "동글"
     case ttunggle = "뚱글"
     case malang = "말랑"
@@ -52,15 +56,14 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case rounded = "둥근 고딕"
     case monospaced = "고정폭 폰트"
     case caption = "얇은 캡션"
-    // 아래 넷과 명조체(고운바탕)는 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
+    // 아래 셋과 명조체(고운바탕)는 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
     // rawValue는 웹 FONT_STYLE_LABELS와 같다. 이 값을 모르는 이전 버전은 시스템 폰트로 읽는다.
     case pretendard = "Pretendard"
-    case jua = "주아"
     case gaegu = "개구"
     case gowunDodum = "고운돋움"
 
-    /// 새 설치·예전 기본값 사용자의 글꼴 (SwiftData 기본값은 그대로 두고 코드에서 정한다)
-    public static let defaultStyle: AppFontStyle = .dongle
+    /// 새 설치·고른 적 없는 사용자의 글꼴: 주아 (SwiftData 기본값은 그대로 두고 코드에서 정한다)
+    public static let defaultStyle: AppFontStyle = .jua
 
     public var id: String { rawValue }
 
@@ -80,14 +83,18 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         case .rounded: return "Avenir Next"
         case .monospaced: return "Menlo"
         case .caption: return "Helvetica Neue"
-        case .serif, .pretendard, .jua, .gaegu, .gowunDodum: return downloadSpec?.familyName
+        // 앱에 든 Jua-Regular.ttf의 패밀리 이름 (PostScript 이름 Jua-Regular)
+        case .jua: return "Jua"
+        case .serif, .pretendard, .gaegu, .gowunDodum: return downloadSpec?.familyName
         }
     }
 
     /// 기기에 실제로 있는 글꼴만 (없으면 nil). 내려받는 스타일은 받아서 등록을 마쳤을 때만.
+    /// 앱에 든 주아는 등록이 됐을 때만(BundledHandmadeFonts.juaFamily).
     /// 직접 만든 글꼴은 패밀리가 아니라 PostScript 이름으로 고른다(handmadePostScriptName).
     var registeredFamily: String? {
         if downloadSpec != nil { return FontDownloadManager.registeredFamilies[self] }
+        if self == .jua { return BundledHandmadeFonts.juaFamily }
         guard let family, UIFont.familyNames.contains(family) else { return nil }
         return family
     }
@@ -95,7 +102,7 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     /// 글꼴이 없을 때 대신 쓰는 시스템 글꼴 모양
     var systemDesign: Font.Design {
         switch self {
-        case .system, .caption, .pretendard, .jua, .gaegu, .gowunDodum: return .default
+        case .jua, .system, .caption, .pretendard, .gaegu, .gowunDodum: return .default
         case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return .default
         case .serif: return .serif
         case .rounded: return .rounded

@@ -1,8 +1,8 @@
 // 글꼴 rows (iOS FontChoiceRow / FontStylePreviewRow): the font's own name drawn large in that font (the name is the
-// preview), the usual settings checkmark when selected, and a second line while a handmade / downloadable font is
-// loading or failed; downloadable styles also show their description · download size. FontChoiceRow is the plain
-// row, so other font lists can use it; FontStylePreviewRow fills it in for a 글꼴 style. Handmade fonts draw their
-// name with the full font through data-font (fetched when the page opens, ~70–100 KB each); downloadable styles
+// preview), the usual settings checkmark when selected, and a second line while 주아 / a handmade / downloadable font
+// is loading or failed; downloadable styles also show their description · download size. FontChoiceRow is the plain
+// row, so other font lists can use it; FontStylePreviewRow fills it in for a 글꼴 style. 주아 and the handmade fonts
+// draw their name with the full font through data-font (fetched when the page opens); downloadable styles
 // use a tiny preview subset until downloaded (data/fontPreview.ts).
 
 import type { CSSProperties, ReactNode } from 'react'

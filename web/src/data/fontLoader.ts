@@ -2,11 +2,12 @@
 //
 // Handmade fonts (동글, 뚱글, 말랑, 쓱싹, 콩알; made for this app, SIL OFL 1.1, public/fonts/handmade/OFL.txt) are
 // declared with @font-face in styles/handmadeFonts.css (WOFF2, no unicode-range: they cover all 11,172 Hangul
-// syllables, ASCII and the app's symbols). The browser fetches a face when text uses it; index.html preloads the
-// saved one before the first paint. Picking one in settings first waits for document.fonts.load, so the screen
-// does not switch to the fallback and then swap.
+// syllables, ASCII and the app's symbols). 주아 (Jua, the default 글꼴, SIL OFL 1.1) is declared the same way in
+// styles/juaFont.css. The browser fetches a face when text uses it; index.html preloads the saved one before the
+// first paint. Picking one in settings first waits for document.fonts.load, so the screen does not switch to the
+// fallback and then swap.
 //
-// Downloadable free fonts (명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움) live on our own origin under
+// Downloadable free fonts (명조체 = 고운바탕, Pretendard, 개구, 고운돋움) live on our own origin under
 // /fonts/<family>/ (each with its OFL text) and are fetched only when a user picks one, or on app start when the saved
 // style is one of them. Loaded faces are added to document.fonts under an "MC …" family name (styles/themes.css lists
 // that name first, with a system stack as fallback, so text renders in the fallback until the font is ready and then
@@ -59,14 +60,8 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
     ],
     sizeLabel: '1.6MB',
   },
-  // 주아, 개구, 고운돋움: WOFF2 converted losslessly from the official TTFs like 고운바탕 (2.1 → 0.4 MB, 3.2 + 3.0 →
-  // 0.3 + 0.5 MB, 7.2 → 0.4 MB); the TTFs stay next to them for iOS (FontDownloadManager).
-  jua: {
-    family: 'MC Jua',
-    // Jua has a single (already heavy) weight: let it serve every weight instead of a synthetic bold.
-    faces: [{ url: '/fonts/jua/Jua-Regular.woff2', format: 'woff2', weight: '100 900' }],
-    sizeLabel: '0.4MB',
-  },
+  // 개구, 고운돋움: WOFF2 converted losslessly from the official TTFs like 고운바탕 (3.2 + 3.0 → 0.3 + 0.5 MB,
+  // 7.2 → 0.4 MB); the TTFs stay next to them for iOS (FontDownloadManager).
   gaegu: {
     family: 'MC Gaegu',
     faces: [
@@ -109,6 +104,13 @@ export function handmadeFontFiles(style: HandmadeFontStyle): string[] {
 /** Every handmade WOFF2 file the app references (styles/handmadeFonts.css, index.html). */
 export const ALL_HANDMADE_FONT_FILES: readonly string[] = HANDMADE_FONT_STYLES.flatMap(handmadeFontFiles)
 
+/** 주아 (the default 글꼴): shipped like the handmade fonts, declared in styles/juaFont.css, preloaded by index.html. */
+export const JUA_FONT = {
+  family: 'MC Jua',
+  /** Single weight, declared for every weight (font-weight: 100 900) so no synthetic bold is drawn. */
+  file: '/fonts/jua/Jua-Regular.woff2',
+} as const
+
 export type FontLoadStatus = 'idle' | 'loading' | 'loaded' | 'error'
 
 export interface LoadableFace {
@@ -133,14 +135,14 @@ export interface FontLoader {
   subscribe(listener: () => void): () => void
 }
 
-/** Styles the loader fetches: the handmade fonts and the downloadable free fonts. */
-type LoadableStyle = HandmadeFontStyle | DownloadableFontStyle
+/** Styles the loader fetches: 주아, the handmade fonts and the downloadable free fonts. */
+type LoadableStyle = 'jua' | HandmadeFontStyle | DownloadableFontStyle
 
 function isLoadableStyle(style: string): style is LoadableStyle {
-  return isHandmadeFontStyle(style) || isDownloadableFontStyle(style)
+  return style === 'jua' || isHandmadeFontStyle(style) || isDownloadableFontStyle(style)
 }
 
-/** Sample text for document.fonts.load: a Hangul syllable and a digit (the faces have no unicode-range anyway). */
+/** Sample text for document.fonts.load: a Hangul syllable and a digit (the faces have no unicode-range anyway; 주아 has both). */
 const HANDMADE_PROBE_TEXT = '가1'
 
 export function createFontLoader(getEnvironment: () => FontEnvironment | null): FontLoader {
@@ -154,6 +156,10 @@ export function createFontLoader(getEnvironment: () => FontEnvironment | null): 
   }
 
   const fetchFaces = async (style: LoadableStyle, env: FontEnvironment) => {
+    if (style === 'jua') {
+      await env.loadDeclared(`400 16px '${JUA_FONT.family}'`, HANDMADE_PROBE_TEXT)
+      return
+    }
     if (isHandmadeFontStyle(style)) {
       const family = handmadeFontFamily(style)
       await Promise.all(HANDMADE_WEIGHTS.map(({ weight }) => env.loadDeclared(`${weight} 16px '${family}'`, HANDMADE_PROBE_TEXT)))

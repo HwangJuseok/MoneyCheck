@@ -467,7 +467,7 @@ extension MCTextRole {
 }
 
 extension ThemeManager {
-    /// 지금 글꼴 (모르는 값이면 기본 동글)
+    /// 지금 글꼴 (모르는 값이면 기본 주아)
     var fontStyle: AppFontStyle {
         AppFontStyle(storedValue: fontName)
     }
@@ -491,7 +491,7 @@ private struct MCNumberFontModifier: ViewModifier {
 }
 
 public extension View {
-    /// 숫자(금액·날짜) 글꼴. 설정의 글꼴(기본 동글), 직접 만든 글꼴이 아니면 고정폭 숫자.
+    /// 숫자(금액·날짜) 글꼴. 설정의 글꼴(기본 주아), 직접 만든 글꼴이 아니면 고정폭 숫자.
     func mcNumberFont(_ role: MCTextRole, size: CGFloat? = nil, weight: Font.Weight? = nil) -> some View {
         modifier(MCNumberFontModifier(role: role, size: size, weight: weight))
     }

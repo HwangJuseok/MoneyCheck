@@ -4,11 +4,11 @@ import CoreText
 /// 글꼴 미리보기. 글꼴 목록의 행마다 그 글꼴의 이름을 그 글꼴로 크게 그려서(이름이 곧 미리보기)
 /// 고르기 전에 모양을 볼 수 있게 한다 (웹 data/fontPreview.ts, FontStylePreviewRow.tsx).
 ///
-/// 내려받는 스타일(명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움)은 처음 고를 때 전체 파일을 받으므로, 앱에는 그 스타일 이름의
+/// 내려받는 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움)은 처음 고를 때 전체 파일을 받으므로, 앱에는 그 스타일 이름의
 /// 글자만 담은 작은 글꼴(Fonts/MCPreview-*.ttf|otf, 각 2~4KB, Regular)을 넣어 둔다.
 /// tools/preview-fonts/build_previews.py가 만들고, 이름(rawValue)을 바꾸면 다시 돌린다. 사용권: Fonts/MCPreview-OFL.txt
 /// (SIL OFL 1.1, Pretendard의 예약 글꼴 이름 때문에 모두 "MC Preview …"로 이름을 바꿈).
-/// 전체 글꼴을 받아 등록한 뒤에는 그 글꼴로 그린다.
+/// 전체 글꼴을 받아 등록한 뒤에는 그 글꼴로 그린다. 기본 글꼴 주아는 앱에 전체가 들어 있어 미리보기 글꼴이 없다.
 enum FontStylePreview {
     /// 미리보기 글꼴 파일을 처음 쓸 때 한 번만 이 앱 안에(.process) 등록한다.
     private static let registered: Void = {
@@ -30,16 +30,15 @@ enum FontStylePreview {
         switch style {
         case .serif: return "MC Preview Gowun Batang"
         case .pretendard: return "MC Preview Pretendard"
-        case .jua: return "MC Preview Jua"
         case .gaegu: return "MC Preview Gaegu"
         case .gowunDodum: return "MC Preview Gowun Dodum"
-        case .system, .rounded, .monospaced, .caption: return nil
+        case .jua, .system, .rounded, .monospaced, .caption: return nil
         case .dongle, .ttunggle, .malang, .sseukssak, .kongal: return nil
         }
     }
 
     /// 행 이름을 그 스타일로 그리는 글꼴(크기는 호출하는 쪽이 Dynamic Type에 맞춰 준다).
-    /// 직접 만든 글꼴은 앱에 든 그 글꼴(보통), 기기 글꼴이 있거나 이미 받아 둔 스타일은 그 글꼴,
+    /// 직접 만든 글꼴은 앱에 든 그 글꼴(보통), 주아·기기 글꼴이 있거나 이미 받아 둔 스타일은 그 글꼴,
     /// 아직 받지 않은 스타일은 미리보기 글꼴(없는 글자는 시스템 글꼴로 이어 그림),
     /// 글꼴이 없으면 시스템 글꼴의 비슷한 모양. "얇은 캡션"만 가늘게.
     static func nameFont(for style: AppFontStyle, size: CGFloat) -> Font {

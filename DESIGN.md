@@ -69,82 +69,83 @@ headerColors:
     light: { bg: "#B83A67", fg: "#FFFFFF", sec: "#FFEBF2", btn: "rgba(255,255,255,.14)", cap: "rgba(0,0,0,.16)", track: "rgba(255,255,255,.26)", fill: "#FFFFFF", warn: "#FFD25E" }
     dark: { bg: "#6E2440", fg: "#FFFFFF", sec: "#F5C9D8", btn: "rgba(255,255,255,.10)", cap: "rgba(255,255,255,.10)", track: "rgba(255,255,255,.2)", fill: "#FFFFFF", warn: "#FFD25E" }
 typography:
-  # 모든 역할이 같은 스택 = 설정 "글꼴"(--font = --font-amount = --font-text). 기본 동글(MoneyCheck Dongle) 뒤에
+  # 모든 역할이 같은 스택 = 설정 "글꼴"(--font = --font-amount = --font-text). 기본 주아(MC Jua) 뒤에
   # 받는 동안 쓰는 --font-download-fallback. 다른 글꼴을 고르면 모든 역할의 스택이 함께 바뀐다.
-  # 숫자 요소(month-title, amount-*, calendar-*)는 같은 글꼴에 tnum(직접 만든 글꼴은 숫자가 원래 고정폭).
-  # 직접 만든 글꼴은 400·700 두 벌뿐이라 600 이상(800 포함)은 굵게(700) 파일로 그린다.
+  # 숫자 요소(month-title, amount-*, calendar-*)는 같은 글꼴에 tnum(직접 만든 글꼴은 숫자가 원래 고정폭,
+  # 주아는 tnum이 없어 숫자 폭이 글자마다 다르다).
+  # 주아는 한 벌이라 모든 굵기를 그 한 벌로 그린다. 직접 만든 글꼴은 400·700 두 벌뿐이라 600 이상(800 포함)은 굵게(700) 파일로 그린다.
   month-title:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "26px"
     fontWeight: 800
     lineHeight: 1.1
     letterSpacing: "-0.01em"
     fontFeature: "tnum"
   amount-figure:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "21px"
     fontWeight: 500
     lineHeight: 1.25
     letterSpacing: "-0.01em"
     fontFeature: "tnum"
   amount-xl:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "28px"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "-0.01em"
     fontFeature: "tnum"
   title:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "20px"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "-0.01em"
   heading:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "17px"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "-0.01em"
   input:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   body:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   body-strong:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "15px"
     fontWeight: 700
     lineHeight: 1.25
   label:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "13px"
     fontWeight: 600
     lineHeight: 1.4
   caption:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.4
   micro:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "11px"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.01em"
   calendar-day:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "14px"
     fontWeight: 500
     lineHeight: 1
     fontFeature: "tnum"
   calendar-amount:
-    fontFamily: "'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
+    fontFamily: "'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif"
     fontSize: "10.5px"
     fontWeight: 500
     lineHeight: 1.15
@@ -433,7 +434,7 @@ components:
 
 첫 화면은 위에서부터 색 판(맨 위 막대 → 그룹 캡슐 → 이번 달 요약과 예산 막대) → 결제수단 칩 → 씀씀이 원 달력 → 선택한 날 목록이다. 이 순서는 설정 "첫 화면 구성"에서 바꿀 수 있지만 맨 위 막대와 그룹 캡슐은 늘 색 판 안 맨 위에 있다. 주 동작 "내역 추가"는 오른쪽 아래 파란 원 하나다. 면은 평평하다. 깊이는 바탕(ground)과 면(surface)의 색 차이로 만들고, 그림자는 실제로 떠 있는 것(떠 있는 버튼, 팝오버·토스트, 시트·대화상자)에만 쓴다.
 
-숫자가 이 앱의 얼굴이다. 글자와 숫자는 설정 "글꼴" 하나로 정하고, 기본은 이 앱을 위해 직접 만든 "동글"이다(한글 11,172자·영문·기호까지 들어 있어 문장과 금액을 같은 손맛으로 그린다). 금액·날짜·건수 같은 숫자 요소는 같은 글꼴에 고정폭 숫자를 쓴다.
+숫자가 이 앱의 얼굴이다. 글자와 숫자는 설정 "글꼴" 하나로 정하고, 기본은 굵고 둥근 무료 글꼴 "주아"다(2026-12-13 동글에서 바꿈, 앱·사이트에 포함). 이 앱을 위해 직접 만든 동글·뚱글·말랑·쓱싹·콩알(한글 11,172자·영문·기호까지 들어 있음)도 고를 수 있다. 금액·날짜·건수 같은 숫자 요소는 같은 글꼴에 고정폭 숫자를 쓴다(주아는 고정폭 숫자가 없어 그 글꼴의 숫자 그대로).
 
 밝게·어둡게 둘 다 1급이다. 어둡게는 같은 무채색을 어둡게 내린 값(#1D2025 바탕, #282C33 면)이고, 상단 색상도 프리셋마다 어두운 짝을 따로 갖는다. Pink·BlackPink 테마는 같은 구조에 분홍 바탕·분홍 동작색을 얹은 것이다. 웹과 iPhone/iPad는 같은 가계부라 색·용어·배치는 같고, 조작 방식만 각 플랫폼을 따른다.
 
@@ -442,7 +443,7 @@ components:
 - 맨 위 색 판은 상단 색상 프리셋 6종(기본·하늘·코발트·남색·초록·분홍)에서 고르고, 테마와 따로 움직인다. 아래 모서리는 직각.
 - 그룹 선택은 색 판 안의 캡슐 스위치(그룹 1안), 맨 위 막대는 월 왼쪽 + 동그라미 없는 아이콘 4개(맨 위 1안).
 - 달력은 씀씀이 지도: 칸마다 날짜 → 금액 → 하루 예산 기준 √ 크기의 빨간 원.
-- 글꼴은 14종 하나의 목록이고 글자·숫자 모두에 쓴다: 직접 만든 5종(동글 기본·뚱글·말랑·쓱싹·콩알) + 기기 글꼴 4종(시스템 폰트·둥근 고딕·고정폭 폰트·얇은 캡션) + 처음 고를 때 내려받는 5종(명조체 = 고운바탕, Pretendard·주아·개구·고운돋움).
+- 글꼴은 14종 하나의 목록이고 글자·숫자 모두에 쓴다: 기본 주아(앱에 포함) + 직접 만든 5종(동글·뚱글·말랑·쓱싹·콩알) + 기기 글꼴 4종(시스템 폰트·둥근 고딕·고정폭 폰트·얇은 캡션) + 처음 고를 때 내려받는 4종(명조체 = 고운바탕, Pretendard·개구·고운돋움).
 - 카드는 테두리·그림자 없이 바탕과 면의 색 차이로만 나눈다.
 - 첫 화면 구성(배치·블록 순서·프리셋·스위치 8개)과 상단 색상·글꼴은 기기에만 저장하고 동기화하지 않는다.
 
@@ -536,20 +537,21 @@ components:
 ## Typography
 
 **Display Font:** 없음. 큰 숫자(월 제목, 요약 금액)도 고른 글꼴로 그린다.
-**Body Font:** 설정 "글꼴"(`--font`). 기본 동글 = `'MoneyCheck Dongle', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif`(동글 뒤는 `--font-download-fallback`). iOS는 PostScript 이름 `MoneyCheckDongle-Regular` / `-Bold`.
-**Numeral Font:** 따로 없음. 숫자 요소도 같은 글꼴이다(웹 `--font-amount` = `--font-text`). 직접 만든 글꼴은 그 글꼴의 숫자(원래 고정폭), 나머지 글꼴은 그 글꼴의 숫자 + `tabular-nums` / `.monospacedDigit()`.
+**Body Font:** 설정 "글꼴"(`--font`). 기본 주아 = `'MC Jua', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif`(주아 뒤는 `--font-download-fallback`). iOS는 패밀리 `Jua`(PostScript 이름 `Jua-Regular`, 한 벌).
+**Numeral Font:** 따로 없음. 숫자 요소도 같은 글꼴이다(웹 `--font-amount` = `--font-text`). 직접 만든 글꼴은 그 글꼴의 숫자(원래 고정폭), 나머지 글꼴은 그 글꼴의 숫자 + `tabular-nums` / `.monospacedDigit()`(기본 주아는 고정폭 숫자(tnum)가 없어 숫자 폭이 글자마다 조금 다르다. 글꼴을 고쳐 만들지 않고 그대로 쓴다).
 
-**Character:** 기본 동글은 둥글고 통통한 손맛의 한 벌로 문장과 숫자를 함께 그린다. 숫자 요소는 같은 글꼴 안에서 고정폭 숫자와 크기로 구분하고, 다른 글꼴을 섞지 않는다.
+**Character:** 기본 주아는 굵고 둥근 한 벌로 문장과 숫자를 함께 그린다. 숫자 요소는 같은 글꼴 안에서 고정폭 숫자와 크기로 구분하고, 다른 글꼴을 섞지 않는다.
 
 ### 글꼴
 
-설정 "글꼴" 하나가 글자와 숫자를 모두 정한다(2026-12-13 글꼴 합치기, `docs/font-merge-plan.md`). 예전의 "글자 스타일"과 "숫자 글꼴" 두 설정, 숫자 글꼴 화면, "Futura" 숫자와 "글자 스타일 따라가기" 선택지는 없어졌다. 웹 `data/prefs.ts` `FONT_STYLES` → `<html data-font>` → `--font-text`, iOS `UserSettings.fontName` → `ThemeManager.fontName` → `AppFontStyle`. 기기에만 저장하고 동기화하지 않는다. 화면 이름은 기본값에만 "(기본)"을 붙인다(`fontDisplayName`, iOS `displayName`: "동글(기본)").
+설정 "글꼴" 하나가 글자와 숫자를 모두 정한다(2026-12-13 글꼴 합치기, `docs/font-merge-plan.md`). 예전의 "글자 스타일"과 "숫자 글꼴" 두 설정, 숫자 글꼴 화면, "Futura" 숫자와 "글자 스타일 따라가기" 선택지는 없어졌다. 웹 `data/prefs.ts` `FONT_STYLES` → `<html data-font>` → `--font-text`, iOS `UserSettings.fontName` → `ThemeManager.fontName` → `AppFontStyle`. 기기에만 저장하고 동기화하지 않는다. 화면 이름은 기본값에만 "(기본)"을 붙인다(`fontDisplayName`, iOS `displayName`: "주아(기본)").
 
 목록 순서(웹 `FONT_STYLES`, iOS `AppFontStyle.allCases`가 같음):
 
 | 웹 값 | 이름 (iOS rawValue) | 종류 | 글꼴 |
 |---|---|---|---|
-| `dongle` | 동글(기본) | 직접 만듦, 앱에 포함 | MoneyCheck Dongle |
+| `jua` | 주아(기본) | 무료 글꼴, 앱에 포함 | Jua (웹 `MC Jua`) |
+| `dongle` | 동글 | 직접 만듦, 앱에 포함 | MoneyCheck Dongle |
 | `ttunggle` | 뚱글 | 직접 만듦, 앱에 포함 | MoneyCheck Ttunggle |
 | `malang` | 말랑 | 직접 만듦, 앱에 포함 | MoneyCheck Malang |
 | `sseukssak` | 쓱싹 | 직접 만듦, 앱에 포함 | MoneyCheck Sseukssak |
@@ -560,9 +562,13 @@ components:
 | `monospace` | 고정폭 폰트 | 기기 글꼴 | Menlo·ui-monospace·D2Coding |
 | `light` | 얇은 캡션 | 기기 글꼴 | Helvetica Neue, 본문 300 |
 | `pretendard` | Pretendard | 처음 고를 때 내려받기 | Pretendard |
-| `jua` | 주아 | 처음 고를 때 내려받기 | Jua |
 | `gaegu` | 개구 | 처음 고를 때 내려받기 | Gaegu |
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum |
+
+**기본 글꼴 주아 (Jua).** 무료 글꼴(SIL OFL 1.1, 웹 `public/fonts/jua/OFL.txt`, iOS `MoneyCheck/Fonts/Jua-OFL.txt`)이고 2026-12-13부터 기본이다. 직접 만든 글꼴처럼 앱·사이트에 들어 있어 내려받기 화면이 없다.
+- 한 벌(보통)뿐이라 모든 굵기를 그 한 벌로 그린다(웹 `font-weight: 100 900`, 가짜 굵게 없음). 한글은 자주 쓰는 2,367자만 있어 드문 글자는 뒤 스택·시스템 글꼴로 보인다. 숫자는 고정폭이 아니다(tnum 없음).
+- 웹: `styles/juaFont.css`가 `'MC Jua'` WOFF2(약 0.4MB) 하나를 선언하고, `index.html`이 저장된 글꼴이 주아(또는 저장 값 없음)이면 그 파일을 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 받은 뒤 적용한다.
+- iOS: `MoneyCheck/Fonts/Jua-Regular.ttf`(2.1MB)를 `BundledHandmadeFonts.registerAll()`이 직접 만든 글꼴과 함께 등록하고, `AppFontStyle.registeredFamily`(`BundledHandmadeFonts.juaFamily`)가 패밀리 `Jua`를 돌려준다. 숫자 요소는 `.monospacedDigit()`을 붙이지만 tnum이 없어 효과가 없다.
 
 **직접 만든 글꼴 5종 (동글·뚱글·말랑·쓱싹·콩알).** MoneyCheck가 직접 만든 글꼴이고 SIL OFL 1.1이다(웹 `public/fonts/handmade/OFL.txt`, iOS `MoneyCheck/Fonts/OFL.txt`).
 - 한 벌에 한글 음절 11,172자(U+AC00–D7A3) 전부, ASCII 전부, 호환 자모 51자(U+3131–3163), 기호 15자(U+00A0 · × ÷ – — ‘ ’ “ ” • … ₩ → −, `check_font.py`가 확인)와 고정폭 숫자가 들어 있다. 그 밖의 글자(이모지 등)는 뒤 스택·시스템 글꼴이 이어 그린다.
@@ -573,19 +579,19 @@ components:
 - 웹: `styles/handmadeFonts.css`가 `@font-face` 10개를 `unicode-range` 없이 선언한다. `index.html`이 첫 화면 전에 저장된 글꼴로 `<html data-font>`를 넣고, 직접 만든 글꼴이면 그 글꼴의 보통·굵게 WOFF2만 `<link rel="preload">`로 미리 받는다. 설정에서 고르면 `data/fontLoader.ts`가 `document.fonts.load`로 두 벌을 받은 뒤에 적용한다(받는 동안 바뀌지 않음).
 - iOS: `BundledHandmadeFonts.registerAll()`(`NumberFont.swift`)이 앱 시작 때 `CTFontManagerRegisterFontsForURL(.process)`로 이 앱에만 등록하고, `Font.custom(PostScript 이름, size:, relativeTo:)`로 쓴다(Dynamic Type 따름).
 
-**내려받는 글꼴 5종 (명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
-- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 주아 2.1MB, 개구 6.1MB, 고운돋움 7.2MB). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
+**내려받는 글꼴 4종 (명조체 = 고운바탕, Pretendard, 개구, 고운돋움).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
+- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
 - iOS: `FontDownloadManager`가 같은 주소에서 TTF/OTF를 받아 `CTFontManagerRegisterFontsForURL`로 이 앱에만 등록한다(CTFontManager가 TTF/OTF만 받음. 명조체 16.6MB, Pretendard 3.2MB).
 - 행 설명 "부드러운 바탕 · 처음 고를 때 1.0MB를 내려받아요"(설명은 웹 `FONT_DESCRIPTIONS` = iOS `DownloadableFontSpec.summary`, 크기는 각 플랫폼이 받는 파일 기준), 받는 중 "글꼴을 내려받는 중이에요", 실패하면 다시 고르라는 문구.
 
 **글꼴 설정 화면 (웹 `SettingsFontPage` + `FontStylePreviewRow`, iOS `FontSettingsView` + `FontStylePreview`).**
 - 묶음 "글꼴 선택", 14행 라디오 목록. 행마다 글꼴 이름을 그 글꼴로 크게 그려 고르기 전에 모양을 보여 준다(견본 문장 없음). 고른 행은 오른쪽 체크.
-- 미리보기: 직접 만든 글꼴은 전체 글꼴(웹은 글꼴 화면이 열릴 때만 받음), 기기 글꼴은 그 스택, 아직 받지 않은 내려받는 글꼴은 행 이름 글자만 담은 작은 부분 글꼴 "MC Preview …"(웹 `public/fonts/preview/MCPreview-*.woff2` 각 약 1.5KB, `styles/fontPreviews.css`; iOS `MoneyCheck/Fonts/MCPreview-*.ttf|otf` 각 2–4KB; 생성 `tools/preview-fonts/build_previews.py`). 받은 뒤에는 전체 글꼴로 그린다.
-- 꼬리말: "고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. … 명조체·Pretendard·주아·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
+- 미리보기: 주아와 직접 만든 글꼴은 전체 글꼴(웹은 글꼴 화면이 열릴 때만 받음), 기기 글꼴은 그 스택, 아직 받지 않은 내려받는 글꼴은 행 이름 글자만 담은 작은 부분 글꼴 "MC Preview …"(웹 `public/fonts/preview/MCPreview-*.woff2` 각 약 1.5KB, `styles/fontPreviews.css`; iOS `MoneyCheck/Fonts/MCPreview-*.ttf|otf` 각 2–4KB; 생성 `tools/preview-fonts/build_previews.py`). 받은 뒤에는 전체 글꼴로 그린다.
+- 꼬리말: "고른 글꼴은 글자와 숫자 모두에 쓰여요. 동글·뚱글·말랑·쓱싹·콩알은 MoneyCheck가 직접 만들었어요. … 명조체·Pretendard·개구·고운돋움은 처음 고를 때 한 번만 내려받아요."
 
 **저장과 이전.**
-- 웹: `mc.font`. 없으면 옛 `mc.fontStyle`(글자 스타일) + `mc.numberFont`(숫자 글꼴)를 한 번 합친 값을 쓴다(`loadFontStyle`, `mergeFontPrefs`; `index.html`이 같은 규칙을 되풀이). 옛 키는 읽기만 하고 지우지 않는다. 모르는 값은 동글.
-- iOS: `UserSettings.fontName`(SwiftData 기본값은 바꾸지 않고 코드 기본값 `AppFontStyle.defaultStyle = .dongle`). 앱 시작 때 첫 화면 전에 한 번 `FontMerge.merge`로 옛 `fontName` + UserDefaults `numberFont`를 합치고, 저장에 성공하면 UserDefaults `fontMergedV1` 표시를 남겨 다시 하지 않는다(`BudgetViewModel.migrateMergedFontIfNeeded`). 저장 값을 읽을 때 모르는 값·빈 값은 웹과 같이 동글로 읽는다(`FontMerge.storedName`, `AppFontStyle(storedValue:)`); 직접 고른 시스템 폰트는 그대로.
+- 웹: `mc.font`. 없으면 옛 `mc.fontStyle`(글자 스타일) + `mc.numberFont`(숫자 글꼴)를 한 번 합친 값을 쓴다(`loadFontStyle`, `mergeFontPrefs`; `index.html`이 같은 규칙을 되풀이). 옛 키는 읽기만 하고 지우지 않는다. 모르는 값·저장 값 없음은 기본 주아, 직접 고른 값(동글 포함)은 그대로.
+- iOS: `UserSettings.fontName`(SwiftData 기본값은 바꾸지 않고 코드 기본값 `AppFontStyle.defaultStyle = .jua`, `FontMerge.defaultName = "주아"`). 앱 시작 때 첫 화면 전에 한 번 `FontMerge.merge`로 옛 `fontName` + UserDefaults `numberFont`를 합치고, 저장에 성공하면 UserDefaults `fontMergedV1` 표시를 남겨 다시 하지 않는다(`BudgetViewModel.migrateMergedFontIfNeeded`). 저장 값을 읽을 때 모르는 값·빈 값은 웹과 같이 주아로 읽는다(`FontMerge.storedName`, `AppFontStyle(storedValue:)`); 직접 고른 시스템 폰트는 그대로.
 
 | 옛 글자 스타일 | 옛 숫자 글꼴 | 새 글꼴 |
 |---|---|---|
@@ -593,9 +599,9 @@ components:
 | 시스템 폰트가 아닌 알려진 스타일(명조체·둥근 고딕·…·고운돋움) | (무엇이든) | 그 스타일 |
 | 시스템 폰트 / 없음 / 모르는 값 | `dongle`·`ttunggle`·`malang`·`sseukssak`·`kongal` | 그 글꼴 |
 | 〃 | `futura`·`followText` | 시스템 폰트 |
-| 〃 | 없음 / 모르는 값 | 동글 |
+| 〃 | 없음 / 모르는 값 | 주아(기본) |
 
-그래서 예전 기본값(시스템 글자 + 동글 숫자)과 새 설치는 동글이 된다.
+그래서 새 설치와 아무것도 고른 적 없는 사용자는 주아, 숫자 글꼴로 동글을 저장해 둔 사용자는 동글이 된다(2026-12-13 기본을 동글에서 주아로 바꿈. iOS는 출시 전이라 이미 "동글"로 옮겨진 기기 값은 따로 바꾸지 않는다).
 - **백업:** iOS 내보내기는 `fontName`에 새 글꼴 이름, `numberFont`에 직접 만든 글꼴이면 그 키(`dongle` …) 아니면 `followText`를 넣는다(옛 앱 호환, `FontMerge.backupNumberFont`). 복원은 두 플랫폼 모두 `merge(fontName, numberFont)`(iOS `FontMerge.merge`, 웹 `fontStyleFromBackup`)라 옛 백업도 같은 표로 옮겨진다. 웹 내보내기에는 기기 설정을 넣지 않는다.
 
 ### Hierarchy
@@ -676,7 +682,7 @@ components:
 | 연간 합계 | `mc.showYearlyTotal` (기존 키) | `showYearlyTotal` (기존, `UserSettings`) | true |
 | 예산 막대 · 결제수단 칩 · 날짜별 금액 · 지출 원 | `mc.homeShowBudgetBar` · `mc.homeShowSourceChips` · `mc.homeShowDayAmounts` · `mc.homeShowSpendCircles` | `homeShowBudgetBar` … | true |
 | 마지막으로 누른 프리셋 | `mc.homeLastPreset` | `homeLastPreset` | 없음 |
-| 상단 색상 · 글꼴 | `mc.headerColor` · `mc.font` (옛 `mc.fontStyle`·`mc.numberFont`는 읽기만) | `headerColor` · 글꼴은 `@AppStorage`가 아니라 `UserSettings.fontName`(1회 이전 표시 `fontMergedV1`) | `basic` · `dongle` |
+| 상단 색상 · 글꼴 | `mc.headerColor` · `mc.font` (옛 `mc.fontStyle`·`mc.numberFont`는 읽기만) | `headerColor` · 글꼴은 `@AppStorage`가 아니라 `UserSettings.fontName`(1회 이전 표시 `fontMergedV1`) | `basic` · `jua` |
 
 ### 웹 반응형 (`web/src/screens/MainScreen.module.css`, `useMediaQuery.ts`)
 - 휴대폰(< 768px): 한 열, 페이지 전체가 스크롤. 떠 있는 버튼은 화면에 고정, 본문 아래 여백 100px + 안전 영역.
@@ -814,7 +820,7 @@ components:
 ### Settings Lists
 - **웹 (`Settings.module.css`):** 묶음 제목 13/600 ink-soft(좌우 16) + 카드(surface, 반경 16, 안쪽 4, 테두리 없음). **행 최소 높이 58**, 안쪽 10·12, 반경 12, 요소 사이 14: [아이콘 타일 32(반경 9, ground 바탕, 먹 아이콘)] 제목 16/500(한 줄) + 부제 13/400 ink-soft … 값 15 ink-soft(최대 45%, 오른쪽) + 갈매기 화살표(투명도 0.6). 행 사이 들여쓴 1px rule(아이콘이 있으면 왼쪽 58부터). hover 먹 5%, 누름 8%. 꼬리말 12/500 ink-soft.
 - **iOS (`SettingsManagementViews.swift` `SettingsTheme`):** `.insetGrouped` 목록, 바탕 ground, 행 바탕 surface, **행 최소 높이 56**(사용자 요청 "56 이상"), 아이콘 칸 28, 행 좌우 16, 묶음 제목을 크게.
-- **설정 첫 목록 순서:** 일반(테마 설정 · 글꼴, 값은 "동글(기본)"처럼 고른 글꼴 이름) → 상단 색상 카드 → 첫 화면 구성 줄(값 "요약 먼저, 자세히") → 달력과 알림 → 관리 → 예산 → 계정 → 백업 → 개인정보 → 앱 정보. 캘린더 설정에는 시작 요일만 남았다("연간 합계 표시"는 첫 화면 구성으로 옮김).
+- **설정 첫 목록 순서:** 일반(테마 설정 · 글꼴, 값은 "주아(기본)"처럼 고른 글꼴 이름) → 상단 색상 카드 → 첫 화면 구성 줄(값 "요약 먼저, 자세히") → 달력과 알림 → 관리 → 예산 → 계정 → 백업 → 개인정보 → 앱 정보. 캘린더 설정에는 시작 요일만 남았다("연간 합계 표시"는 첫 화면 구성으로 옮김).
 - **상단 색상 카드 (`SettingsHeaderColorCard`, iOS `HeaderColorSettingsSection`):** 제목 "상단 색상", 설명 "첫 화면 맨 위와 요약 칸에 쓰여요. 테마와 따로 정하고, 어두운 화면에서는 같은 색이 어둡게 바뀌어요.", 이번 달 실제 숫자로 그린 작은 판 미리보기(장식), 이름 붙은 둥근 견본 6개(고른 것에 체크). 라디오 그룹(화살표·Home·End로 이동), 고르면 바로 적용, 저장 버튼 없음.
 - **테마 미리보기:** 둥근 견본 안에 그 테마의 바탕색 + 동작색 점(System은 밝은·어두운 바탕을 대각선으로 반씩).
 - **저축 총 자산:** 계좌 행 → 1.5px rule-strong 선(웹) / `LedgerTotalRule`(iOS) → "총 자산"(heading) + 금액(웹 amount-xl 28/700, iOS title 20/700). 계좌가 없으면 선 없음.
@@ -933,7 +939,7 @@ components:
 - **저장 키:** 시안 README의 `mc.home.layout`, `mc.home.income` 등 → 코드는 iOS 키에 `mc.`만 붙인 `mc.homeLayout`, `mc.homeShowIncome`, `mc.homeBlockOrder`, `mc.homeLastPreset`(DECISIONS.md에 기록).
 - **설정 첫 목록 값:** 시안 L "7개 표시" → "요약 먼저, 자세히"처럼 배치·프리셋 이름(시안 L2 기준).
 - **프리셋 고르기:** 시안 L2 캡슐 세 칸 → 웹 `SettingsSegmented`(세그먼트).
-- **글꼴:** 시안 D "숫자 Futura + 한글 Apple SD Gothic Neo" → 12-12에는 숫자 글꼴(직접 만든 숫자 전용 4종 + Futura + 따라가기)과 글자 스타일을 따로 골랐고, 12-13 글꼴 합치기로 설정 "글꼴" 하나가 되었다(기본 동글, 한글 전체를 직접 만듦). Futura는 "시스템 폰트" 스택(`--font-base`)의 맨 앞(라틴 글자·숫자)에만 남았다.
+- **글꼴:** 시안 D "숫자 Futura + 한글 Apple SD Gothic Neo" → 12-12에는 숫자 글꼴(직접 만든 숫자 전용 4종 + Futura + 따라가기)과 글자 스타일을 따로 골랐고, 12-13 글꼴 합치기로 설정 "글꼴" 하나가 되었다(기본 동글, 한글 전체를 직접 만듦). 같은 날 기본을 무료 글꼴 주아(앱에 포함)로 바꿨다. Futura는 "시스템 폰트" 스택(`--font-base`)의 맨 앞(라틴 글자·숫자)에만 남았다.
 - **숫자 글꼴 범위(웹, 합치기 전):** 숫자 글꼴이 모든 글자 앞에 놓여 문장 속 "만·원·일"이 숫자 글꼴로 그려지던 문제를 숫자 요소에만 쓰도록 고쳤다. 합친 뒤로는 문장과 숫자가 같은 글꼴이라 이 문제 자체가 없다.
 - **글꼴 합치기 (2026-12-13):** 옛 `mc.fontStyle` + `mc.numberFont`(iOS `fontName` + `numberFont`)는 한 번 합쳐 `mc.font`(iOS `fontName`)로 옮긴다(Typography "저장과 이전" 표). 웹 `public/fonts/numerals/`는 옛 탭용으로만 남아 있다.
 - **명조체 (2026-12-13):** iOS에 한글 명조가 없어 아이폰에서 한글이 고딕으로 보이던 문제로, 명조체를 기기 글꼴에서 처음 고를 때 내려받는 고운바탕으로 바꿨다(저장 값 `serif` / "명조체"는 그대로).

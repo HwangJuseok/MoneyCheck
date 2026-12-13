@@ -314,7 +314,7 @@ public final class BudgetViewModel {
                 Theme.activeTheme = existingSettings.theme
             } else {
                 let defaultSettings = UserSettings(theme: .system)
-                // 새 설정의 글꼴은 동글. SwiftData 저장 속성의 기본값(시스템 폰트)은 바꾸지 않고 여기서 정한다.
+                // 새 설정의 글꼴은 기본 주아. SwiftData 저장 속성의 기본값(시스템 폰트)은 바꾸지 않고 여기서 정한다.
                 defaultSettings.fontName = AppFontStyle.defaultStyle.rawValue
                 modelContext.insert(defaultSettings)
                 try modelContext.save()

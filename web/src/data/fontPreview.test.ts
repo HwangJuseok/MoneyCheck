@@ -46,7 +46,6 @@ function cmapCodePoints(buffer: Buffer): Set<number> {
 const IOS_FILES: Record<(typeof DOWNLOADABLE_FONT_STYLES)[number], string> = {
   serif: 'MoneyCheck/Fonts/MCPreview-GowunBatang.ttf',
   pretendard: 'MoneyCheck/Fonts/MCPreview-Pretendard.otf',
-  jua: 'MoneyCheck/Fonts/MCPreview-Jua.ttf',
   gaegu: 'MoneyCheck/Fonts/MCPreview-Gaegu.ttf',
   gowundodum: 'MoneyCheck/Fonts/MCPreview-GowunDodum.ttf',
 }
@@ -71,7 +70,10 @@ describe('글꼴 previews (data/fontPreview.ts)', () => {
     for (const style of FONT_STYLES) {
       if (!(DOWNLOADABLE_FONT_STYLES as readonly string[]).includes(style)) expect(fontPreviewFamily(style)).toBeUndefined()
     }
-    expect(fontPreviewFamily('jua')).toBe("'MC Jua', 'MC Preview Jua', var(--font-download-fallback)")
+    // 주아 ships with the app (styles/juaFont.css): its row uses data-font, no preview subset
+    expect(fontPreviewFamily('jua')).toBeUndefined()
+    expect(PREVIEW_FONTS).not.toHaveProperty('jua')
+    expect(fontPreviewFamily('gaegu')).toBe("'MC Gaegu', 'MC Preview Gaegu', var(--font-download-fallback)")
     // 명조체 falls back to the device serif stack, not the gothic one
     expect(fontPreviewFamily('serif')).toBe("'MC Gowun Batang', 'MC Preview Gowun Batang', var(--font-serif-fallback)")
     for (const style of DOWNLOADABLE_FONT_STYLES) {

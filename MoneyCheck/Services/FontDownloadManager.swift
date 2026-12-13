@@ -2,7 +2,8 @@ import Foundation
 import CoreText
 import Combine
 
-/// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 주아, 개구, 고운돋움)의 글꼴 파일.
+/// 처음 고를 때 내려받는 글자 스타일(명조체 = 고운바탕, Pretendard, 개구, 고운돋움)의 글꼴 파일.
+/// 주아는 기본 글꼴이라 앱에 들어 있다(Fonts/Jua-Regular.ttf).
 /// 앱에 넣지 않고 우리 웹 주소의 /fonts/ 아래(web/public/fonts, 글꼴마다 OFL 사용권 문서 포함)에서 받는다.
 struct DownloadableFontSpec {
     /// /fonts/ 아래 폴더 이름 (웹과 같은 경로)
@@ -28,16 +29,13 @@ extension AppFontStyle {
         case .pretendard:
             return DownloadableFontSpec(directory: "pretendard", fileNames: ["Pretendard-Regular.otf", "Pretendard-Bold.otf"],
                                         familyName: "Pretendard", summary: "깔끔한 고딕", sizeLabel: "3.2MB")
-        case .jua:
-            return DownloadableFontSpec(directory: "jua", fileNames: ["Jua-Regular.ttf"],
-                                        familyName: "Jua", summary: "굵고 동글동글", sizeLabel: "2.1MB")
         case .gaegu:
             return DownloadableFontSpec(directory: "gaegu", fileNames: ["Gaegu-Regular.ttf", "Gaegu-Bold.ttf"],
                                         familyName: "Gaegu", summary: "귀여운 손글씨", sizeLabel: "6.1MB")
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
                                         familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
-        case .system, .rounded, .monospaced, .caption,
+        case .jua, .system, .rounded, .monospaced, .caption,
              .dongle, .ttunggle, .malang, .sseukssak, .kongal:
             return nil
         }

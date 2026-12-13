@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fromBackupJson, toBackupJson } from '../domain'
 import { prefsFromBackupSettings, SETTINGS_PAGE_TITLES } from '../screens/settings/settingsUtil'
-import { ALL_HANDMADE_FONT_FILES, handmadeFontFamily, handmadeFontFiles } from './fontLoader'
+import { ALL_HANDMADE_FONT_FILES, handmadeFontFamily, handmadeFontFiles, JUA_FONT } from './fontLoader'
 import { NUMERAL_UNITS, numberRuns } from './numberRuns'
 import {
   DEFAULT_FONT_STYLE,
@@ -38,10 +38,11 @@ function storageWith(entries: Record<string, string>) {
 }
 
 describe('글꼴 choices', () => {
-  it('lists the five handmade fonts first, 동글 as the default', () => {
+  it('lists 주아 first as the default, then the five handmade fonts', () => {
     expect(HANDMADE_FONT_STYLES).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
     expect(FONT_STYLES.map(fontDisplayName)).toEqual([
-      '동글(기본)',
+      '주아(기본)',
+      '동글',
       '뚱글',
       '말랑',
       '쓱싹',
@@ -52,12 +53,11 @@ describe('글꼴 choices', () => {
       '고정폭 폰트',
       '얇은 캡션',
       'Pretendard',
-      '주아',
       '개구',
       '고운돋움',
     ])
-    expect(DEFAULT_FONT_STYLE).toBe('dongle')
-    expect(DEFAULT_PREFS.fontStyle).toBe('dongle')
+    expect(DEFAULT_FONT_STYLE).toBe('jua')
+    expect(DEFAULT_PREFS.fontStyle).toBe('jua')
     expect(DEFAULT_PREFS).not.toHaveProperty('numberFont')
     expect(SETTINGS_PAGE_TITLES.font).toBe('글꼴')
     expect(SETTINGS_PAGE_TITLES).not.toHaveProperty('numberFont')
@@ -77,20 +77,21 @@ describe('merge(글자 스타일, 숫자 글꼴) → 글꼴', () => {
     ['jua', 'followText', 'jua'],
     ['gowundodum', null, 'gowundodum'],
     // 3. 시스템 폰트: the numeral font decides
-    ['system', 'dongle', 'dongle'], // the old default → 동글
+    ['system', 'dongle', 'dongle'], // an explicit 동글 stays 동글
     ['system', 'kongal', 'kongal'],
     ['system', 'malang', 'malang'],
     ['system', 'sseukssak', 'sseukssak'],
     ['system', 'futura', 'system'],
     ['system', 'followText', 'system'],
-    ['system', null, 'dongle'],
-    ['system', 'comic', 'dongle'],
+    ['system', null, 'jua'],
+    ['system', 'comic', 'jua'],
     // missing / unknown style counts as 시스템 폰트
-    [null, null, 'dongle'], // new install
+    [null, null, 'jua'], // new install → the default 주아
+    [null, 'dongle', 'dongle'],
     [null, 'futura', 'system'],
     [null, 'sseukssak', 'sseukssak'],
     ['comic', 'followText', 'system'],
-    ['comic', null, 'dongle'],
+    ['comic', null, 'jua'],
   ]
 
   it.each(table)('%s + %s → %s', (style, num, expected) => {
@@ -112,15 +113,19 @@ describe('글꼴 storage (mc.font)', () => {
   })
 
   it('migrates existing users from the former keys while mc.font is missing', () => {
-    expect(loadPrefs(createMemoryStorage()).fontStyle).toBe('dongle')
+    // nothing saved (new install) → the default 주아; an explicit 동글 (either key) stays 동글
+    expect(loadPrefs(createMemoryStorage()).fontStyle).toBe('jua')
     expect(loadPrefs(storageWith({ 'mc.numberFont': 'dongle' })).fontStyle).toBe('dongle')
+    expect(loadPrefs(storageWith({ 'mc.fontStyle': 'dongle' })).fontStyle).toBe('dongle')
+    expect(loadPrefs(storageWith({ 'mc.font': 'dongle' })).fontStyle).toBe('dongle')
+    expect(loadPrefs(storageWith({ 'mc.fontStyle': 'nope', 'mc.numberFont': 'nope' })).fontStyle).toBe('jua')
     expect(loadPrefs(storageWith({ 'mc.fontStyle': 'system', 'mc.numberFont': 'futura' })).fontStyle).toBe('system')
     expect(loadPrefs(storageWith({ 'mc.fontStyle': 'system', 'mc.numberFont': 'followText' })).fontStyle).toBe('system')
     expect(loadPrefs(storageWith({ 'mc.fontStyle': 'serif', 'mc.numberFont': 'kongal' })).fontStyle).toBe('serif')
     expect(loadPrefs(storageWith({ 'mc.fontStyle': 'system', 'mc.numberFont': 'malang' })).fontStyle).toBe('malang')
-    // a saved mc.font wins; an unknown one (newer client) becomes 동글
+    // a saved mc.font wins; an unknown one (newer client) becomes the default 주아
     expect(loadPrefs(storageWith({ 'mc.font': 'system', 'mc.numberFont': 'malang' })).fontStyle).toBe('system')
-    expect(loadPrefs(storageWith({ 'mc.font': 'newer-font', 'mc.fontStyle': 'serif' })).fontStyle).toBe('dongle')
+    expect(loadPrefs(storageWith({ 'mc.font': 'newer-font', 'mc.fontStyle': 'serif' })).fontStyle).toBe('jua')
   })
 })
 
@@ -143,9 +148,9 @@ describe('글꼴 from a backup (iOS fontName + numberFont)', () => {
     expect(restored({ numberFont: 'futura' }).fontStyle).toBe('system')
     expect(restored({ fontName: '명조체', numberFont: 'kongal' }).fontStyle).toBe('serif')
     expect(restored({ fontName: '주아' }).fontStyle).toBe('jua')
-    // the oldest files have no numberFont: 시스템 폰트 → 동글 (the default)
-    expect(restored({}).fontStyle).toBe('dongle')
-    expect(restored({ fontName: '없는 글꼴' }).fontStyle).toBe('dongle')
+    // the oldest files have no numberFont: 시스템 폰트 → the default 주아
+    expect(restored({}).fontStyle).toBe('jua')
+    expect(restored({ fontName: '없는 글꼴' }).fontStyle).toBe('jua')
   })
 
   it('restores newer files (fontName = the new 글꼴 name, numberFont kept for older clients)', () => {
@@ -209,6 +214,25 @@ describe('handmade font files (public/fonts/handmade)', () => {
     const index = read('src/index.css')
     expect(index).toContain("@import './styles/handmadeFonts.css';")
     expect(index).not.toContain('numerals.css')
+  })
+
+  it('ships 주아 (the default) as one WOFF2 face for every weight in styles/juaFont.css, imported by index.css', () => {
+    const css = read('src/styles/juaFont.css')
+    const faces = css.match(/@font-face\s*{[^}]*}/g) ?? []
+    expect(faces).toHaveLength(1)
+    expect(faces[0]).toContain(`font-family: '${JUA_FONT.family}';`)
+    expect(faces[0]).toContain(`src: url('${JUA_FONT.file}') format('woff2');`)
+    // single weight: one face for every weight, so the browser draws no synthetic bold
+    expect(faces[0]).toContain('font-weight: 100 900;')
+    expect(faces[0]).toContain('font-display: swap;')
+    expect(faces[0]).not.toContain('unicode-range')
+    expect(read('src/index.css')).toContain("@import './styles/juaFont.css';")
+    expect(read(`public${JUA_FONT.file}`).slice(0, 4)).toBe('wOF2')
+    expect(read('public/fonts/jua/OFL.txt')).toContain('SIL Open Font License')
+    expect(read('src/styles/themes.css')).toContain(`[data-font='jua'] {\n  --font-text: '${JUA_FONT.family}', var(--font-download-fallback);\n}`)
+    // no preview subset any more: the row draws with the real font
+    expect(existsSync(new URL('public/fonts/preview/MCPreview-Jua.woff2', root))).toBe(false)
+    expect(read('src/styles/fontPreviews.css')).not.toContain('Jua')
   })
 
   it('no longer references the numeral-only fonts (public/fonts/numerals stays for old tabs only)', () => {
