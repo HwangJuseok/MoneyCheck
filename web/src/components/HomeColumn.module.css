@@ -11,7 +11,7 @@
   /* iOS 26 blurs the page for a while below the status bar (scroll-edge effect, not switchable from CSS), which
      smeared the "12월" title on phones. On screens with a top inset the bar starts lower (--top-blur-gap; the
      min() keeps it 0 where there is no inset: desktop, settings preview). */
-  --top-blur-gap: 28px;
+  --top-blur-gap: 18px;
   padding: calc(env(safe-area-inset-top) + 6px + min(var(--top-blur-gap), env(safe-area-inset-top, 0px))) var(--sp-4) 12px;
   background: var(--p-bg);
   color: var(--p-fg);
