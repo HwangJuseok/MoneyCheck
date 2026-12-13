@@ -145,6 +145,16 @@
   white-space: nowrap;
 }
 
+/* Phones narrower than 360 (cells ~41–47px): a seven-character line like "-673.4K" at 10.5 needs up to ~45px in the
+   wider 글꼴s (말랑, 베이글, 고정폭 폰트; 시스템 폰트, 동글, 뚱글 at 320), so the clip cut off the last letter. One step
+   smaller here (iOS shrinks the same line with minimumScaleFactor 0.7). */
+@media (max-width: 359.98px) {
+  .amounts {
+    font-size: 9.5px;
+    letter-spacing: -0.02em;
+  }
+}
+
 .income {
   color: var(--income);
 }
