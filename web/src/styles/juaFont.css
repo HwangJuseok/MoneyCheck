@@ -2,8 +2,9 @@
    (styles/handmadeFonts.css) instead of being downloaded on first pick. The file is "MoneyCheck Jua", a modified Jua
    whose digits 0–9 share one width (tools/jua-tabular/build.py; original Jua has proportional digits and no tnum),
    so amounts line up. WOFF2 (0.4 MB). It covers ASCII and the common Hangul syllables (2,367 of 11,172); any other
-   character falls through to the rest of the stack in styles/themes.css. No unicode-range, so the browser fetches the
-   file only when the page uses 'MC Jua' (the saved font, preloaded by index.html, and the 주아 row of the 글꼴 settings page).
+   character falls through to the rest of the stack in styles/themes.css (gothic; tools/jua-tabular/audit_glyphs.mjs
+   checks that the app's own Hangul needs none). No unicode-range, so the browser fetches the file only when the page
+   uses 'MC Jua' (the saved font, preloaded by index.html, and the 주아 row of the 글꼴 settings page).
    Jua has a single (already heavy) weight: the face serves every weight, so no synthetic bold is drawn. */
 
 @font-face {
