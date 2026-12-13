@@ -150,12 +150,13 @@ export const ALL_HANDMADE_FONT_FILES: readonly string[] = HANDMADE_FONT_STYLES.f
 
 /**
  * 주아 (the default 글꼴): shipped like the handmade fonts, declared in styles/juaFont.css, preloaded by index.html.
- * The file is "MoneyCheck Jua", Jua with equal-width digits (tools/jua-tabular/build.py).
+ * The file is "MoneyCheck Jua", Jua with equal-width digits and added symbols (tools/jua-tabular/build.py); the file
+ * name carries the build revision because /fonts/ is cached for 30 days.
  */
 export const JUA_FONT = {
   family: 'MC Jua',
   /** Single weight, declared for every weight (font-weight: 100 900) so no synthetic bold is drawn. */
-  file: '/fonts/jua/MoneyCheckJua-Regular.woff2',
+  file: '/fonts/jua/MoneyCheckJua-Regular-v3.woff2',
 } as const
 
 export type FontLoadStatus = 'idle' | 'loading' | 'loaded' | 'error'

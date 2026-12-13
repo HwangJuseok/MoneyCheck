@@ -236,8 +236,8 @@ describe('handmade font files (public/fonts/handmade)', () => {
     expect(read(`public${JUA_FONT.file}`).slice(0, 4)).toBe('wOF2')
     expect(read('public/fonts/jua/OFL.txt')).toContain('SIL Open Font License')
     // the tabular-digit build (tools/jua-tabular/build.py) under a new path; the original Jua files are gone
-    expect(JUA_FONT.file).toBe('/fonts/jua/MoneyCheckJua-Regular.woff2')
-    expect(readdirSync(new URL('public/fonts/jua/', root)).sort()).toEqual(['MoneyCheckJua-Regular.woff2', 'OFL.txt'])
+    expect(JUA_FONT.file).toBe('/fonts/jua/MoneyCheckJua-Regular-v3.woff2')
+    expect(readdirSync(new URL('public/fonts/jua/', root)).sort()).toEqual(['MoneyCheckJua-Regular-v3.woff2', 'OFL.txt'])
     expect(read('src/styles/themes.css')).toContain(`[data-font='jua'] {\n  --font-text: '${JUA_FONT.family}', var(--font-download-fallback);\n}`)
     // no preview subset any more: the row draws with the real font
     expect(existsSync(new URL('public/fonts/preview/MCPreview-Jua.woff2', root))).toBe(false)

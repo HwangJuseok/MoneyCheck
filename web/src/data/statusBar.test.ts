@@ -83,7 +83,7 @@ describe('index.html launch script', () => {
     // nothing saved (new install) → the default 주아; an explicit 동글 stays 동글
     const fresh = runLaunchScript({}, false)
     expect(fresh.font).toBe('jua')
-    expect(fresh.links.map((l) => l.href)).toEqual(['/fonts/jua/MoneyCheckJua-Regular.woff2'])
+    expect(fresh.links.map((l) => l.href)).toEqual(['/fonts/jua/MoneyCheckJua-Regular-v3.woff2'])
     expect(runLaunchScript({ 'mc.font': 'comic' }, false).font).toBe('jua')
     expect(runLaunchScript({ 'mc.font': 'dongle' }, false).links.map((l) => l.href)).toEqual(handmadeFontFiles('dongle'))
     expect(runLaunchScript({ 'mc.numberFont': 'dongle' }, false).font).toBe('dongle')

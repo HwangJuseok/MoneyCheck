@@ -1,7 +1,9 @@
 /* 주아 (Jua, SIL OFL 1.1, public/fonts/jua/OFL.txt): the default 글꼴, shipped like the handmade fonts
    (styles/handmadeFonts.css) instead of being downloaded on first pick. The file is "MoneyCheck Jua", a modified Jua
    whose digits 0–9 share one width (tools/jua-tabular/build.py; original Jua has proportional digits and no tnum),
-   so amounts line up. WOFF2 (0.4 MB). It covers ASCII and the common Hangul syllables (2,367 of 11,172); any other
+   so amounts line up, and which adds the symbols the app uses (· … • − – — × ÷ → ₩ 「 」 ⌫) in Jua's style. The file
+   name carries the build revision (-v3): /fonts/ is cached for 30 days. WOFF2 (0.4 MB). It covers ASCII, those
+   symbols and the common Hangul syllables (2,367 of 11,172); any other
    character falls through to the rest of the stack in styles/themes.css (gothic; tools/jua-tabular/audit_glyphs.mjs
    checks that the app's own Hangul needs none). No unicode-range, so the browser fetches the file only when the page
    uses 'MC Jua' (the saved font, preloaded by index.html, and the 주아 row of the 글꼴 settings page).
@@ -9,7 +11,7 @@
 
 @font-face {
   font-family: 'MC Jua';
-  src: url('/fonts/jua/MoneyCheckJua-Regular.woff2') format('woff2');
+  src: url('/fonts/jua/MoneyCheckJua-Regular-v3.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
