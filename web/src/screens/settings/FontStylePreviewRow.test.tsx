@@ -55,20 +55,10 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
     expect(html).not.toContain('data-font')
   })
 
-  it('lists every style on the 글꼴 page, 주아 (기본) then the handmade fonts first, without a separate preview block', () => {
+  it('lists every style on the 글꼴 page (주아 (기본), free fonts, system styles, handmade last) without a separate preview block', () => {
     const html = renderToStaticMarkup(<SettingsSheet sheet={{ kind: 'settings', page: 'font' }} close={noop} />)
     const names = [
       '주아(기본)',
-      '동글',
-      '뚱글',
-      '말랑',
-      '쓱싹',
-      '콩알',
-      '시스템 폰트',
-      '명조체',
-      '둥근 고딕',
-      '고정폭 폰트',
-      '얇은 캡션',
       'Pretendard',
       '개구',
       '고운돋움',
@@ -78,6 +68,16 @@ describe('글꼴 rows (FontStylePreviewRow)', () => {
       '하이멜로디',
       '해바라기',
       '베이글',
+      '시스템 폰트',
+      '명조체',
+      '둥근 고딕',
+      '고정폭 폰트',
+      '얇은 캡션',
+      '동글',
+      '뚱글',
+      '말랑',
+      '쓱싹',
+      '콩알',
     ]
     const at = names.map((name) => html.indexOf(`>${name}</span>`))
     for (const [i, index] of at.entries()) expect(index, names[i]).toBeGreaterThan(0)

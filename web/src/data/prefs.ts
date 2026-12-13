@@ -19,22 +19,17 @@ import {
 import { readJson, writeJson, type KeyValueStorage } from './storage'
 
 /**
- * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). 주아 (the free Jua font, shipped with the app like
- * the handmade fonts) is the default and comes first, then the five handmade MoneyCheck fonts, the system styles and
- * the downloadable free fonts. 명조체 (serif) is also downloaded (고운바탕, as no Korean myeongjo ships with iOS); its
- * stored value stays 'serif'.
+ * 글꼴: one choice for letters AND numbers (docs/font-merge-plan.md). List order (settings rows, iOS AppFontStyle
+ * allCases): 주아 (the free Jua font, shipped with the app, the default) first, then the other free fonts (downloaded on
+ * first pick), the system styles, and the five handmade MoneyCheck fonts last. 명조체 (serif) sits with the system
+ * styles but is downloaded too (고운바탕, as no Korean myeongjo ships with iOS); its stored value stays 'serif'.
+ * Only the display order changed (2026-12-13): stored values and the backup format are the same.
  */
 export const HANDMADE_FONT_STYLES = ['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'] as const
 export type HandmadeFontStyle = (typeof HANDMADE_FONT_STYLES)[number]
 
 export const FONT_STYLES = [
   'jua',
-  ...HANDMADE_FONT_STYLES,
-  'system',
-  'serif',
-  'rounded',
-  'monospace',
-  'light',
   'pretendard',
   'gaegu',
   'gowundodum',
@@ -44,6 +39,12 @@ export const FONT_STYLES = [
   'himelody',
   'sunflower',
   'bagel',
+  'system',
+  'serif',
+  'rounded',
+  'monospace',
+  'light',
+  ...HANDMADE_FONT_STYLES,
 ] as const
 export type FontStyle = (typeof FONT_STYLES)[number]
 
@@ -88,16 +89,6 @@ export function isDownloadableFontStyle(style: string): style is DownloadableFon
  */
 export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   jua: '주아',
-  dongle: '동글',
-  ttunggle: '뚱글',
-  malang: '말랑',
-  sseukssak: '쓱싹',
-  kongal: '콩알',
-  system: '시스템 폰트',
-  serif: '명조체',
-  rounded: '둥근 고딕',
-  monospace: '고정폭 폰트',
-  light: '얇은 캡션',
   pretendard: 'Pretendard',
   gaegu: '개구',
   gowundodum: '고운돋움',
@@ -107,6 +98,16 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   himelody: '하이멜로디',
   sunflower: '해바라기',
   bagel: '베이글',
+  system: '시스템 폰트',
+  serif: '명조체',
+  rounded: '둥근 고딕',
+  monospace: '고정폭 폰트',
+  light: '얇은 캡션',
+  dongle: '동글',
+  ttunggle: '뚱글',
+  malang: '말랑',
+  sseukssak: '쓱싹',
+  kongal: '콩알',
 }
 
 /** Name on the settings rows: the label, with "(기본)" for the default (주아(기본)). */

@@ -527,7 +527,7 @@ struct FontSettingsView: View {
     var body: some View {
         List {
             Section {
-                // 기본 주아, 직접 만든 글꼴, 그다음 기기 글꼴·내려받는 글꼴. 준비 중인 직접 만든 글꼴은 숨긴다.
+                // 기본 주아 → 무료 글꼴 → 시스템 스타일 → 직접 만든 글꼴(맨 끝). 준비 중인 직접 만든 글꼴은 숨긴다.
                 ForEach(AppFontStyle.pickerCases(selected: selected)) { font in
                     Button {
                         select(font)

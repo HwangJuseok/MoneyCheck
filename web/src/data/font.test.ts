@@ -38,20 +38,10 @@ function storageWith(entries: Record<string, string>) {
 }
 
 describe('글꼴 choices', () => {
-  it('lists 주아 first as the default, then the five handmade fonts', () => {
+  it('lists 주아 (the default) first, then the other free fonts, the system styles and the handmade fonts last', () => {
     expect(HANDMADE_FONT_STYLES).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
     expect(FONT_STYLES.map(fontDisplayName)).toEqual([
       '주아(기본)',
-      '동글',
-      '뚱글',
-      '말랑',
-      '쓱싹',
-      '콩알',
-      '시스템 폰트',
-      '명조체',
-      '둥근 고딕',
-      '고정폭 폰트',
-      '얇은 캡션',
       'Pretendard',
       '개구',
       '고운돋움',
@@ -61,6 +51,16 @@ describe('글꼴 choices', () => {
       '하이멜로디',
       '해바라기',
       '베이글',
+      '시스템 폰트',
+      '명조체',
+      '둥근 고딕',
+      '고정폭 폰트',
+      '얇은 캡션',
+      '동글',
+      '뚱글',
+      '말랑',
+      '쓱싹',
+      '콩알',
     ])
     expect(DEFAULT_FONT_STYLE).toBe('jua')
     expect(DEFAULT_PREFS.fontStyle).toBe('jua')

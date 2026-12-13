@@ -67,9 +67,28 @@ afterEach(() => {
 })
 
 describe('font style prefs', () => {
-  it('lists 주아 (the default) and the handmade fonts first, then the former 글자 스타일 values and the downloadable styles', () => {
-    expect(FONT_STYLES.slice(0, 6)).toEqual(['jua', 'dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
-    expect(FONT_STYLES.slice(6, 11)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
+  it('lists 주아 (the default) first, then the other free fonts, the system styles and the handmade fonts last', () => {
+    expect(FONT_STYLES[0]).toBe('jua')
+    expect(FONT_STYLES.slice(1, 10)).toEqual([
+      'pretendard',
+      'gaegu',
+      'gowundodum',
+      'dohyeon',
+      'gamjaflower',
+      'nanumpen',
+      'himelody',
+      'sunflower',
+      'bagel',
+    ])
+    expect(FONT_STYLES.slice(10, 15)).toEqual(['system', 'serif', 'rounded', 'monospace', 'light'])
+    expect(FONT_STYLES.slice(15)).toEqual(['dongle', 'ttunggle', 'malang', 'sseukssak', 'kongal'])
+    // the labels are kept in the same order (they also name the iOS cases)
+    expect(Object.keys(FONT_STYLE_LABELS)).toEqual([...FONT_STYLES])
+    // iOS AppFontStyle declares its cases (allCases = the settings list) in the same order
+    const swift = readFileSync(new URL('../../../MoneyCheck/Helpers/AppAppearance.swift', import.meta.url), 'utf8')
+    const enumBody = swift.slice(swift.indexOf('public enum AppFontStyle'), swift.indexOf('public static let defaultStyle'))
+    const iosOrder = [...enumBody.matchAll(/^\s+case \w+ = "([^"]+)"$/gm)].map((m) => m[1])
+    expect(iosOrder).toEqual(FONT_STYLES.map((s) => FONT_STYLE_LABELS[s]))
     // 명조체 keeps its stored value 'serif' but is downloaded too (고운바탕); 주아 ships with the app
     expect(DOWNLOADABLE_FONT_STYLES).toEqual([
       'serif',

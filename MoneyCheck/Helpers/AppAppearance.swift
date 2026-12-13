@@ -39,13 +39,32 @@ public final class ThemeManager: ObservableObject {
 }
 
 public enum AppFontStyle: String, CaseIterable, Identifiable {
-    // 목록 순서 = 선언 순서(allCases, 웹 FONT_STYLES와 같음): 기본 주아, 그다음 직접 만든 글꼴.
-    // rawValue는 웹 FONT_STYLE_LABELS와 같다.
+    // 목록 순서 = 선언 순서(allCases, 웹 FONT_STYLES와 같음): 기본 주아 → 나머지 무료 글꼴(처음 고를 때 내려받기) →
+    // 시스템 스타일(시스템 폰트·명조체·둥근 고딕·고정폭 폰트·얇은 캡션) → 직접 만든 글꼴 5종(맨 끝).
+    // 화면 순서만 바꿨다(2026-12-13). 저장 값(rawValue)·백업 형식은 그대로다. rawValue는 웹 FONT_STYLE_LABELS와 같다.
     // 주아(Jua, SIL OFL 1.1): 기본 글꼴. 직접 만든 글꼴처럼 앱에 포함(Fonts/MoneyCheckJua-Regular.ttf, 사용권
     // Fonts/Jua-OFL.txt)하고 앱 시작 때 등록한다(BundledHandmadeFonts.registerAll). 한 벌(보통)뿐이다.
     // 원래 주아는 숫자 폭이 제각각이라 숫자 0~9를 같은 폭으로 맞춘 수정판 "MoneyCheck Jua"를 쓴다
     // (tools/jua-tabular/build.py, 설치된 원래 주아와 이름이 겹치지 않게 이름을 바꿈).
     case jua = "주아"
+    // 무료 글꼴: 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift, 명조체 = 고운바탕도 같음).
+    // 이 값을 모르는 이전 버전은 시스템 폰트로 읽는다.
+    case pretendard = "Pretendard"
+    case gaegu = "개구"
+    case gowunDodum = "고운돋움"
+    // 무료 글꼴 6종 추가(2026-12-13, Google Fonts 공식 저장소, SIL OFL 1.1).
+    case doHyeon = "도현"
+    case gamjaFlower = "감자꽃"
+    case nanumPen = "나눔펜"
+    case hiMelody = "하이멜로디"
+    case sunflower = "해바라기"
+    case bagel = "베이글"
+    // 시스템 스타일 (명조체는 고운바탕을 내려받는다)
+    case system = "시스템 폰트"
+    case serif = "명조체"
+    case rounded = "둥근 고딕"
+    case monospaced = "고정폭 폰트"
+    case caption = "얇은 캡션"
     // 직접 만든 글꼴 5종 (앱에 포함, Fonts/MoneyCheck*-Regular|Bold.ttf). 글자·숫자 모두 이 글꼴로 그린다.
     // 웹·백업 키(dongle 등)는 FontMerge.handmade.
     case dongle = "동글"
@@ -53,23 +72,6 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     case malang = "말랑"
     case sseukssak = "쓱싹"
     case kongal = "콩알"
-    case system = "시스템 폰트"
-    case serif = "명조체"
-    case rounded = "둥근 고딕"
-    case monospaced = "고정폭 폰트"
-    case caption = "얇은 캡션"
-    // 아래 셋과 명조체(고운바탕)는 처음 고를 때 글꼴 파일을 내려받는다 (Services/FontDownloadManager.swift).
-    // rawValue는 웹 FONT_STYLE_LABELS와 같다. 이 값을 모르는 이전 버전은 시스템 폰트로 읽는다.
-    case pretendard = "Pretendard"
-    case gaegu = "개구"
-    case gowunDodum = "고운돋움"
-    // 무료 글꼴 6종 추가(2026-12-13, Google Fonts 공식 저장소, SIL OFL 1.1). 위와 같이 처음 고를 때 내려받는다.
-    case doHyeon = "도현"
-    case gamjaFlower = "감자꽃"
-    case nanumPen = "나눔펜"
-    case hiMelody = "하이멜로디"
-    case sunflower = "해바라기"
-    case bagel = "베이글"
 
     /// 새 설치·고른 적 없는 사용자의 글꼴: 주아 (SwiftData 기본값은 그대로 두고 코드에서 정한다)
     public static let defaultStyle: AppFontStyle = .jua

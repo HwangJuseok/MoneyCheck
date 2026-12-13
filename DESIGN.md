@@ -546,21 +546,11 @@ components:
 
 설정 "글꼴" 하나가 글자와 숫자를 모두 정한다(2026-12-13 글꼴 합치기, `docs/font-merge-plan.md`). 예전의 "글자 스타일"과 "숫자 글꼴" 두 설정, 숫자 글꼴 화면, "Futura" 숫자와 "글자 스타일 따라가기" 선택지는 없어졌다. 웹 `data/prefs.ts` `FONT_STYLES` → `<html data-font>` → `--font-text`, iOS `UserSettings.fontName` → `ThemeManager.fontName` → `AppFontStyle`. 기기에만 저장하고 동기화하지 않는다. 화면 이름은 기본값에만 "(기본)"을 붙인다(`fontDisplayName`, iOS `displayName`: "주아(기본)").
 
-목록 순서(웹 `FONT_STYLES`, iOS `AppFontStyle.allCases`가 같음):
+목록 순서(웹 `FONT_STYLES`, iOS `AppFontStyle.allCases`가 같음, 웹 테스트가 두 순서를 비교): 기본 주아 → 나머지 무료 글꼴(처음 고를 때 내려받기) → 시스템 스타일 → 직접 만든 글꼴 5종(맨 끝). 2026-12-13에 화면 순서만 바꿨고 저장 값·백업 형식은 그대로다.
 
 | 웹 값 | 이름 (iOS rawValue) | 종류 | 글꼴 |
 |---|---|---|---|
 | `jua` | 주아(기본) | 무료 글꼴, 앱에 포함 | MoneyCheck Jua = 숫자 폭 맞춘 Jua (웹 `MC Jua`) |
-| `dongle` | 동글 | 직접 만듦, 앱에 포함 | MoneyCheck Dongle |
-| `ttunggle` | 뚱글 | 직접 만듦, 앱에 포함 | MoneyCheck Ttunggle |
-| `malang` | 말랑 | 직접 만듦, 앱에 포함 | MoneyCheck Malang |
-| `sseukssak` | 쓱싹 | 직접 만듦, 앱에 포함 | MoneyCheck Sseukssak |
-| `kongal` | 콩알 | 직접 만듦, 앱에 포함 | MoneyCheck Kongal |
-| `system` | 시스템 폰트 | 기기 글꼴 | 웹 `--font-base`(Futura → Apple SD Gothic Neo → Pretendard·Noto Sans KR·Malgun Gothic), iOS 시스템 글꼴 |
-| `serif` | 명조체 | 처음 고를 때 내려받기 | 고운바탕(Gowun Batang). 받기 전에는 웹 `--font-serif-fallback`(Georgia·Noto Serif KR·AppleMyungjo …), iOS 시스템 세리프 |
-| `rounded` | 둥근 고딕 | 기기 글꼴 | Avenir Next·ui-rounded |
-| `monospace` | 고정폭 폰트 | 기기 글꼴 | Menlo·ui-monospace·D2Coding |
-| `light` | 얇은 캡션 | 기기 글꼴 | Helvetica Neue, 본문 300 |
 | `pretendard` | Pretendard | 처음 고를 때 내려받기 | Pretendard |
 | `gaegu` | 개구 | 처음 고를 때 내려받기 | Gaegu |
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum |
@@ -570,6 +560,16 @@ components:
 | `himelody` | 하이멜로디 | 처음 고를 때 내려받기 | Hi Melody |
 | `sunflower` | 해바라기 | 처음 고를 때 내려받기 | Sunflower (보통 = Medium, 굵게 = Bold) |
 | `bagel` | 베이글 | 처음 고를 때 내려받기 | Bagel Fat One |
+| `system` | 시스템 폰트 | 기기 글꼴 | 웹 `--font-base`(Futura → Apple SD Gothic Neo → Pretendard·Noto Sans KR·Malgun Gothic), iOS 시스템 글꼴 |
+| `serif` | 명조체 | 처음 고를 때 내려받기 | 고운바탕(Gowun Batang). 받기 전에는 웹 `--font-serif-fallback`(Georgia·Noto Serif KR·AppleMyungjo …), iOS 시스템 세리프 |
+| `rounded` | 둥근 고딕 | 기기 글꼴 | Avenir Next·ui-rounded |
+| `monospace` | 고정폭 폰트 | 기기 글꼴 | Menlo·ui-monospace·D2Coding |
+| `light` | 얇은 캡션 | 기기 글꼴 | Helvetica Neue, 본문 300 |
+| `dongle` | 동글 | 직접 만듦, 앱에 포함 | MoneyCheck Dongle |
+| `ttunggle` | 뚱글 | 직접 만듦, 앱에 포함 | MoneyCheck Ttunggle |
+| `malang` | 말랑 | 직접 만듦, 앱에 포함 | MoneyCheck Malang |
+| `sseukssak` | 쓱싹 | 직접 만듦, 앱에 포함 | MoneyCheck Sseukssak |
+| `kongal` | 콩알 | 직접 만듦, 앱에 포함 | MoneyCheck Kongal |
 
 **기본 글꼴 주아 (Jua).** 무료 글꼴(SIL OFL 1.1, 웹 `public/fonts/jua/OFL.txt`, iOS `MoneyCheck/Fonts/Jua-OFL.txt`)이고 2026-12-13부터 기본이다. 직접 만든 글꼴처럼 앱·사이트에 들어 있어 내려받기 화면이 없다.
 - 한 벌(보통)뿐이라 모든 굵기를 그 한 벌로 그린다(웹 `font-weight: 100 900`, 가짜 굵게 없음). 한글은 자주 쓰는 2,367자만 있어 드문 글자는 뒤 스택·시스템 글꼴로 보인다.
