@@ -39,8 +39,15 @@ nonisolated enum FontMerge {
     /// (2026-12-13에 더한 무료 글꼴 6종도 여기에 둔다: 합치기 전에는 없던 값이라 이전 규칙에는 영향이 없다.)
     static let otherNames: Set<String> = [
         "명조체", "둥근 고딕", "고정폭 폰트", "얇은 캡션", "Pretendard", "주아", "개구", "고운돋움",
-        "도현", "감자꽃", "나눔펜", "하이멜로디", "해바라기", "베이글",
+        "도현", "감자꽃", "펜 손글씨", "하이멜로디", "해바라기", "베이글",
     ]
+
+    /// 이름이 바뀐 옛 값 → 새 값 (나눔펜 → 펜 손글씨, 2026-12-13 같은 날 바꿈: OFL 예약 이름 "Nanum")
+    static let renamedNames: [String: String] = ["나눔펜": "펜 손글씨"]
+
+    static func renamed(_ name: String) -> String {
+        renamedNames[name] ?? name
+    }
 
     /// 앱 시작 때 한 번만 이전했는지 표시하는 UserDefaults 키
     static let migrationFlagKey = "fontMergedV1"
@@ -56,7 +63,7 @@ nonisolated enum FontMerge {
     /// 저장된 '글꼴' 값 읽기 (웹 parseFontStyle과 같다): 아는 이름이면 그대로, 모르는 값·없음이면 기본 주아.
     /// "시스템 폰트"를 직접 고른 사용자는 그대로 시스템 폰트다. 1회 이전(merge)은 이 규칙을 거치지 않고 원래 문자열로 한다.
     static func storedName(_ value: String?) -> String {
-        guard let value, knownNames.contains(value) else { return defaultName }
+        guard let value = value.map(renamed), knownNames.contains(value) else { return defaultName }
         return value
     }
 
@@ -78,6 +85,7 @@ nonisolated enum FontMerge {
     /// 3. 시스템(또는 모르는 값·없음)이면: 숫자 글꼴이 직접 만든 글꼴이면 그 글꼴, futura·followText면 시스템,
     ///    없거나 모르는 값이면 기본 주아(웹 mergeFontPrefs와 같다)
     static func merge(fontName: String?, numberFont: String?) -> String {
+        let fontName = fontName.map(renamed)
         if let fontName, isHandmade(fontName) || otherNames.contains(fontName) {
             return fontName
         }

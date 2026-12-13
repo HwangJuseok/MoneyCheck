@@ -9,7 +9,7 @@
 //
 //     node tools/jua-tabular/audit_glyphs.mjs            # report (exit 1 if a non-legal syllable is missing)
 //     node tools/jua-tabular/audit_glyphs.mjs --json     # machine-readable
-//     node tools/jua-tabular/audit_glyphs.mjs --font web/public/fonts/gaegu/Gaegu-Regular.ttf   # another TTF/OTF
+//     node tools/jua-tabular/audit_glyphs.mjs --font tools/free-fonts/src/gaegu/Gaegu-Regular.ttf   # another TTF/OTF
 //
 // Legal texts (privacy / terms / consent, web/src/legal and the iOS legal views) are listed separately: their wording
 // is not changed for a font, so they are reported but do not fail the run. User-entered text (memos, category names

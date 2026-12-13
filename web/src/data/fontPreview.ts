@@ -47,7 +47,7 @@ export const PREVIEW_FONTS: Record<DownloadableFontStyle, PreviewFontSpec> = {
   dohyeon: { family: 'MC Preview Do Hyeon', url: '/fonts/preview/MCPreview-DoHyeon.woff2' },
   gamjaflower: { family: 'MC Preview Gamja Flower', url: '/fonts/preview/MCPreview-GamjaFlower.woff2' },
   // Nanum Pen declares the Reserved Font Names "Nanum, …": the subset (a modified version) must not carry them.
-  nanumpen: { family: 'MC Preview Pen Script', url: '/fonts/preview/MCPreview-PenScript.woff2' },
+  nanumpen: { family: 'MC Preview Pen Script', url: '/fonts/preview/MCPreview-PenScript-v2.woff2' },
   himelody: { family: 'MC Preview Hi Melody', url: '/fonts/preview/MCPreview-HiMelody.woff2' },
   sunflower: { family: 'MC Preview Sunflower', url: '/fonts/preview/MCPreview-Sunflower.woff2' },
   bagel: { family: 'MC Preview Bagel Fat One', url: '/fonts/preview/MCPreview-BagelFatOne.woff2' },

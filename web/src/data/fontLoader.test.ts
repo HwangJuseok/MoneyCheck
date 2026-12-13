@@ -131,7 +131,7 @@ describe('font style prefs', () => {
     expect(FONT_STYLE_LABELS).toMatchObject({
       dohyeon: '도현',
       gamjaflower: '감자꽃',
-      nanumpen: '나눔펜',
+      nanumpen: '펜 손글씨',
       himelody: '하이멜로디',
       sunflower: '해바라기',
       bagel: '베이글',
@@ -161,7 +161,8 @@ describe('font style prefs', () => {
     expect(fontStyleFromIOS('고운돋움')).toBe('gowundodum')
     expect(fontStyleFromIOS('도현')).toBe('dohyeon')
     expect(fontStyleFromIOS('감자꽃')).toBe('gamjaflower')
-    expect(fontStyleFromIOS('나눔펜')).toBe('nanumpen')
+    expect(fontStyleFromIOS('펜 손글씨')).toBe('nanumpen')
+    expect(fontStyleFromIOS('나눔펜')).toBe('nanumpen') // former name, same day
     expect(fontStyleFromIOS('하이멜로디')).toBe('himelody')
     expect(fontStyleFromIOS('해바라기')).toBe('sunflower')
     expect(fontStyleFromIOS('베이글')).toBe('bagel')

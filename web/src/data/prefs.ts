@@ -94,7 +94,8 @@ export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
   gowundodum: '고운돋움',
   dohyeon: '도현',
   gamjaflower: '감자꽃',
-  nanumpen: '나눔펜',
+  // Not "나눔펜": the file is a modified Nanum Pen Script and "Nanum" is an OFL Reserved Font Name.
+  nanumpen: '펜 손글씨',
   himelody: '하이멜로디',
   sunflower: '해바라기',
   bagel: '베이글',
@@ -222,8 +223,12 @@ export const HIDDEN_KEYS_STORAGE_KEY = 'mc.hiddenPaymentSourceKeys'
 /** Selected group tab: "all" or a lowercase group uuid (docs/GROUPS_PLAN.md §1). */
 export const SELECTED_GROUP_KEY_STORAGE_KEY = 'mc.selectedGroupKey'
 
+/** Former iOS rawValues still read from backups: 나눔펜 (2026-12-13, same day) → 펜 손글씨. */
+const RENAMED_IOS_FONT_NAMES: Record<string, FontStyle> = { 나눔펜: 'nanumpen' }
+
 /** iOS AppFontStyle rawValue (from a backup file) → web font style; null for an unknown name. */
 export function fontStyleFromIOS(rawValue: string): FontStyle | null {
+  if (rawValue in RENAMED_IOS_FONT_NAMES) return RENAMED_IOS_FONT_NAMES[rawValue]
   const entry = (Object.entries(FONT_STYLE_LABELS) as [FontStyle, string][]).find(([, label]) => label === rawValue)
   return entry ? entry[0] : null
 }

@@ -50,11 +50,14 @@ STYLES = {
     "dohyeon": ("dohyeon/DoHyeon-Regular.ttf", "도현", "DoHyeon"),
     "gamjaflower": ("gamjaflower/GamjaFlower-Regular.ttf", "감자꽃", "GamjaFlower"),
     # Nanum Pen reserves the names "Nanum, Naver Nanum, …" (OFL RFN): the subset must not carry "Nanum".
-    "nanumpen": ("nanumpenscript/NanumPenScript-Regular.ttf", "나눔펜", "PenScript"),
+    "nanumpen": ("nanumpenscript/NanumPenScript-Regular.ttf", "펜 손글씨", "PenScript"),
     "himelody": ("himelody/HiMelody-Regular.ttf", "하이멜로디", "HiMelody"),
     "sunflower": ("sunflower/Sunflower-Medium.ttf", "해바라기", "Sunflower"),
     "bagel": ("bagelfatone/BagelFatOne-Regular.ttf", "베이글", "BagelFatOne"),
 }
+
+# web file name suffix of previews rebuilt after their first deploy (30-day cache): 펜 손글씨 row label (2026-12-13)
+WEB_NAME_SUFFIX = {"PenScript": "-v2"}
 
 # family name part → spaced family name (the rest are single words)
 SPACED = {
@@ -134,7 +137,8 @@ def build(style: str) -> list[Path]:
 
     written: list[Path] = []
     WEB_OUT.mkdir(parents=True, exist_ok=True)
-    web_path = WEB_OUT / f"MCPreview-{part}.woff2"
+    # Served files are cached for 30 days: a rebuilt preview gets a new web name (WEB_NAME_SUFFIX).
+    web_path = WEB_OUT / f"MCPreview-{part}{WEB_NAME_SUFFIX.get(part, '')}.woff2"
     font.flavor = "woff2"
     font.save(web_path)
     written.append(web_path)

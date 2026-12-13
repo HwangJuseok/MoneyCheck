@@ -55,7 +55,8 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
     // 무료 글꼴 6종 추가(2026-12-13, Google Fonts 공식 저장소, SIL OFL 1.1).
     case doHyeon = "도현"
     case gamjaFlower = "감자꽃"
-    case nanumPen = "나눔펜"
+    // "나눔펜"은 OFL 예약 이름(Nanum)이라 고친 글꼴의 표시 이름으로 못 씀. 옛 값은 FontMerge.renamedNames
+    case nanumPen = "펜 손글씨"
     case hiMelody = "하이멜로디"
     case sunflower = "해바라기"
     case bagel = "베이글"
