@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { actions, useApp } from '../data/appStore'
 import type { RightTab } from '../data/store'
+import { LazyBoundary } from '../sheets/LazyBoundary'
 import { Placeholder } from '../sheets/Placeholder'
 import { DayList } from './DayList'
 import styles from './RightPanel.module.css'
@@ -45,7 +46,7 @@ export function RightPanel({ day, month, graph }: RightPanelSlots) {
         ))}
       </div>
       <div id="right-panel-content" role="tabpanel" aria-labelledby={`right-tab-${tab}`} className={styles.content}>
-        {content}
+        <LazyBoundary key={tab}>{content}</LazyBoundary>
       </div>
     </aside>
   )

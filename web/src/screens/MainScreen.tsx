@@ -11,9 +11,12 @@ import { setStatusBarColor } from '../data/statusBar'
 import { useIsDarkScheme } from '../hooks/useColorScheme'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useOnline } from '../hooks/useOnline'
-import { GraphContent } from './GraphSheet'
-import { ListContent } from './ListSheet'
+import { graphContentView, listContentView } from '../sheets/views'
 import styles from './MainScreen.module.css'
+
+// Desktop right panel tabs, loaded on first use (or by the idle prefetch with the list / graph sheets).
+const ListContent = listContentView.Component
+const GraphContent = graphContentView.Component
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

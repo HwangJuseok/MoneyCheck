@@ -17,6 +17,7 @@ import { MainScreen } from './screens/MainScreen'
 import { Onboarding } from './screens/Onboarding'
 import { Splash } from './screens/Splash'
 import { SheetHost } from './sheets/SheetHost'
+import { prefetchSheetsWhenIdle } from './sheets/views'
 
 type Phase = 'splash' | 'login' | 'ageGate' | 'ageSuspended' | 'onboarding' | 'main'
 
@@ -61,6 +62,10 @@ function App() {
   // Signed in (or demo) → fetch the OCR recognition data in the background once (src/ocr/preload.ts).
   useEffect(() => {
     if (phase === 'main') preloadOcr()
+  }, [phase])
+  // Main screen up → load the sheet chunks (form, graph, list, settings, search) while idle, so a tap opens at once.
+  useEffect(() => {
+    if (phase === 'main') return prefetchSheetsWhenIdle()
   }, [phase])
   // Back from Apple re-authentication for account deletion → reopen the deletion confirm.
   useAccountDeleteReturn(phase === 'main')
