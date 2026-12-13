@@ -11,7 +11,7 @@
     "api/cron/purge-suspended.ts": { "maxDuration": 60 }
   },
   "crons": [{ "path": "/api/cron/purge-suspended", "schedule": "0 18 * * *" }],
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|fonts/|assets/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

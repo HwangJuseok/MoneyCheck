@@ -1,4 +1,4 @@
-// Public legal / help pages served by the SPA itself (vercel.json rewrites every non-API path to index.html).
+// Public legal / help pages served by the SPA itself (vercel.json rewrites every path except /api/, /fonts/ and /assets/ to index.html).
 // main.tsx checks the path before booting the app, so these pages never start auth / sync.
 
 export type LegalRoute = 'privacy' | 'terms' | 'support'
