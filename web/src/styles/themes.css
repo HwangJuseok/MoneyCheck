@@ -343,7 +343,7 @@
 }
 
 [data-font='nanumpen'] {
-  --font-text: 'MC Nanum Pen', var(--font-download-fallback);
+  --font-text: 'MC Pen Script', var(--font-download-fallback);
 }
 
 [data-font='himelody'] {

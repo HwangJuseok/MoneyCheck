@@ -76,28 +76,31 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
     faces: [{ url: '/fonts/gowundodum/GowunDodum-Regular.woff2', format: 'woff2', weight: '400' }],
     sizeLabel: '0.4MB',
   },
-  // Six more free Korean fonts (2026-12-13), official TTFs from github.com/google/fonts (ofl/<name>, SIL OFL 1.1),
-  // each converted losslessly to WOFF2; the TTFs stay next to them for iOS. All cover the 2,350 KS X 1001 syllables
-  // and ASCII (감자꽃·하이멜로디·나눔펜 all 11,172). Single-weight fonts serve every weight (100 900), like 주아, so
-  // the browser draws no synthetic bold; 해바라기 has Medium (used as regular) and Bold.
+  // Six more free Korean fonts (2026-12-13), official TTFs from github.com/google/fonts (ofl/<name>, SIL OFL 1.1).
+  // All cover the 2,350 KS X 1001 syllables and ASCII (감자꽃·하이멜로디·나눔펜 all 11,172). Single-weight fonts
+  // serve every weight (100 900), like 주아, so the browser draws no synthetic bold; 해바라기 has Medium (used as
+  // regular) and Bold. 도현, 감자꽃, 나눔펜, 하이멜로디 and 베이글 had proportional digits and no tnum, so they are
+  // served as "MoneyCheck <Name>" (tools/free-fonts/build.py: digits 0-9 set to one width, everything else as in the
+  // original, full glyph set; 나눔펜's is "MoneyCheck Pen Script" because "Nanum" is an OFL Reserved Font Name).
+  // 해바라기 already has equal digits and is the original file.
   dohyeon: {
     family: 'MC Do Hyeon',
-    faces: [{ url: '/fonts/dohyeon/DoHyeon-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    faces: [{ url: '/fonts/dohyeon/MoneyCheckDoHyeon-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.2MB',
   },
   gamjaflower: {
     family: 'MC Gamja Flower',
-    faces: [{ url: '/fonts/gamjaflower/GamjaFlower-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    faces: [{ url: '/fonts/gamjaflower/MoneyCheckGamjaFlower-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.9MB',
   },
   nanumpen: {
-    family: 'MC Nanum Pen',
-    faces: [{ url: '/fonts/nanumpenscript/NanumPenScript-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    family: 'MC Pen Script',
+    faces: [{ url: '/fonts/nanumpenscript/MoneyCheckPenScript-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.6MB',
   },
   himelody: {
     family: 'MC Hi Melody',
-    faces: [{ url: '/fonts/himelody/HiMelody-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    faces: [{ url: '/fonts/himelody/MoneyCheckHiMelody-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.9MB',
   },
   sunflower: {
@@ -110,7 +113,7 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
   },
   bagel: {
     family: 'MC Bagel Fat One',
-    faces: [{ url: '/fonts/bagelfatone/BagelFatOne-Regular.woff2', format: 'woff2', weight: '100 900' }],
+    faces: [{ url: '/fonts/bagelfatone/MoneyCheckBagelFatOne-Regular.woff2', format: 'woff2', weight: '100 900' }],
     sizeLabel: '0.4MB',
   },
 }

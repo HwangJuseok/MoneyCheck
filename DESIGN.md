@@ -554,12 +554,12 @@ components:
 | `pretendard` | Pretendard | 처음 고를 때 내려받기 | Pretendard |
 | `gaegu` | 개구 | 처음 고를 때 내려받기 | Gaegu |
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum |
-| `dohyeon` | 도현 | 처음 고를 때 내려받기 | Do Hyeon |
-| `gamjaflower` | 감자꽃 | 처음 고를 때 내려받기 | Gamja Flower |
-| `nanumpen` | 나눔펜 | 처음 고를 때 내려받기 | Nanum Pen (Nanum Pen Script) |
-| `himelody` | 하이멜로디 | 처음 고를 때 내려받기 | Hi Melody |
+| `dohyeon` | 도현 | 처음 고를 때 내려받기 | MoneyCheck Do Hyeon = 숫자 폭 맞춘 Do Hyeon |
+| `gamjaflower` | 감자꽃 | 처음 고를 때 내려받기 | MoneyCheck Gamja Flower = 숫자 폭 맞춘 Gamja Flower |
+| `nanumpen` | 나눔펜 | 처음 고를 때 내려받기 | MoneyCheck Pen Script = 숫자 폭 맞춘 Nanum Pen Script (웹 `MC Pen Script`) |
+| `himelody` | 하이멜로디 | 처음 고를 때 내려받기 | MoneyCheck Hi Melody = 숫자 폭 맞춘 Hi Melody |
 | `sunflower` | 해바라기 | 처음 고를 때 내려받기 | Sunflower (보통 = Medium, 굵게 = Bold) |
-| `bagel` | 베이글 | 처음 고를 때 내려받기 | Bagel Fat One |
+| `bagel` | 베이글 | 처음 고를 때 내려받기 | MoneyCheck Bagel Fat One = 숫자 폭 맞춘 Bagel Fat One |
 | `system` | 시스템 폰트 | 기기 글꼴 | 웹 `--font-base`(Futura → Apple SD Gothic Neo → Pretendard·Noto Sans KR·Malgun Gothic), iOS 시스템 글꼴 |
 | `serif` | 명조체 | 처음 고를 때 내려받기 | 고운바탕(Gowun Batang). 받기 전에는 웹 `--font-serif-fallback`(Georgia·Noto Serif KR·AppleMyungjo …), iOS 시스템 세리프 |
 | `rounded` | 둥근 고딕 | 기기 글꼴 | Avenir Next·ui-rounded |
@@ -588,8 +588,9 @@ components:
 - iOS: `BundledHandmadeFonts.registerAll()`(`NumberFont.swift`)이 앱 시작 때 `CTFontManagerRegisterFontsForURL(.process)`로 이 앱에만 등록하고, `Font.custom(PostScript 이름, size:, relativeTo:)`로 쓴다(Dynamic Type 따름).
 
 **내려받는 글꼴 10종 (명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디, 해바라기, 베이글).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
-- 2026-12-13에 더한 6종(도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글)은 Google Fonts 공식 저장소(`github.com/google/fonts`, `ofl/<이름>/`)의 원본 TTF와 OFL.txt를 그대로 받았다. 모두 한글 KS X 1001 2,350자와 ASCII를 담는다(감자꽃·하이멜로디·나눔펜은 11,172자 전부, 해바라기만 ASCII 중 `` ` `` 하나가 없어 뒤 글꼴이 그림). 숫자는 해바라기만 고정폭이고 나머지는 비고정폭(tnum 없음). 한 벌짜리(도현·감자꽃·나눔펜·하이멜로디·베이글)는 웹에서 주아처럼 모든 굵기를 그 한 벌로 그린다(`font-weight: 100 900`, 가짜 굵게 없음). 해바라기는 Medium을 보통, Bold를 굵게로 쓴다. 나눔펜은 OFL 예약 글꼴 이름(Nanum …)이 있어 미리보기 부분 글꼴 이름을 `MC Preview Pen Script`로 했다(원본 파일은 고치지 않아 이름 그대로).
-- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB, 도현 0.2MB, 감자꽃 0.9MB, 나눔펜 0.6MB, 하이멜로디 0.9MB, 해바라기 0.3MB, 베이글 0.4MB, 모두 공식 TTF에서 무손실 변환). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
+- 2026-12-13에 더한 6종(도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글)은 Google Fonts 공식 저장소(`github.com/google/fonts`, `ofl/<이름>/`)의 원본 TTF와 OFL.txt를 그대로 받았다. 모두 한글 KS X 1001 2,350자와 ASCII를 담는다(감자꽃·하이멜로디·나눔펜은 11,172자 전부, 해바라기만 ASCII 중 `` ` `` 하나가 없어 뒤 글꼴이 그림). 원본 숫자는 해바라기만 고정폭(560)이고 나머지는 비고정폭(tnum 없음)이라 금액 자릿수가 맞지 않았다. 한 벌짜리(도현·감자꽃·나눔펜·하이멜로디·베이글)는 웹에서 주아처럼 모든 굵기를 그 한 벌로 그린다(`font-weight: 100 900`, 가짜 굵게 없음). 해바라기는 Medium을 보통, Bold를 굵게로 쓴다. 나눔펜은 OFL 예약 글꼴 이름(Nanum …)이 있어 고친 글꼴·미리보기 부분 글꼴·웹 CSS 이름에 Nanum을 쓰지 않는다(`MoneyCheck Pen Script`, `MC Preview Pen Script`, `MC Pen Script`).
+- 숫자 같은 폭(2026-12-13): 도현·감자꽃·나눔펜·하이멜로디·베이글은 `tools/free-fonts/build.py`가 원본(`tools/free-fonts/src/<폴더>/`, sha1 확인)에서 주아와 같은 방법으로 숫자 0~9만 한 폭으로 맞추고 윤곽을 가운데로 옮긴 수정판을 만든다(다른 글리프·힌팅·세로 치수는 그대로, 베이글은 숫자가 낀 커닝 21쌍만 뺌). 폭(글꼴 단위): 도현 552(1000/em), 감자꽃 485(1024/em), 나눔펜 455(1000/em), 하이멜로디 420(1024/em), 베이글 671(1000/em) — 가장 넓은 '4'가 붙지 않고 '1'이 너무 떠 보이지 않는 값. OFL에 따라 이름을 `MoneyCheck <이름>`(PostScript `MoneyCheck<이름>-Regular`, 나눔펜은 `MoneyCheck Pen Script`)으로 바꾸고 저작권·사용권 기록은 그대로 두며 설명(name ID 10)에 수정 내용을 적었다. 파일 이름 규칙(30일 캐시라 바뀐 파일은 늘 새 이름): 웹 `MoneyCheck<이름>-<굵기>.woff2`(전체 글자), iOS `MoneyCheck<이름>-<굵기>-ios.ttf`. 쓰지 않게 된 원본 woff2·TTF는 사이트에서 뺐다.
+- 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB, 도현 0.2MB, 감자꽃 0.9MB, 나눔펜 0.6MB, 하이멜로디 0.9MB, 해바라기 0.3MB, 베이글 0.4MB. 공식 TTF 또는 숫자 폭만 고친 수정판에서 무손실 변환). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
 - iOS: `FontDownloadManager`가 같은 주소에서 TTF/OTF를 받아 `CTFontManagerRegisterFontsForURL`로 이 앱에만 등록한다(CTFontManager가 TTF/OTF만 받음. 명조체 16.6MB, Pretendard 3.2MB, 개구 6.1MB, 고운돋움 7.2MB, 도현 0.9MB, 감자꽃 12.6MB, 나눔펜 3.2MB, 하이멜로디 12.6MB, 해바라기 1.5MB, 베이글 1.6MB. 파일 하나 20MB까지).
 - 웹 테스트(`fontLoader.test.ts`)가 iOS `FontDownloadManager.swift`의 폴더·파일·크기·설명이 웹 파일·`FONT_DESCRIPTIONS`와 맞는지 확인한다.
 - 행 설명 "부드러운 바탕 · 처음 고를 때 1.0MB를 내려받아요"(설명은 웹 `FONT_DESCRIPTIONS` = iOS `DownloadableFontSpec.summary`, 크기는 각 플랫폼이 받는 파일 기준), 받는 중 "글꼴을 내려받는 중이에요", 실패하면 다시 고르라는 문구.

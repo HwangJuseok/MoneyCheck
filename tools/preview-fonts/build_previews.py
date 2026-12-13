@@ -33,6 +33,9 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIR = ROOT / "web" / "public" / "fonts"
+# The original TTFs of the fonts MoneyCheck serves in a modified form (tools/free-fonts/build.py) live there, not under
+# web/public/fonts; the previews are always cut from the originals.
+ORIGINALS_DIR = ROOT / "tools" / "free-fonts" / "src"
 WEB_OUT = SOURCE_DIR / "preview"
 IOS_OUT = ROOT / "MoneyCheck" / "Fonts"
 
@@ -67,6 +70,11 @@ SPACED = {
 
 # name records kept from the source: copyright, family/style/unique/full/version/PostScript, license text + URL
 KEPT_NAME_IDS = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+
+
+def source_path(source: str) -> Path:
+    original = ORIGINALS_DIR / source
+    return original if original.exists() else SOURCE_DIR / source
 
 
 def family_name(part: str) -> str:
@@ -105,7 +113,7 @@ def rename(font: TTFont, part: str, source_family: str) -> None:
 def build(style: str) -> list[Path]:
     source, label, part = STYLES[style]
     text = label
-    font = TTFont(SOURCE_DIR / source)
+    font = TTFont(source_path(source))
     cmap = font.getBestCmap()
     missing = sorted({c for c in text if ord(c) not in cmap and not c.isspace()})
     if missing:

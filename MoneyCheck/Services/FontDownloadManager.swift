@@ -36,27 +36,30 @@ extension AppFontStyle {
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["GowunDodum-Regular.ttf"],
                                         familyName: "Gowun Dodum", summary: "부드러운 돋움", sizeLabel: "7.2MB")
-        // 2026-12-13 추가: Google Fonts 공식 저장소(github.com/google/fonts, ofl/)의 원본 TTF, SIL OFL 1.1.
+        // 2026-12-13 추가: Google Fonts 공식 저장소(github.com/google/fonts, ofl/)의 글꼴, SIL OFL 1.1.
         // 한글은 모두 KS X 1001 2,350자 이상(감자꽃·하이멜로디·나눔펜은 11,172자 전부), 굵기는 해바라기만 두 벌.
+        // 해바라기 말고는 숫자 폭이 제각각이라 숫자 0~9를 같은 폭으로 맞춘 수정판 "MoneyCheck <이름>"을 받는다
+        // (tools/free-fonts/build.py. 나눔펜은 OFL 예약 이름 "Nanum"을 피해 "MoneyCheck Pen Script").
+        // 파일 이름이 바뀌면 예전 파일 대신 새 파일을 받는다(registerFromDisk가 새 이름만 찾음).
         case .doHyeon:
-            return DownloadableFontSpec(directory: "dohyeon", fileNames: ["DoHyeon-Regular.ttf"],
-                                        familyName: "Do Hyeon", summary: "굵고 반듯한 제목체", sizeLabel: "0.9MB")
+            return DownloadableFontSpec(directory: "dohyeon", fileNames: ["MoneyCheckDoHyeon-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Do Hyeon", summary: "굵고 반듯한 제목체", sizeLabel: "0.9MB")
         case .gamjaFlower:
-            return DownloadableFontSpec(directory: "gamjaflower", fileNames: ["GamjaFlower-Regular.ttf"],
-                                        familyName: "Gamja Flower", summary: "동글동글 손글씨", sizeLabel: "12.6MB")
+            return DownloadableFontSpec(directory: "gamjaflower", fileNames: ["MoneyCheckGamjaFlower-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Gamja Flower", summary: "동글동글 손글씨", sizeLabel: "12.6MB")
         case .nanumPen:
-            return DownloadableFontSpec(directory: "nanumpenscript", fileNames: ["NanumPenScript-Regular.ttf"],
-                                        familyName: "Nanum Pen", summary: "펜으로 쓴 손글씨", sizeLabel: "3.2MB")
+            return DownloadableFontSpec(directory: "nanumpenscript", fileNames: ["MoneyCheckPenScript-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Pen Script", summary: "펜으로 쓴 손글씨", sizeLabel: "3.2MB")
         case .hiMelody:
-            return DownloadableFontSpec(directory: "himelody", fileNames: ["HiMelody-Regular.ttf"],
-                                        familyName: "Hi Melody", summary: "발랄한 손글씨", sizeLabel: "12.6MB")
+            return DownloadableFontSpec(directory: "himelody", fileNames: ["MoneyCheckHiMelody-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Hi Melody", summary: "발랄한 손글씨", sizeLabel: "12.6MB")
         case .sunflower:
             // 보통은 Medium(500), 굵게는 Bold
             return DownloadableFontSpec(directory: "sunflower", fileNames: ["Sunflower-Medium.ttf", "Sunflower-Bold.ttf"],
                                         familyName: "Sunflower", summary: "단정한 고딕", sizeLabel: "1.5MB")
         case .bagel:
-            return DownloadableFontSpec(directory: "bagelfatone", fileNames: ["BagelFatOne-Regular.ttf"],
-                                        familyName: "Bagel Fat One", summary: "통통한 제목체", sizeLabel: "1.6MB")
+            return DownloadableFontSpec(directory: "bagelfatone", fileNames: ["MoneyCheckBagelFatOne-Regular-ios.ttf"],
+                                        familyName: "MoneyCheck Bagel Fat One", summary: "통통한 제목체", sizeLabel: "1.6MB")
         case .jua, .system, .rounded, .monospaced, .caption,
              .dongle, .ttunggle, .malang, .sseukssak, .kongal:
             return nil
@@ -213,12 +216,22 @@ final class FontDownloadManager: ObservableObject {
                       Self.validatedFamily(at: temporaryURL, spec: spec) != nil else { throw URLError(.cannotDecodeContentData) }
                 try FileManager.default.moveItem(at: temporaryURL, to: destination)
             }
+            Self.removeStaleFiles(in: directory, keeping: spec.fileNames)
             guard Self.registerFromDisk(style) else { throw URLError(.cannotDecodeContentData) }
             statuses[style] = .ready
             return true
         } catch {
             statuses[style] = .failed
             return false
+        }
+    }
+
+    /// 폴더에서 지금 받을 파일이 아닌 것(글꼴을 고쳐 파일 이름이 바뀌기 전에 받은 옛 파일)을 지운다.
+    /// 옛 파일은 등록하지 않으므로 쓰이지 않고 자리만 차지한다(감자꽃·하이멜로디는 12MB가 넘었다).
+    private static func removeStaleFiles(in directory: URL, keeping names: [String]) {
+        guard let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        for url in contents where !names.contains(url.lastPathComponent) {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 

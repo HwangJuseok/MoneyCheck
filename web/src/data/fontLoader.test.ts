@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFontLoader, WEB_FONTS, type FontEnvironment, type LoadableFace } from './fontLoader'
 import { FONT_DESCRIPTIONS } from './fontPreview'
@@ -21,6 +21,29 @@ function memoryStorage(entries: Record<string, string> = {}): KeyValueStorage {
     setItem: (key, value) => void map.set(key, value),
     removeItem: (key) => void map.delete(key),
   }
+}
+
+/**
+ * Family name of a TTF / OTF file as Core Text reports it (kCTFontFamilyNameAttribute): the typographic family (name
+ * ID 16) if there is one, else name ID 1 (Windows Unicode English records).
+ */
+function sfntFamilyName(buf: Buffer): string | undefined {
+  const found = new Map<number, string>()
+  const numTables = buf.readUInt16BE(4)
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16
+    if (buf.toString('latin1', rec, rec + 4) !== 'name') continue
+    const table = buf.readUInt32BE(rec + 8)
+    const count = buf.readUInt16BE(table + 2)
+    const strings = table + buf.readUInt16BE(table + 4)
+    for (let r = 0; r < count; r++) {
+      const at = table + 6 + r * 12
+      const [platform, encoding, language, nameId, length, offset] = [0, 2, 4, 6, 8, 10].map((o) => buf.readUInt16BE(at + o))
+      if (platform !== 3 || encoding !== 1 || language !== 0x409 || (nameId !== 1 && nameId !== 16)) continue
+      found.set(nameId, Buffer.from(buf.subarray(strings + offset, strings + offset + length)).swap16().toString('utf16le'))
+    }
+  }
+  return found.get(16) ?? found.get(1)
 }
 
 interface MockFace extends LoadableFace {
@@ -166,20 +189,7 @@ describe('font style prefs', () => {
     }
   })
 
-  it('serves every downloadable style as WOFF2 sized from the real files, and keeps the iOS TTF / OTF originals', () => {
-    // iOS (FontDownloadManager) downloads these from the same folders: CTFontManager takes TTF / OTF only
-    const iosFiles: Record<string, string[]> = {
-      serif: ['GowunBatang-Regular.ttf', 'GowunBatang-Bold.ttf'],
-      pretendard: ['Pretendard-Regular.otf', 'Pretendard-Bold.otf'],
-      gaegu: ['Gaegu-Regular.ttf', 'Gaegu-Bold.ttf'],
-      gowundodum: ['GowunDodum-Regular.ttf'],
-      dohyeon: ['DoHyeon-Regular.ttf'],
-      gamjaflower: ['GamjaFlower-Regular.ttf'],
-      nanumpen: ['NanumPenScript-Regular.ttf'],
-      himelody: ['HiMelody-Regular.ttf'],
-      sunflower: ['Sunflower-Medium.ttf', 'Sunflower-Bold.ttf'],
-      bagel: ['BagelFatOne-Regular.ttf'],
-    }
+  it('serves every downloadable style as WOFF2 sized from the real files, next to its OFL text', () => {
     for (const style of DOWNLOADABLE_FONT_STYLES) {
       const spec = WEB_FONTS[style]
       const dir = new URL(`../../public${spec.faces[0].url.replace(/[^/]+$/, '')}`, import.meta.url)
@@ -192,15 +202,15 @@ describe('font style prefs', () => {
         total += statSync(file).size
       }
       expect(spec.sizeLabel, style).toBe(`${(total / 1_000_000).toFixed(1)}MB`)
-      for (const name of [...iosFiles[style], 'OFL.txt']) expect(existsSync(new URL(name, dir)), `${style} ${name}`).toBe(true)
+      expect(existsSync(new URL('OFL.txt', dir)), `${style} OFL.txt`).toBe(true)
     }
   })
 
-  it('matches the iOS download specs (FontDownloadManager.swift): same folders, files and real TTF sizes', () => {
+  it('matches the iOS download specs (FontDownloadManager.swift): same folders, files, family names and real sizes', () => {
     const swift = readFileSync(new URL('../../../MoneyCheck/Services/FontDownloadManager.swift', import.meta.url), 'utf8')
-    const specs = [...swift.matchAll(/directory: "([a-z]+)", fileNames: \[([^\]]+)\],\s*familyName: "[^"]+", summary: "([^"]+)", sizeLabel: "([^"]+)"/g)]
+    const specs = [...swift.matchAll(/directory: "([a-z]+)", fileNames: \[([^\]]+)\],\s*familyName: "([^"]+)", summary: "([^"]+)", sizeLabel: "([^"]+)"/g)]
     expect(specs).toHaveLength(DOWNLOADABLE_FONT_STYLES.length)
-    for (const [, directory, names, summary, sizeLabel] of specs) {
+    for (const [, directory, names, familyName, summary, sizeLabel] of specs) {
       const files = [...names.matchAll(/"([^"]+)"/g)].map((m) => m[1])
       const dir = new URL(`../../public/fonts/${directory}/`, import.meta.url)
       const total = files.reduce((sum, name) => sum + statSync(new URL(name, dir)).size, 0)
@@ -209,9 +219,31 @@ describe('font style prefs', () => {
       const style = DOWNLOADABLE_FONT_STYLES.find((s) => WEB_FONTS[s].faces[0].url.startsWith(`/fonts/${directory}/`))
       expect(style, directory).toBeDefined()
       expect(FONT_DESCRIPTIONS[style!], directory).toBe(summary)
-      // the iOS file limit (FontDownloadManager.maximumFileBytes)
-      for (const name of files) expect(statSync(new URL(name, dir)).size, name).toBeLessThan(20_000_000)
+      for (const name of files) {
+        const file = new URL(name, dir)
+        // the iOS file limit (FontDownloadManager.maximumFileBytes), TrueType / OpenType only (CTFontManager)
+        expect(statSync(file).size, name).toBeLessThan(20_000_000)
+        expect(name, name).toMatch(/\.(ttf|otf)$/)
+        // FontDownloadManager.validatedFamily compares the file's family with familyName
+        expect(sfntFamilyName(readFileSync(file)), name).toBe(familyName)
+      }
+      // nothing else is left in the folder (old file names stay unused once a font is replaced)
+      const referenced = new Set([...files, ...WEB_FONTS[style!].faces.map((f) => f.url.split('/').pop()!), 'OFL.txt'])
+      expect(readdirSync(dir).filter((name) => !referenced.has(name)), directory).toEqual([])
     }
+  })
+
+  it('serves the fonts it modifies under "MoneyCheck <Name>" (OFL: a modified version is renamed)', () => {
+    // tools/free-fonts/build.py: digits set to one width (도현·감자꽃·나눔펜·하이멜로디·베이글) and/or the iOS subset
+    for (const style of ['dohyeon', 'gamjaflower', 'nanumpen', 'himelody', 'bagel'] as const) {
+      const url = WEB_FONTS[style].faces[0].url
+      expect(url, style).toMatch(/\/MoneyCheck[A-Za-z]+-Regular\.woff2$/)
+    }
+    // Nanum Pen declares the Reserved Font Names "Nanum, …": the modified font and its CSS family must not carry them
+    expect(WEB_FONTS.nanumpen.family).toBe('MC Pen Script')
+    expect(WEB_FONTS.nanumpen.faces[0].url.split('/').pop()).not.toMatch(/nanum/i)
+    const css = readFileSync(new URL('../styles/themes.css', import.meta.url), 'utf8')
+    expect(css).toContain("[data-font='nanumpen'] {\n  --font-text: 'MC Pen Script', var(--font-download-fallback);")
   })
 
   it('downloads 고운바탕 (Regular + Bold) for 명조체, and ships its files with the OFL text', () => {
