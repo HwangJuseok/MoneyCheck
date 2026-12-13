@@ -466,7 +466,7 @@ struct TopBarMonthTitle: View {
     }
 
     private func titleText(_ title: String, size: CGFloat) -> some View {
-        MCNumberedText(title, role: .title, numberSize: size, numberWeight: .heavy)
+        MCNumberedText(title, role: .title, numberSize: size, numberWeight: .heavy, unitsWithNumber: true)
             .foregroundStyle(panelStyle?.text ?? Theme.text)
             .lineLimit(1)
             .minimumScaleFactor(0.6)

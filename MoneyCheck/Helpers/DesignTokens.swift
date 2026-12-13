@@ -537,19 +537,23 @@ public struct MCNumberedText: View {
     private let role: MCTextRole
     private let numberSize: CGFloat?
     private let numberWeight: Font.Weight?
+    private let unitsWithNumber: Bool
 
-    public init(_ text: String, role: MCTextRole, numberSize: CGFloat? = nil, numberWeight: Font.Weight? = nil) {
+    /// unitsWithNumber: 글꼴과 상관없이 숫자 바로 뒤 단위 글자를 숫자와 같은 크기·굵기로 그린다(맨 위 "12월").
+    public init(_ text: String, role: MCTextRole, numberSize: CGFloat? = nil, numberWeight: Font.Weight? = nil,
+                unitsWithNumber: Bool = false) {
         self.text = text
         self.role = role
         self.numberSize = numberSize
         self.numberWeight = numberWeight
+        self.unitsWithNumber = unitsWithNumber
     }
 
     public var body: some View {
         let style = themeManager.fontStyle
         let numberFont = MCNumberFont.font(role, style: style, size: numberSize, weight: numberWeight, dynamicTypeSize: dynamicTypeSize)
         var result = Text(verbatim: "")
-        for run in Self.runs(of: text, includeUnits: style.usesHandmadeFont) {
+        for run in Self.runs(of: text, includeUnits: style.usesHandmadeFont || unitsWithNumber) {
             let piece = Text(verbatim: run.text)
             let styled = run.isNumber ? piece.font(numberFont) : piece
             result = Text("\(result)\(styled)")
