@@ -53,12 +53,13 @@ enum FontStylePreview {
             return .custom(postScriptName, fixedSize: size)
         }
         let weight: Font.Weight = style == .caption ? .light : .regular
+        // 손글씨 글꼴은 실제 화면처럼 크기 보정(AppFontStyle.sizeScale)을 곱한다(미리보기 글꼴도 같은 모양).
         if let family = style.registeredFamily {
-            return .custom(family, fixedSize: size).weight(weight)
+            return .custom(family, fixedSize: size * style.sizeScale).weight(weight)
         }
         if let family = previewFamily(for: style) {
             _ = registered
-            return .custom(family, fixedSize: size)
+            return .custom(family, fixedSize: size * style.sizeScale)
         }
         return .system(size: size, weight: weight, design: style.systemDesign)
     }

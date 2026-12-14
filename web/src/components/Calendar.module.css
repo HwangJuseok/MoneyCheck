@@ -89,7 +89,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--r-full);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 500;
   line-height: 1;
   color: var(--text);
@@ -133,9 +133,11 @@
   width: 100%;
   min-width: 0;
   padding-top: 1px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   font-weight: 500;
-  line-height: 1.15;
+  /* 1.15 of the unscaled size: a 글꼴 with --font-scale above 1 (개구, 감자꽃, 펜 손글씨, 하이멜로디) draws its
+     digits bigger but its ink stays inside the same 12px line, so two lines plus the circle still fit the 68px cell. */
+  line-height: calc(1.15em / var(--font-scale));
   letter-spacing: -0.01em;
 }
 
@@ -150,7 +152,7 @@
    smaller here (iOS shrinks the same line with minimumScaleFactor 0.7). */
 @media (max-width: 359.98px) {
   .amounts {
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale));
     letter-spacing: -0.02em;
   }
 }
@@ -206,11 +208,11 @@
   .day {
     width: 28px;
     height: 28px;
-    font-size: 15px;
+    font-size: calc(15px * var(--font-scale));
   }
 
   .amounts {
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale));
   }
 }
 

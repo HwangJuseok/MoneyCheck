@@ -50,6 +50,24 @@ export type FontStyle = (typeof FONT_STYLES)[number]
 
 export const DEFAULT_FONT_STYLE: FontStyle = 'jua'
 
+/**
+ * Size compensation per 글꼴 (styles/themes.css --font-scale, iOS AppFontStyle.sizeScale): every text size is
+ * multiplied by it while that 글꼴 is on. The handwriting fonts 개구, 감자꽃, 펜 손글씨 and 하이멜로디 draw their
+ * letters small inside the em box (Hangul ink height about 0.79–0.87 of 주아's at the same size, digits 0.68–0.80),
+ * so 11–13px text read tiny; these factors bring them to about 주아's size (capped at 1.3, where the wider
+ * lines still fit). Every other 글꼴 is within 10% of 주아 and stays at 1 (not listed).
+ */
+export const FONT_SIZE_SCALE: Readonly<Partial<Record<FontStyle, number>>> = {
+  gaegu: 1.2,
+  gamjaflower: 1.25,
+  nanumpen: 1.3,
+  himelody: 1.25,
+}
+
+export function fontSizeScale(style: FontStyle): number {
+  return FONT_SIZE_SCALE[style] ?? 1
+}
+
 export function isHandmadeFontStyle(style: string | null | undefined): style is HandmadeFontStyle {
   return (HANDMADE_FONT_STYLES as readonly string[]).includes(style ?? '')
 }

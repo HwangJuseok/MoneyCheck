@@ -113,6 +113,20 @@ public enum AppFontStyle: String, CaseIterable, Identifiable {
         return family
     }
 
+    /// 글자 크기 보정 배율. 손글씨 글꼴(개구·감자꽃·펜 손글씨·하이멜로디)은 같은 pt에서 글자를 em 상자 안에
+    /// 작게 그려(한글 잉크 높이가 주아의 약 0.79~0.87배, 숫자는 0.68~0.80배) 주아만큼 보이도록 키운다.
+    /// 그 글꼴을 실제로 쓸 때만 곱한다(받기 전 시스템 글꼴로 그릴 때는 1). 나머지 글꼴은 주아와 10% 안쪽이라 1.
+    /// 웹 data/prefs.ts FONT_SIZE_SCALE, styles/themes.css --font-scale과 같은 값.
+    var sizeScale: CGFloat {
+        switch self {
+        case .gaegu: return 1.2
+        case .gamjaFlower: return 1.25
+        case .nanumPen: return 1.3
+        case .hiMelody: return 1.25
+        default: return 1
+        }
+    }
+
     /// 글꼴이 없을 때 대신 쓰는 시스템 글꼴 모양
     var systemDesign: Font.Design {
         switch self {

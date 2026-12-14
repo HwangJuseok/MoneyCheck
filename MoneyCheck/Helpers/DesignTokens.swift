@@ -365,7 +365,7 @@ public enum MCTextRole: CaseIterable {
         }
         var font: Font
         if let family = style.registeredFamily {
-            font = .custom(family, size: baseSize, relativeTo: textStyle).weight(weight)
+            font = .custom(family, size: baseSize * style.sizeScale, relativeTo: textStyle).weight(weight)
         } else {
             font = .system(textStyle, design: style.systemDesign, weight: weight)
         }
@@ -414,7 +414,8 @@ public enum MCNumberFont {
             return Font.custom(postScriptName, size: baseSize, relativeTo: role.textStyle)
         }
         if let family = style.registeredFamily {
-            return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(resolvedWeight).monospacedDigit()
+            return Font.custom(family, size: baseSize * style.sizeScale, relativeTo: role.textStyle)
+                .weight(resolvedWeight).monospacedDigit()
         }
         if size == nil {
             return Font.system(role.textStyle, design: style.systemDesign, weight: resolvedWeight).monospacedDigit()
@@ -439,7 +440,7 @@ public enum MCNumberFont {
             return Font.custom(postScriptName, size: baseSize, relativeTo: role.textStyle)
         }
         if let family = style.registeredFamily {
-            return Font.custom(family, size: baseSize, relativeTo: role.textStyle).weight(.semibold)
+            return Font.custom(family, size: baseSize * style.sizeScale, relativeTo: role.textStyle).weight(.semibold)
         }
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
         let scaled = UIFontMetrics(forTextStyle: role.uiTextStyle).scaledValue(for: baseSize, compatibleWith: traits)

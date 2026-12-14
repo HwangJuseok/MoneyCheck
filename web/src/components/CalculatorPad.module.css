@@ -75,7 +75,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--r-md);
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   background: var(--control);

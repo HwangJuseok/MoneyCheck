@@ -11,7 +11,9 @@ import {
   DEFAULT_FONT_STYLE,
   DEFAULT_PREFS,
   fontDisplayName,
+  fontSizeScale,
   fontStyleFromBackup,
+  FONT_SIZE_SCALE,
   FONT_STYLES,
   HANDMADE_FONT_STYLES,
   LEGACY_FONT_KEYS,
@@ -329,5 +331,60 @@ describe('number runs (iOS MCNumberedText.runs, includeUnits)', () => {
     const text = '2026년 12월 12일 토요일 · 1억원 · 50% · 10:30'
     expect(numberRuns(text).map((r) => r.text).join('')).toBe(text)
     expect(NUMERAL_UNITS).toBe('원년월일건만억')
+  })
+})
+
+describe('글꼴 size compensation (--font-scale, iOS AppFontStyle.sizeScale)', () => {
+  const css = read('src/styles/themes.css')
+
+  it('enlarges only the four handwriting fonts, by at most 1.3; every other 글꼴 stays at 1', () => {
+    expect(FONT_SIZE_SCALE).toEqual({ gaegu: 1.2, gamjaflower: 1.25, nanumpen: 1.3, himelody: 1.25 })
+    for (const style of FONT_STYLES) {
+      const scale = fontSizeScale(style)
+      expect(scale, style).toBeGreaterThanOrEqual(1)
+      expect(scale, style).toBeLessThanOrEqual(1.3)
+    }
+    expect(fontSizeScale('jua')).toBe(1)
+    expect(fontSizeScale('ttunggle')).toBe(1)
+    expect(fontSizeScale('system')).toBe(1)
+  })
+
+  it('sets --font-scale in each [data-font] block of styles/themes.css exactly when the scale is not 1', () => {
+    for (const style of FONT_STYLES) {
+      const selector = style === 'system' ? null : `[data-font='${style}'] {`
+      if (!selector) continue
+      const at = css.indexOf(selector)
+      expect(at, style).toBeGreaterThanOrEqual(0)
+      const block = css.slice(at, css.indexOf('}', at))
+      const match = block.match(/--font-scale: ([\d.]+);/)
+      if (fontSizeScale(style) === 1) expect(match, style).toBeNull()
+      else expect(Number(match?.[1]), style).toBe(fontSizeScale(style))
+    }
+  })
+
+  it('multiplies every type token by --font-scale, recomputed on [data-font] previews', () => {
+    const at = css.indexOf(':root,\n[data-font] {\n  --font-scale: 1;')
+    expect(at).toBeGreaterThanOrEqual(0)
+    const block = css.slice(at, css.indexOf('}', at))
+    const tokens = [...block.matchAll(/--fs-[\w-]+: ([^;]+);/g)].map((m) => m[1])
+    expect(tokens).toHaveLength(8)
+    for (const value of tokens) expect(value).toMatch(/^calc\([\d.]+px \* var\(--font-scale\)\)$/)
+  })
+
+  it('writes no fixed px font-size in the component styles (tokens, em, or calc(… * var(--font-scale)))', () => {
+    const files = (readdirSync(new URL('src/', root), { recursive: true }) as string[]).filter((f) => f.endsWith('.css'))
+    expect(files.length).toBeGreaterThan(10)
+    for (const file of files) {
+      for (const [, value] of read(`src/${file}`).matchAll(/font-size: ([^;]+);/g)) {
+        expect(value, `${file}: font-size: ${value}`).toMatch(/^(var\(--fs-[\w-]+\)|[\d.]+em|calc\(.+ \* var\(--font-scale\)\))$/)
+      }
+    }
+  })
+
+  it('matches iOS AppFontStyle.sizeScale', () => {
+    const swift = readFileSync(new URL('../MoneyCheck/Helpers/AppAppearance.swift', root), 'utf8')
+    const body = swift.slice(swift.indexOf('var sizeScale: CGFloat {'), swift.indexOf('default: return 1', swift.indexOf('var sizeScale')))
+    const ios = Object.fromEntries([...body.matchAll(/case \.(\w+): return ([\d.]+)/g)].map((m) => [m[1], Number(m[2])]))
+    expect(ios).toEqual({ gaegu: 1.2, gamjaFlower: 1.25, nanumPen: 1.3, hiMelody: 1.25 })
   })
 })
