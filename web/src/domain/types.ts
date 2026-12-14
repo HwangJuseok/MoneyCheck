@@ -104,6 +104,11 @@ export interface HouseholdSetting {
 
 /** household_settings key of the budget period basis. */
 export const BUDGET_PERIOD_BASIS_KEY = 'budget_period_basis'
+/**
+ * household_settings key of the "그룹 없는 지출" budget (sources without a group and 미지정), a whole-won
+ * number as text. Missing / invalid = 0. Only used while the household has groups (GROUPS_PLAN §4).
+ */
+export const UNGROUPED_BUDGET_KEY = 'ungrouped_budget'
 export const BUDGET_PERIOD_BASES = ['salary', 'calendar'] as const
 /** 'salary' = salary-day period (default), 'calendar' = 1st to last day of the month. */
 export type BudgetPeriodBasis = (typeof BUDGET_PERIOD_BASES)[number]

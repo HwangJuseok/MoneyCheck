@@ -12,11 +12,15 @@ import {
   tabEffectiveHiddenKeys,
   tabSources,
   toggleAllInTab,
+  totalGroupBudgetFor,
+  ungroupedBudget,
 } from './groups'
 import { makeGroup, makeGroupBudget, makeSource, makeTx } from './testUtils'
+import { makeDate } from './dates'
 import {
   allChipsHidden,
   applyScope,
+  budgetStatus,
   defaultPaymentSourceId,
   effectiveHiddenKeys,
   filterChipKeys,
@@ -208,5 +212,75 @@ describe('group budgets and basis', () => {
     expect(budgetPeriodBasis([setting('weird')])).toBe('salary')
     expect(budgetPeriodBasis([setting('calendar', true)])).toBe('salary')
     expect(budgetPeriodBasis([{ key: 'other', value: 'calendar', deleted: false, clientUpdatedMs: 1 }])).toBe('salary')
+  })
+})
+
+describe('전체 tab budget = sum of group budgets + 그룹 없는 지출', () => {
+  const ungrouped = (value: string, deleted = false): HouseholdSetting => ({ key: 'ungrouped_budget', value, deleted, clientUpdatedMs: 1 })
+  const g1 = makeGroup(G1, { defaultBudget: 500_000 })
+  const g2 = makeGroup(G2, { defaultBudget: 1_000_000 })
+
+  it('no live groups → null (the month config budget is used)', () => {
+    expect(totalGroupBudgetFor('2026-12', [], [], [ungrouped('50000')])).toBeNull()
+    expect(totalGroupBudgetFor('2026-12', [makeGroup(GD, { defaultBudget: 9, deleted: true })], [], [])).toBeNull()
+  })
+
+  it('groups with defaults; deleted groups not counted', () => {
+    const deleted = makeGroup(GD, { defaultBudget: 700_000, deleted: true })
+    expect(totalGroupBudgetFor('2026-12', [g1, g2, deleted], [], [])).toBe(1_500_000)
+  })
+
+  it('a month override replaces that group default only in that month', () => {
+    const budgets = [makeGroupBudget(G1, '2026-12', 300_000), makeGroupBudget(G2, '2026-11', null)]
+    expect(totalGroupBudgetFor('2026-12', [g1, g2], budgets, [])).toBe(1_300_000)
+    expect(totalGroupBudgetFor('2026-11', [g1, g2], budgets, [])).toBe(1_500_000)
+  })
+
+  it('adds the 그룹 없는 지출 budget (missing / invalid / deleted = 0)', () => {
+    expect(totalGroupBudgetFor('2026-12', [g1, g2], [], [ungrouped('200000')])).toBe(1_700_000)
+    expect(ungroupedBudget([])).toBe(0)
+    expect(ungroupedBudget([ungrouped('200000')])).toBe(200_000)
+    expect(ungroupedBudget([ungrouped('')])).toBe(0)
+    expect(ungroupedBudget([ungrouped('abc')])).toBe(0)
+    expect(ungroupedBudget([ungrouped('-5')])).toBe(0)
+    expect(ungroupedBudget([ungrouped('200000', true)])).toBe(0)
+  })
+
+  it('all zero → 0 (예산이 설정되지 않았어요)', () => {
+    const zero = [makeGroup(G1), makeGroup(G2)]
+    expect(totalGroupBudgetFor('2026-12', zero, [], [ungrouped('0')])).toBe(0)
+    const s = budgetStatus(makeDate(2026, 12, 10), [], [makeTx({ occurredOn: '2026-12-05', amount: 10_000 })], {
+      basis: 'calendar',
+      budget: totalGroupBudgetFor('2026-12', zero, [], []) ?? undefined,
+    })
+    expect(s).toMatchObject({ budget: 0, spent: 10_000, progress: 0 })
+  })
+
+  it("user example: 500k + 1,000k budgets, 300k + 800k spent → 1,500k budget, 1,100k used, not over", () => {
+    const sources = [makeSource(A, { groupId: G1 }), makeSource(B, { groupId: G2 })]
+    const txs = [
+      makeTx({ occurredOn: '2026-12-03', amount: 300_000, paymentSourceId: A }),
+      makeTx({ occurredOn: '2026-12-04', amount: 800_000, paymentSourceId: B }),
+    ]
+    // The old separate total of 1,000,000 stays in monthly_configs but is not used while groups exist.
+    const configs = [{ yearMonth: '2026-12', budget: 1_000_000, salaryDay: 1, deleted: false, clientUpdatedMs: 1 }]
+    const scoped = applyTabScope(txs, new Set(), sources, [g1, g2], ALL_GROUP_KEY)
+    const all = budgetStatus(makeDate(2026, 12, 10), configs, scoped, {
+      basis: 'calendar',
+      budget: totalGroupBudgetFor('2026-12', [g1, g2], [], []) ?? undefined,
+    })
+    expect(all).toMatchObject({ budget: 1_500_000, spent: 1_100_000, remaining: 400_000 })
+    expect(all.progress).toBeLessThan(1)
+    // Group tabs keep their own budgets.
+    const tab1 = budgetStatus(makeDate(2026, 12, 10), configs, applyTabScope(txs, new Set(), sources, [g1, g2], G1), {
+      basis: 'calendar',
+      budget: groupBudgetFor(G1, '2026-12', [g1, g2], []),
+    })
+    expect(tab1).toMatchObject({ budget: 500_000, spent: 300_000, remaining: 200_000 })
+    const tab2 = budgetStatus(makeDate(2026, 12, 10), configs, applyTabScope(txs, new Set(), sources, [g1, g2], G2), {
+      basis: 'calendar',
+      budget: groupBudgetFor(G2, '2026-12', [g1, g2], []),
+    })
+    expect(tab2).toMatchObject({ budget: 1_000_000, spent: 800_000, remaining: 200_000 })
   })
 })

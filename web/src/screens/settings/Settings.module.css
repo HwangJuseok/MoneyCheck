@@ -1712,3 +1712,70 @@ button.row.muted:disabled {
   flex-direction: column;
   gap: var(--sp-3);
 }
+
+/* ----- 예산 관리: group budget items and the 전체 예산 line ----- */
+
+.budgetItemHead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+}
+
+.budgetItemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.budgetItemAmount {
+  flex-shrink: 0;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.budgetInputLabel {
+  min-width: 84px;
+  color: var(--text-secondary);
+}
+
+.budgetOverrideButton {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.budgetOverrideButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.budgetTotal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--rule);
+}
+
+.budgetTotalAmount {
+  flex-shrink: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.groupBudgetItem + .groupBudgetItem {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--rule);
+}

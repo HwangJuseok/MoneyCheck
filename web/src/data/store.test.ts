@@ -697,6 +697,22 @@ describe('groups (GROUPS_PLAN)', () => {
     expect(store.getState().householdSettings).toEqual([expect.objectContaining({ value: 'salary' })])
   })
 
+  it('그룹 없는 지출 budget (household_settings ungrouped_budget) and group edits that keep the default budget', async () => {
+    const { store, repo } = setup({ seed: seed() })
+    await store.getState().enterDemo(household)
+    expect(await store.getState().setUngroupedBudget(200_000.4)).toBe(true)
+    expect(repo.tables.household_settings.rows.get('ungrouped_budget')?.item.value).toBe('200000')
+    await store.getState().setUngroupedBudget(-5)
+    expect(store.getState().householdSettings).toEqual([expect.objectContaining({ key: 'ungrouped_budget', value: '0' })])
+    expect((await repo.pullChanges(null))?.householdSettings).toEqual([expect.objectContaining({ key: 'ungrouped_budget', value: '0' })])
+
+    // 그룹 수정 (name / color only) keeps default_budget.
+    expect(await store.getState().updatePaymentGroup(G1, { name: '주석2', colorHex: '#2E86DE' })).toBe(true)
+    expect(repo.tables.payment_groups.rows.get(G1)?.item).toMatchObject({ name: '주석2', defaultBudget: 500_000 })
+    expect(await store.getState().updatePaymentGroup(G1, { defaultBudget: 450_000 })).toBe(true)
+    expect(repo.tables.payment_groups.rows.get(G1)?.item).toMatchObject({ name: '주석2', defaultBudget: 450_000 })
+  })
+
   it('caches the new lists (v2) and ignores a v1 cache', async () => {
     const { store, storage } = setup({ seed: seed() })
     await store.getState().enterDemo(household)

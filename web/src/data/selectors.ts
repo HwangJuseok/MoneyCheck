@@ -8,11 +8,14 @@ import {
   displayOrderedSources,
   effectiveGroupKey,
   hasUnassignedTransactions,
+  monthlyBudgetInfo,
   resolveCategory,
   sortedGroups,
   tabChipKeys,
   tabEffectiveHiddenKeys,
   tabSources,
+  totalGroupBudgetFor,
+  yearMonth,
   type BudgetPeriodBasis,
   type PaymentGroup,
   type PaymentSource,
@@ -51,6 +54,22 @@ export function useTabSources(): PaymentSource[] {
 export function useBudgetBasis(): BudgetPeriodBasis {
   const settings = useApp((s) => s.householdSettings)
   return useMemo(() => budgetPeriodBasis(settings), [settings])
+}
+
+/**
+ * Budget of the "전체" tab for the month on screen: the sum of the group budgets + "그룹 없는 지출" when the
+ * household has groups, else the month config's budget (default 1,000,000). 0 = not set.
+ */
+export function useMonthTotalBudget(): number {
+  const currentDate = useApp((s) => s.currentDate)
+  const configs = useApp((s) => s.monthlyConfigs)
+  const groups = useApp((s) => s.paymentGroups)
+  const groupBudgets = useApp((s) => s.groupBudgets)
+  const settings = useApp((s) => s.householdSettings)
+  return useMemo(
+    () => totalGroupBudgetFor(yearMonth(currentDate), groups, groupBudgets, settings) ?? monthlyBudgetInfo(currentDate, configs).budget,
+    [currentDate, configs, groups, groupBudgets, settings],
+  )
 }
 
 /**

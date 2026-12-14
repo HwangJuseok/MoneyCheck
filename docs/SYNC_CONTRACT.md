@@ -38,6 +38,7 @@ iOS 앱(`MoneyCheck/`), 웹 앱(`web/`), Supabase(`supabase/`) 작업자는 모�
 | 탭 상태 | 기기별 `mc.selectedGroupKey`(iOS UserDefaults, 웹 localStorage). 값은 `"all"` 또는 소문자 그룹 uuid. 없는(삭제된) 그룹이면 `"all"`. 로그아웃·가계부 나가기 때 지운다. 탭 줄은 살아 있는 그룹이 1개 이상일 때만 표시(그룹을 안 쓰면 지금 화면과 같음). |
 | 그룹 예산 | `payment_groups.default_budget`(0 = 미설정) + 달별 지정 `group_budgets.budget`(null = 그 달 지정 없음). 그 달 예산 = 달별 지정 ?? 기본. 달별 지정 해제는 행을 지우지 않고 `budget = null`(서버가 삭제 행을 되살리지 않으므로 group_budgets 행은 지우지 않는다). |
 | 예산 기간 기준 | 가계부 공유 설정 `household_settings` key `budget_period_basis`, 값 `salary`(기본, 행이 없을 때도) / `calendar`. 전체 예산·그룹 예산에 공통 적용. |
+| 그룹 없는 지출 예산 (2026-12-14) | 가계부 공유 설정 `household_settings` key `ungrouped_budget`, 값은 원 단위 정수 문자열(예 `"200000"`). 없거나 숫자가 아니거나 0 이하면 0. 그룹이 있을 때만 전체 예산 합에 더한다. |
 | 배포 순서 | `0002_groups.sql` 마이그레이션을 먼저 실행한 뒤 웹·iOS 새 버전을 배포한다(새 클라이언트는 payment_sources upsert에 `group_id` 열을 항상 보낸다. 옛 클라이언트는 보내지 않으므로 기존 `group_id`가 유지된다). |
 | 결제수단 기본값 | 자동 생성 안 함. 관리 화면에 "신용카드 / 체크카드 / 현금" 빠른 추가 버튼(그 밖의 이름은 + 버튼으로 직접 추가). |
 | 웹 로그인 | 필수. iOS는 로그인 없이도 로컬로 동작(지금과 동일). |
@@ -90,7 +91,7 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
 **JSON 필드명**: 서버/REST/pull_changes 응답은 위 snake_case 열 이름 그대로.
 
 **동기화 대상 / 기기 로컬**
-- 동기화: 내역, 사용자 카테고리, 결제수단(분류, 그룹 소속 포함), 월별 예산·월급날, 저축 계좌, 그룹, 그룹 월 예산, 가계부 공통 설정(예산 기간 기준).
+- 동기화: 내역, 사용자 카테고리, 결제수단(분류, 그룹 소속 포함), 월별 예산·월급날, 저축 계좌, 그룹, 그룹 월 예산, 가계부 공통 설정(예산 기간 기준, 그룹 없는 지출 예산).
 - 기기 로컬: 테마, 글꼴, 알림, 달력 시작 요일, 연간 합계 표시, 결제수단 필터, 선택한 그룹 탭(`mc.selectedGroupKey`), 사진.
 
 ## 4. 공통 규칙 (iOS·웹 동일 구현)
@@ -108,7 +109,7 @@ new.updated_at := now(); new.updated_by := auth.uid(); return new;
   - 칩 토글: H에서 그 키만 넣고 뺀다(다른 탭 키 보존). "전체" 칩: H ∩ tabKeys가 비었으면 H ∪ tabKeys, 아니면 H − tabKeys. 활성 표시는 H ∩ tabKeys가 비었을 때.
   - 그룹 탭의 칩 바에는 그 그룹 분류만, "미지정" 칩은 전체 탭에서만.
   - 빈 문구: 그룹 탭에 분류 0개면 "이 그룹에 분류가 없어요", tabKeys가 모두 숨김이면 "선택한 분류가 없어요".
-- **예산**: 기간은 예산 기간 기준이 `salary`면 기존 규칙(월급날 기준), `calendar`면 대상 날짜 달의 1일~말일. 예산액은 전체 탭이면 monthly_configs.budget(없으면 1,000,000), 그룹 탭이면 그 그룹의 그 달 예산(달별 지정 ?? 기본, 0 = 미설정). 사용액은 화면 범위 내역 중 기간 안의 지출·고정 지출 합.
+- **예산**: 기간은 예산 기간 기준이 `salary`면 기존 규칙(월급날 기준), `calendar`면 대상 날짜 달의 1일~말일. 예산액은 그룹 탭이면 그 그룹의 그 달 예산(달별 지정 ?? 기본, 0 = 미설정). 전체 탭이면 살아 있는 그룹이 있을 때 그 달 그룹별 예산 합 + `ungrouped_budget`, 그룹이 없을 때 monthly_configs.budget(없으면 1,000,000). 사용액은 화면 범위 내역 중 기간 안의 지출·고정 지출 합.
 - **반복 생성 (`planRecurring`)**
   - 템플릿 = `isRecurring && !isAppliedRecurring && !deleted`. 시리즈 id = `recurring_series_id ?? 템플릿 id`(없으면 템플릿에 기록).
   - 앵커 일자 = 시리즈 첫 내역의 일(day). 시리즈 첫 내역 = 같은 시리즈 id를 가진 내역 중 가장 이른 날짜(없으면 템플릿). 이렇게 하면 31일 → 28일 → 다시 31일로 복귀.

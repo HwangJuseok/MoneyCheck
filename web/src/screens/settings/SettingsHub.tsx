@@ -12,15 +12,16 @@ import {
   Smartphone,
   Type,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { won } from '../../domain'
 import { useApp } from '../../data/appStore'
+import { useMonthTotalBudget } from '../../data/selectors'
 import { paymentsEnabled } from '../../data/payments'
 import { homeLayoutSummary } from '../../data/homeLayout'
 import { fontDisplayName, homeVisibility, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
-import { SettingsBudgetCard } from './SettingsBudgetCard'
 import { SettingsExportGroup } from './SettingsExportGroup'
 import { SettingsHeaderColorCard } from './SettingsHeaderColorCard'
 import { SettingsPlanRow } from './SettingsPlanPage'
@@ -53,6 +54,8 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
   const recurringCount = useApp((s) => s.transactions.filter((t) => t.isRecurring && !t.isAppliedRecurring && !t.deleted).length)
   const savingsTotal = useApp((s) => s.savingsAccounts.reduce((sum, a) => (a.deleted ? sum : sum + a.amount), 0))
   const householdName = useApp((s) => s.household?.name ?? '')
+  const month = useApp((s) => s.currentDate.getMonth() + 1)
+  const totalBudget = useMonthTotalBudget()
 
   return (
     <>
@@ -111,7 +114,15 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
         <SettingsRow icon={Banknote} title="저축 관리" value={won(savingsTotal)} onClick={() => onOpen('savings')} />
       </SettingsGroup>
 
-      <SettingsBudgetCard />
+      {/* 예산 기간 기준·월급날·월 예산 (그룹이 있으면 그룹별 예산과 그 합) */}
+      <SettingsGroup title="예산">
+        <SettingsRow
+          icon={Wallet}
+          title="예산 관리"
+          value={totalBudget > 0 ? `${month}월 ${won(totalBudget)}` : `${month}월 예산 없음`}
+          onClick={() => onOpen('budget')}
+        />
+      </SettingsGroup>
 
       <SettingsGroup title="계정">
         <SettingsRow icon={Users} title="계정 및 가족 공유" value={householdName} onClick={() => onOpen('account')} />

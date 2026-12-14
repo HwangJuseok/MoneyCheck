@@ -11,7 +11,7 @@ import {
   sortedPaymentSources,
 } from './totals'
 import type { BudgetPeriodBasis, GroupBudget, HouseholdSetting, PaymentGroup, PaymentSource, Transaction } from './types'
-import { BUDGET_PERIOD_BASIS_KEY } from './types'
+import { BUDGET_PERIOD_BASIS_KEY, UNGROUPED_BUDGET_KEY } from './types'
 
 /** Tab key of the "전체" tab (other tabs use the lowercase group uuid). */
 export const ALL_GROUP_KEY = 'all'
@@ -174,4 +174,30 @@ export function groupBudgetFor(
 export function budgetPeriodBasis(settings: readonly HouseholdSetting[]): BudgetPeriodBasis {
   const setting = settings.find((s) => !s.deleted && s.key === BUDGET_PERIOD_BASIS_KEY)
   return setting?.value === 'calendar' ? 'calendar' : 'salary'
+}
+
+/** "그룹 없는 지출" budget (household_settings 'ungrouped_budget'): a finite number >= 0, else 0. */
+export function ungroupedBudget(settings: readonly HouseholdSetting[]): number {
+  const setting = settings.find((s) => !s.deleted && s.key === UNGROUPED_BUDGET_KEY)
+  const text = setting?.value.trim() ?? ''
+  const value = text === '' ? 0 : Number(text)
+  return Number.isFinite(value) && value > 0 ? value : 0
+}
+
+/**
+ * Budget of the "전체" tab for 'yyyy-MM' while the household has live groups: the sum of every live group's
+ * budget of that month (groupBudgetFor) + the "그룹 없는 지출" budget. null without live groups (the tab then
+ * uses the month config's budget, as before). 0 = not set.
+ */
+export function totalGroupBudgetFor(
+  yearMonth: string,
+  groups: readonly PaymentGroup[],
+  groupBudgets: readonly GroupBudget[],
+  settings: readonly HouseholdSetting[],
+): number | null {
+  const live = groups.filter((g) => !g.deleted)
+  if (live.length === 0) return null
+  let total = ungroupedBudget(settings)
+  for (const group of live) total += groupBudgetFor(group.id, yearMonth, groups, groupBudgets)
+  return total
 }

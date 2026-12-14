@@ -43,11 +43,6 @@ struct SettingsHubView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var notificationsEnabled = true
     @State private var notificationTime = Date()
-    @State private var budgetAmount = 0.0
-    @State private var salaryDayDate = Date()
-    @State private var showingBudgetSaved = false
-    /// 그룹별 보고 있는 달 예산 입력값 (쉼표 표시 문자열, 빈칸 = 지정 없음 → 기본 월 예산 사용)
-    @State private var groupBudgetTexts: [UUID: String] = [:]
     /// 첫 화면 구성 (기기 설정) 행 값 표시용
     var homePrefs = HomeLayoutPrefs()
 
@@ -77,10 +72,6 @@ struct SettingsHubView: View {
         .onAppear {
             notificationsEnabled = viewModel.userSettings?.notificationsEnabled ?? true
             notificationTime = viewModel.userSettings?.notificationTime ?? Date()
-            let config = viewModel.getMonthlyConfig(for: viewModel.currentDate)
-            budgetAmount = config.budget
-            salaryDayDate = config.salaryDay
-            loadGroupBudgetTexts()
             updateNotificationSchedule()
         }
         .onChange(of: notificationsEnabled) { _, value in
@@ -93,7 +84,6 @@ struct SettingsHubView: View {
             viewModel.saveUserSettings()
             updateNotificationSchedule()
         }
-        .alert("설정 저장 완료", isPresented: $showingBudgetSaved) { Button("확인", role: .cancel) {} }
     }
 
     @ViewBuilder
@@ -133,167 +123,25 @@ struct SettingsHubView: View {
         }
     }
 
+    /// 예산: 예산 기간 기준·월급날·월 예산(그룹이 있으면 그룹별 예산과 그 합)은 '예산 관리' 화면에서 정한다.
     @ViewBuilder
     private var budgetSection: some View {
         VStack(alignment: .leading, spacing: MCSpace.xs) {
-            settingsSectionTitle("\(viewModel.currentDate.month)월 재정 목표")
-            VStack(spacing: MCSpace.sm) {
-                HStack {
-                    Text("목표 예산")
-                        .mcFont(.body)
-                        .foregroundStyle(SettingsTheme.text)
-                    Spacer()
-                    TextField("금액", value: $budgetAmount, format: .number)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.trailing)
-                        .monospacedDigit()
-                        .mcFont(.body)
-                        .foregroundStyle(SettingsTheme.text)
-                        .frame(width: 120)
-                    Text("원")
-                        .mcFont(.body)
-                        .foregroundStyle(SettingsTheme.secondary)
+            settingsSectionTitle("예산")
+            SettingsGroupStack {
+                NavigationLink { BudgetManagementView(viewModel: viewModel) } label: {
+                    SettingsRow(title: "예산 관리", icon: "wonsign.circle.fill", value: budgetSummary)
                 }
-                .frame(minHeight: MCSpace.minTap)
-                DatePicker("기준 월급날", selection: $salaryDayDate, displayedComponents: .date)
-                    .environment(\.locale, Locale(identifier: "ko_KR"))
-                    .mcFont(.body)
-                    .foregroundStyle(SettingsTheme.text)
-                    .disabled(viewModel.budgetPeriodBasis == .calendar)
-                budgetBasisPicker
-                if !viewModel.paymentGroups.isEmpty {
-                    groupBudgetRows
-                }
-                Button {
-                    viewModel.updateMonthlyConfig(yearMonth: viewModel.currentDate.yearMonthString, budget: budgetAmount, salaryDay: salaryDayDate)
-                    saveGroupBudgets()
-                    showingBudgetSaved = true
-                } label: {
-                    Text("설정 저장")
-                        .mcFont(.bodyStrong)
-                        .foregroundStyle(SettingsTheme.accent)
-                        .frame(maxWidth: .infinity, minHeight: MCSpace.minTap)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(MCSpace.md)
-            .mcCard()
-        }
-    }
-
-    /// 예산 기간 기준 (가계부 공유 설정, 고르면 바로 저장)
-    private var budgetBasisBinding: Binding<BudgetPeriodBasis> {
-        Binding(
-            get: { viewModel.budgetPeriodBasis },
-            set: { newValue in viewModel.setBudgetPeriodBasis(newValue) }
-        )
-    }
-
-    private var budgetBasisPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("예산 기간 기준")
-                .mcFont(.body)
-                .foregroundStyle(SettingsTheme.text)
-            MCSegmentedPicker("예산 기간 기준", selection: budgetBasisBinding) { $0.label }
-            Text("가족 모두에게 적용돼요")
-                .mcFont(.caption)
-                .foregroundStyle(SettingsTheme.secondary)
-        }
-        .padding(.top, 4)
-    }
-
-    /// 그룹별 보고 있는 달 예산. 빈칸이면 그룹 기본 월 예산을 씁니다. ("설정 저장"으로 저장)
-    private var groupBudgetRows: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("그룹 예산")
-                .mcFont(.body)
-                .foregroundStyle(SettingsTheme.text)
-                .padding(.top, MCSpace.xxs)
-            ForEach(viewModel.paymentGroups) { group in
-                groupBudgetRow(group)
-            }
-            Text("빈칸이면 그룹의 기본 월 예산을 써요")
-                .mcFont(.caption)
-                .foregroundStyle(SettingsTheme.secondary)
-        }
-    }
-
-    private func groupBudgetRow(_ group: PaymentGroup) -> some View {
-        let groupID = group.id
-        let hasOverride = !(groupBudgetTexts[groupID] ?? "").isEmpty
-        return HStack(spacing: 8) {
-            Circle()
-                .fill(group.color)
-                .frame(width: 10, height: 10)
-            Text(group.name)
-                .mcFont(.body)
-                .foregroundStyle(SettingsTheme.text)
-                .lineLimit(1)
-            Spacer()
-            TextField(defaultBudgetPlaceholder(group), text: groupBudgetBinding(groupID))
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .mcFont(.body)
-                .foregroundStyle(SettingsTheme.text)
-                .frame(width: 110)
-            Text("원")
-                .mcFont(.body)
-                .foregroundStyle(SettingsTheme.secondary)
-            if hasOverride {
-                Button("기본값 사용") {
-                    useDefaultGroupBudget(groupID)
-                }
-                .mcFont(.label)
-                .foregroundStyle(SettingsTheme.accent)
-                .buttonStyle(.plain)
-                .frame(minHeight: MCSpace.minTap)
-                .contentShape(Rectangle())
             }
         }
     }
 
-    private func defaultBudgetPlaceholder(_ group: PaymentGroup) -> String {
-        group.defaultBudget > 0 ? Int(group.defaultBudget).formatted() : "미설정"
-    }
-
-    private func groupBudgetBinding(_ groupID: UUID) -> Binding<String> {
-        Binding(
-            get: { groupBudgetTexts[groupID] ?? "" },
-            set: { newValue in
-                let digits = newValue.filter(\.isNumber)
-                groupBudgetTexts[groupID] = Int(digits).map { $0.formatted() } ?? ""
-            }
-        )
-    }
-
-    /// 보고 있는 달의 그룹별 지정 예산을 입력칸에 채웁니다 (지정이 없으면 빈칸).
-    private func loadGroupBudgetTexts() {
-        let yearMonth = viewModel.currentDate.yearMonthString
-        var texts: [UUID: String] = [:]
-        for group in viewModel.paymentGroups {
-            if let value = viewModel.groupBudgetOverride(groupID: group.id, yearMonth: yearMonth) {
-                texts[group.id] = Int(value).formatted()
-            }
-        }
-        groupBudgetTexts = texts
-    }
-
-    /// 입력칸 값을 그 달 그룹 예산으로 저장합니다. 빈칸이면 지정 해제(기본 월 예산 사용).
-    private func saveGroupBudgets() {
-        let yearMonth = viewModel.currentDate.yearMonthString
-        for group in viewModel.paymentGroups where !group.isDeleted && group.modelContext != nil {
-            let digits = (groupBudgetTexts[group.id] ?? "").filter(\.isNumber)
-            let budget: Double? = digits.isEmpty ? nil : Double(digits)
-            viewModel.setGroupBudget(groupID: group.id, yearMonth: yearMonth, budget: budget)
-        }
-    }
-
-    /// "기본값 사용": 그 달 지정을 바로 해제합니다 (행은 지우지 않고 budget = nil).
-    private func useDefaultGroupBudget(_ groupID: UUID) {
-        groupBudgetTexts[groupID] = nil
-        viewModel.setGroupBudget(groupID: groupID, yearMonth: viewModel.currentDate.yearMonthString, budget: nil)
+    /// "12월 1,500,000원" / "12월 예산 없음": 보고 있는 달의 [전체] 예산 (읽기 전용)
+    private var budgetSummary: String {
+        let date = viewModel.currentDate
+        let total = viewModel.totalGroupBudget(yearMonth: date.yearMonthString)
+            ?? viewModel.existingMonthlyConfig(for: date).budget
+        return total > 0 ? "\(date.month)월 \(Int(total).formatted())원" : "\(date.month)월 예산 없음"
     }
 
     @ViewBuilder

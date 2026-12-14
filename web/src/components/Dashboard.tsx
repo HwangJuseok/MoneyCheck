@@ -4,7 +4,7 @@ import { useApp } from '../data/appStore'
 import { normalizeVisibility, SUMMARY_FIGURE_LABELS, visibleFigures, type HomeVisibility, type SummaryFigure } from '../data/homeLayout'
 import { homeVisibility } from '../data/prefs'
 import styles from './Dashboard.module.css'
-import { openGroupSettings } from './groupSettings'
+import { openBudgetSettings } from './groupSettings'
 import { useMonthSummary } from './useMonthSummary'
 import { WonAmount } from './WonAmount'
 import { budgetOverText, budgetUsageText } from './uiText'
@@ -88,7 +88,7 @@ export function Dashboard({ visibility, detached }: DashboardProps = {}) {
             {unsetGroupBudget ? (
               <span className={styles.budgetCaption}>
                 예산이 설정되지 않았어요 ·{' '}
-                <button type="button" className={styles.captionLink} onClick={openGroupSettings}>
+                <button type="button" className={styles.captionLink} onClick={openBudgetSettings}>
                   설정
                 </button>
               </span>

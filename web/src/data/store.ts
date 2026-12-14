@@ -7,6 +7,7 @@ import {
   addMonths,
   ALL_GROUP_KEY,
   BUDGET_PERIOD_BASIS_KEY,
+  UNGROUPED_BUDGET_KEY,
   DEFAULT_BUDGET,
   DEFAULT_SALARY_DAY,
   effectiveGroupKey,
@@ -188,6 +189,8 @@ export interface AppActions {
   setGroupMonthBudget(groupId: string, yearMonth: string, budget: number | null): Promise<boolean>
   /** Household-wide budget period basis (household_settings 'budget_period_basis'). */
   setBudgetPeriodBasis(basis: BudgetPeriodBasis): Promise<boolean>
+  /** "그룹 없는 지출" budget (household_settings 'ungrouped_budget', whole won, 0 = not set). */
+  setUngroupedBudget(budget: number): Promise<boolean>
 
   // savings
   addSavingsAccount(input: SavingsInput): Promise<SavingsAccount | null>
@@ -954,6 +957,14 @@ export function createAppStore(deps: StoreDeps): StoreApi<AppStore> {
 
       async setBudgetPeriodBasis(basis) {
         const next: HouseholdSetting = { key: BUDGET_PERIOD_BASIS_KEY, value: basis, deleted: false, clientUpdatedMs: now() }
+        return commit('householdSettings', [next], repo.upsertHouseholdSettings)
+      },
+
+      async setUngroupedBudget(budget) {
+        const value = String(Number.isFinite(budget) ? Math.max(0, Math.round(budget)) : 0)
+        const current = get().householdSettings.find((s) => s.key === UNGROUPED_BUDGET_KEY)
+        if (current && !current.deleted && current.value === value) return true
+        const next: HouseholdSetting = { key: UNGROUPED_BUDGET_KEY, value, deleted: false, clientUpdatedMs: now() }
         return commit('householdSettings', [next], repo.upsertHouseholdSettings)
       },
 

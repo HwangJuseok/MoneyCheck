@@ -6,6 +6,7 @@ import { paymentsEnabled } from '../../data/payments'
 import type { SheetProps } from '../../sheets/types'
 import { SettingsAccountPage } from './SettingsAccountPage'
 import { SettingsCalendarPage, SettingsFontPage, SettingsThemePage } from './SettingsGeneralPages'
+import { SettingsBudgetPage } from './SettingsBudgetPage'
 import { SettingsCategoriesPage } from './SettingsCategoriesPage'
 import { SettingsChildrenPage } from './SettingsChildrenPage'
 import { SettingsGroupsPage } from './SettingsGroupsPage'
@@ -47,6 +48,7 @@ export function SettingsSheet({ sheet }: SheetProps<'settings'>) {
       {page === 'paymentSources' && <SettingsPaymentSourcesPage onBack={back} />}
       {page === 'recurring' && <SettingsRecurringPage onBack={back} />}
       {page === 'savings' && <SettingsSavingsPage onBack={back} />}
+      {page === 'budget' && <SettingsBudgetPage onBack={back} />}
       {page === 'account' && <SettingsAccountPage onBack={back} onOpenChildren={() => open('children')} />}
       {page === 'children' && <SettingsChildrenPage onBack={() => setPage('account')} />}
       {page === 'plan' && paymentsEnabled() && <SettingsPlanPage onBack={back} />}

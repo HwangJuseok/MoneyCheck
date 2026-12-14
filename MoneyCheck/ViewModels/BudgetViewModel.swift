@@ -221,6 +221,8 @@ public final class BudgetViewModel {
     public static let allGroupKey = "all"
     /// 가계부 공유 설정 키: 예산 기간 기준
     public static let budgetPeriodBasisSettingKey = "budget_period_basis"
+    /// 가계부 공유 설정 키: '그룹 없는 지출' 월 예산 (원 단위 정수 문자열, 없거나 잘못된 값 = 0)
+    public static let ungroupedBudgetSettingKey = "ungrouped_budget"
 
     // InMemory or Real database sync properties
     public var transactions: [Transaction] = []
@@ -816,6 +818,20 @@ public final class BudgetViewModel {
         return paymentGroup(id: groupID)?.defaultBudget ?? 0
     }
 
+    /// '그룹 없는 지출' 월 예산 (그룹이 없는 분류·미지정 내역용, 달별 지정 없음). 없거나 잘못된 값이면 0.
+    public var ungroupedBudget: Double {
+        let text = householdSettings.first(where: { $0.settingKey == Self.ungroupedBudgetSettingKey })?.settingValue
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        guard let value = Double(text), value.isFinite, value > 0 else { return 0 }
+        return value
+    }
+
+    /// 그룹이 있을 때 [전체] 탭 예산 = 그 달 그룹별 예산 합 + '그룹 없는 지출' 예산. 그룹이 없으면 nil(월별 설정 예산을 씀).
+    public func totalGroupBudget(yearMonth: String) -> Double? {
+        guard !paymentGroups.isEmpty else { return nil }
+        return paymentGroups.reduce(ungroupedBudget) { $0 + groupMonthBudget(groupID: $1.id, yearMonth: yearMonth) }
+    }
+
     /// 예산 기간 기준 (가계부 공유). 설정이 없거나 모르는 값이면 월급날 기준.
     public var budgetPeriodBasis: BudgetPeriodBasis {
         let value = householdSettings.first(where: { $0.settingKey == Self.budgetPeriodBasisSettingKey })?.settingValue
@@ -1035,12 +1051,24 @@ public final class BudgetViewModel {
         return group
     }
 
-    public func updatePaymentGroup(_ group: PaymentGroup, name: String, colorHex: String, defaultBudget: Double) {
+    /// 그룹 이름·색을 바꿉니다. defaultBudget이 nil이면 기본 월 예산은 그대로 둡니다(그룹 편집 화면은 예산을 바꾸지 않음).
+    public func updatePaymentGroup(_ group: PaymentGroup, name: String, colorHex: String, defaultBudget: Double? = nil) {
         group.name = name
         group.colorHex = colorHex
-        group.defaultBudget = Self.sanitizedBudget(defaultBudget)
+        if let defaultBudget {
+            group.defaultBudget = Self.sanitizedBudget(defaultBudget)
+        }
         group.markDirty()
         commitLocalChange("updating payment group")
+    }
+
+    /// 그룹의 기본 월 예산을 바꿉니다 (예산 관리). 같은 값이면 아무것도 하지 않습니다.
+    public func setGroupDefaultBudget(_ group: PaymentGroup, budget: Double) {
+        let value = Self.sanitizedBudget(budget)
+        guard group.defaultBudget != value else { return }
+        group.defaultBudget = value
+        group.markDirty()
+        commitLocalChange("updating group default budget")
     }
 
     /// 그룹을 지웁니다(묘비). 분류의 groupID와 그룹 달별 예산 행은 고치지 않으며 분류는 "그룹 없음"으로 해석됩니다.
@@ -1108,6 +1136,26 @@ public final class BudgetViewModel {
             guard changed else { return }
         }
         commitLocalChange("updating budget period basis")
+    }
+
+    /// '그룹 없는 지출' 월 예산을 바꿉니다 (가계부 공유 설정, 원 단위 정수 문자열로 저장).
+    public func setUngroupedBudget(_ budget: Double) {
+        let value = String(Int(Self.sanitizedBudget(budget).rounded()))
+        let matches = householdSettings.filter { $0.settingKey == Self.ungroupedBudgetSettingKey }
+        if matches.isEmpty {
+            let setting = HouseholdSetting(settingKey: Self.ungroupedBudgetSettingKey, settingValue: value)
+            setting.markDirty()
+            modelContext.insert(setting)
+        } else {
+            var changed = false
+            for setting in matches where setting.settingValue != value {
+                setting.settingValue = value
+                setting.markDirty()
+                changed = true
+            }
+            guard changed else { return }
+        }
+        commitLocalChange("updating ungrouped budget")
     }
 
     /// 예산 금액 정리: 음수·무한대·범위 밖이면 0(미설정)
@@ -2038,8 +2086,9 @@ public final class BudgetViewModel {
     /// 예산 사용 현황.
     /// - 기간: 예산 기간 기준(budgetPeriodBasis, 가계부 공유)이 월급날 기준이면 정산 주기(예: 8/25 ~ 9/24),
     ///   달력 한 달이면 대상 날짜 달의 1일 ~ 말일.
-    /// - 예산액: scope == .filtered이고 그룹 탭이면 그 그룹의 그 달 예산(달별 지정 ?? 기본, 0 = 미설정),
-    ///   그 밖에는 월별 설정 예산(없으면 1,000,000).
+    /// - 예산액: scope == .filtered이고 그룹 탭이면 그 그룹의 그 달 예산(달별 지정 ?? 기본, 0 = 미설정).
+    ///   그 밖에는 그룹이 있으면 그 달 그룹별 예산 합 + '그룹 없는 지출' 예산(totalGroupBudget),
+    ///   그룹이 없으면 월별 설정 예산(없으면 1,000,000).
     /// - 사용액: 범위(scope, 그룹 탭 포함) 내역 중 기간 안의 지출·고정 지출 합.
     /// 읽기 전용이므로 뷰의 body에서 호출해도 됩니다.
     public func budgetStatus(for date: Date, scope: TransactionScope = .all) -> BudgetStatus {
@@ -2052,9 +2101,10 @@ public final class BudgetViewModel {
             period = (start: date.startOfMonth.startOfDay, end: date.endOfMonth.endOfDay)
         }
 
-        var budget = info.budget
+        let yearMonth = date.yearMonthString
+        var budget = totalGroupBudget(yearMonth: yearMonth) ?? info.budget
         if scope == .filtered, let group = selectedPaymentGroup {
-            budget = groupMonthBudget(groupID: group.id, yearMonth: date.yearMonthString)
+            budget = groupMonthBudget(groupID: group.id, yearMonth: yearMonth)
         }
 
         let spent = scopedTransactions(scope).filter {

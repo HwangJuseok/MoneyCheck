@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// 그룹 관리 (추가 / 이름·색·기본 월 예산·소속 분류 변경 / 삭제 / 순서 변경). docs/GROUPS_PLAN.md §3·§4
+/// 그룹 관리 (추가 / 이름·색·소속 분류 변경 / 삭제 / 순서 변경). docs/GROUPS_PLAN.md §3·§4
+/// 그룹별 예산은 설정의 '예산 관리'(BudgetManagementView)에서 정합니다.
 /// 설정 화면에서는 NavigationLink로, 메인 화면에서는 NavigationStack으로 감싼 시트로 엽니다.
 struct PaymentGroupManagementView: View {
     @Environment(\.dismiss) private var dismiss
@@ -118,7 +119,7 @@ struct PaymentGroupManagementView: View {
                 viewModel.movePaymentGroups(fromOffsets: source, toOffset: destination)
             }
         } footer: {
-            Text("누르면 이름, 색, 예산, 소속 분류를 바꿀 수 있어요. '편집'에서 순서를 바꿀 수 있습니다.")
+            Text("누르면 이름, 색, 소속 분류를 바꿀 수 있어요. '편집'에서 순서를 바꿀 수 있습니다. 그룹별 예산은 설정의 예산 관리에서 정해요.")
         }
     }
 
@@ -197,7 +198,7 @@ struct PaymentGroupManagementView: View {
     }
 }
 
-/// 그룹 추가/수정 시트: 이름, 색, 기본 월 예산, 소속 분류(체크), 새 분류 추가, 삭제
+/// 그룹 추가/수정 시트: 이름, 색, 소속 분류(체크), 새 분류 추가, 삭제. 예산은 바꾸지 않습니다(예산 관리에서 정함).
 struct PaymentGroupEditorView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BudgetViewModel
@@ -208,8 +209,6 @@ struct PaymentGroupEditorView: View {
 
     @State private var name: String
     @State private var colorHex: String
-    /// 기본 월 예산 (쉼표 표시 문자열, 빈칸 = 0 = 미설정)
-    @State private var budgetText: String
     /// 이 그룹에 넣을 분류 id (저장할 때 반영)
     @State private var memberIDs: Set<UUID>
     @State private var newSourceName = ""
@@ -230,8 +229,6 @@ struct PaymentGroupEditorView: View {
         self.editingGroupID = liveGroup?.id
         _name = State(initialValue: liveGroup?.name ?? "")
         _colorHex = State(initialValue: liveGroup?.colorHex ?? ColorPalette.next(forCount: viewModel.paymentGroups.count))
-        let budget = liveGroup?.defaultBudget ?? 0
-        _budgetText = State(initialValue: budget > 0 ? Int(budget).formatted() : "")
         if let liveGroup {
             _memberIDs = State(initialValue: Set(viewModel.paymentSources(inGroup: liveGroup.id).map { $0.id }))
         } else {
@@ -247,10 +244,6 @@ struct PaymentGroupEditorView: View {
         newSourceName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var budgetValue: Double {
-        Double(budgetText.filter(\.isNumber)) ?? 0
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -259,7 +252,6 @@ struct PaymentGroupEditorView: View {
                     Section("색상") {
                         PaletteColorPicker(selectedHex: $colorHex)
                     }
-                    budgetSection
                     memberSection
                     if group != nil {
                         deleteSection
@@ -299,29 +291,6 @@ struct PaymentGroupEditorView: View {
                     .frame(width: 16, height: 16)
                 TextField("그룹 이름 (예: 데이트)", text: $name)
             }
-        }
-    }
-
-    private var budgetSection: some View {
-        Section {
-            HStack {
-                Text("기본 월 예산")
-                Spacer()
-                TextField("미설정", text: $budgetText)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .onChange(of: budgetText) { _, newValue in
-                        let digits = newValue.filter(\.isNumber)
-                        let formatted = Int(digits).map { $0.formatted() } ?? ""
-                        if formatted != newValue {
-                            budgetText = formatted
-                        }
-                    }
-                Text("원")
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        } footer: {
-            Text("비워 두면 예산을 쓰지 않아요. 달마다 다른 예산은 설정의 재정 목표에서 정할 수 있어요.")
         }
     }
 
@@ -449,10 +418,11 @@ struct PaymentGroupEditorView: View {
                 dismiss()
                 return
             }
-            viewModel.updatePaymentGroup(group, name: finalName, colorHex: colorHex, defaultBudget: budgetValue)
+            // 기본 월 예산은 그대로 둡니다 (예산 관리에서 정함).
+            viewModel.updatePaymentGroup(group, name: finalName, colorHex: colorHex)
             target = group
         } else {
-            target = viewModel.addPaymentGroup(name: finalName, colorHex: colorHex, defaultBudget: budgetValue)
+            target = viewModel.addPaymentGroup(name: finalName, colorHex: colorHex)
         }
         let targetID = target.id
         applyMembers(to: targetID)

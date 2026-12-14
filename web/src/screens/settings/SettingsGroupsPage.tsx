@@ -1,11 +1,10 @@
 // 그룹 관리 (docs/GROUPS_PLAN.md §3): list with this month's budget, reorder, add; editor with name, color,
-// default monthly budget, member 분류 checklist (a 분류 belongs to at most one group), "새 분류 추가", delete.
-// Editor changes are applied together on 저장.
+// member 분류 checklist (a 분류 belongs to at most one group), "새 분류 추가", delete. Budgets are set in
+// 예산 관리 (SettingsBudgetPage); saving here keeps the group's default budget. Editor changes apply on 저장.
 
 import { useMemo, useState } from 'react'
 import { Check, CirclePlus, Layers, Plus } from 'lucide-react'
 import { groupBudgetFor, nextPaletteColor, won, yearMonth, type PaymentGroup, type PaymentSource } from '../../domain'
-import { AmountField } from '../../components/AmountField'
 import { actions, useApp } from '../../data/appStore'
 import { usePaymentGroups, usePaymentSources } from '../../data/selectors'
 import {
@@ -92,7 +91,7 @@ export function SettingsGroupsPage({ onBack }: { onBack: () => void }) {
           </SettingsGroup>
         </>
       ) : (
-        <SettingsGroup footer="그룹을 누르면 이름·색·예산·소속 분류를 바꿀 수 있어요. 화살표로 순서를 바꿀 수 있어요. 메인 화면 위쪽 탭에서 그룹별로 볼 수 있어요.">
+        <SettingsGroup footer="그룹을 누르면 이름·색·소속 분류를 바꿀 수 있어요. 화살표로 순서를 바꿀 수 있어요. 메인 화면 위쪽 탭에서 그룹별로 볼 수 있어요. 그룹별 예산은 설정의 예산 관리에서 정해요.">
           <ul className={styles.list}>
             {groups.map((group, index) => {
               const count = memberCounts.get(group.id.toLowerCase()) ?? 0
@@ -139,7 +138,7 @@ interface GroupEditorProps {
   onClose: () => void
 }
 
-function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEditorProps) {
+export function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEditorProps) {
   const groupId = group?.id.toLowerCase() ?? null
   // Captured once when the editor opens.
   const [initialMembers] = useState(
@@ -147,7 +146,6 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
   )
   const [name, setName] = useState(group?.name ?? '')
   const [color, setColor] = useState(group?.colorHex ?? defaultColor)
-  const [budget, setBudget] = useState<number | null>(group && group.defaultBudget > 0 ? group.defaultBudget : null)
   const [members, setMembers] = useState<Set<string>>(() => new Set(initialMembers))
   const [newNames, setNewNames] = useState<string[]>([])
   const [newName, setNewName] = useState('')
@@ -177,12 +175,12 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
     if (!trimmed || saving) return
     setSaving(true)
     const store = actions()
-    const defaultBudget = budget ?? 0
     let id = group?.id ?? null
+    // No defaultBudget here: the budget is set in 예산 관리 and kept as it is.
     if (group) {
-      await store.updatePaymentGroup(group.id, { name: trimmed, colorHex: color, defaultBudget })
+      await store.updatePaymentGroup(group.id, { name: trimmed, colorHex: color })
     } else {
-      id = (await store.addPaymentGroup({ name: trimmed, colorHex: color, defaultBudget }))?.id ?? null
+      id = (await store.addPaymentGroup({ name: trimmed, colorHex: color }))?.id ?? null
     }
     if (id) {
       // One at a time: each move puts the 분류 at the end of the order (sort_order = max + 1).
@@ -226,11 +224,6 @@ function GroupEditor({ group, groups, sources, defaultColor, onClose }: GroupEdi
       <div className={styles.dialogSection}>
         <span className={styles.fieldLabel}>색상</span>
         <SettingsColorPicker value={color} onChange={setColor} />
-      </div>
-      <div className={styles.dialogSection}>
-        <span className={styles.fieldLabel}>기본 월 예산</span>
-        <AmountField value={budget} onChange={setBudget} label="기본 월 예산" placeholder="예산 없음" />
-        <span className={styles.periodText}>달마다 다른 예산은 설정의 재정 목표에서 정할 수 있어요.</span>
       </div>
       <div className={styles.dialogSection}>
         <span className={styles.fieldLabel}>소속 분류</span>
