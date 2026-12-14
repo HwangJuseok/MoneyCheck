@@ -552,7 +552,7 @@ components:
 |---|---|---|---|
 | `jua` | 주아(기본) | 무료 글꼴, 앱에 포함 | MoneyCheck Jua = 숫자 폭 맞춘 Jua (웹 `MC Jua`) |
 | `pretendard` | Pretendard | 처음 고를 때 내려받기 | Pretendard |
-| `gaegu` | 개구 | 처음 고를 때 내려받기 | Gaegu (iOS는 줄인 수정판 MoneyCheck Gaegu) |
+| `gaegu` | 개구 | 처음 고를 때 내려받기 | MoneyCheck Gaegu = 숫자 폭 맞춘 Gaegu (보통·굵게, iOS는 줄인 판, 웹 `MC Gaegu`) |
 | `gowundodum` | 고운돋움 | 처음 고를 때 내려받기 | Gowun Dodum (iOS는 줄인 수정판 MoneyCheck Gowun Dodum) |
 | `dohyeon` | 도현 | 처음 고를 때 내려받기 | MoneyCheck Do Hyeon = 숫자 폭 맞춘 Do Hyeon |
 | `gamjaflower` | 감자꽃 | 처음 고를 때 내려받기 | MoneyCheck Gamja Flower = 숫자 폭 맞춘 Gamja Flower |
@@ -589,14 +589,14 @@ components:
 
 **내려받는 글꼴 10종 (명조체 = 고운바탕, Pretendard, 개구, 고운돋움, 도현, 감자꽃, 나눔펜, 하이멜로디, 해바라기, 베이글).** 모두 OFL이고 우리 사이트 `/fonts/<글꼴>/`(`web/public/fonts`, 사용권 문서 포함)에 있다. 처음 고를 때(또는 그 글꼴이 저장된 채 앱을 열 때)만 내려받는다.
 - 2026-12-13에 더한 6종(도현·감자꽃·나눔펜·하이멜로디·해바라기·베이글)은 Google Fonts 공식 저장소(`github.com/google/fonts`, `ofl/<이름>/`)의 원본 TTF와 OFL.txt를 그대로 받았다. 모두 한글 KS X 1001 2,350자와 ASCII를 담는다(감자꽃·하이멜로디·나눔펜은 11,172자 전부, 해바라기만 ASCII 중 `` ` `` 하나가 없어 뒤 글꼴이 그림). 원본 숫자는 해바라기만 고정폭(560)이고 나머지는 비고정폭(tnum 없음)이라 금액 자릿수가 맞지 않았다. 한 벌짜리(도현·감자꽃·나눔펜·하이멜로디·베이글)는 웹에서 주아처럼 모든 굵기를 그 한 벌로 그린다(`font-weight: 100 900`, 가짜 굵게 없음). 해바라기는 Medium을 보통, Bold를 굵게로 쓴다. 나눔펜은 OFL 예약 글꼴 이름(Nanum …)이 있어 고친 글꼴·미리보기 부분 글꼴·웹 CSS 이름에 Nanum을 쓰지 않는다(`MoneyCheck Pen Script`, `MC Preview Pen Script`, `MC Pen Script`).
-- 숫자 같은 폭(2026-12-13): 도현·감자꽃·나눔펜·하이멜로디·베이글은 `tools/free-fonts/build.py`가 원본(`tools/free-fonts/src/<폴더>/`, sha1 확인)에서 주아와 같은 방법으로 숫자 0~9만 한 폭으로 맞추고 윤곽을 가운데로 옮긴 수정판을 만든다(다른 글리프·힌팅·세로 치수는 그대로, 베이글은 숫자가 낀 커닝 21쌍만 뺌). 폭(글꼴 단위): 도현 552(1000/em), 감자꽃 485(1024/em), 나눔펜 455(1000/em), 하이멜로디 420(1024/em), 베이글 671(1000/em) — 가장 넓은 '4'가 붙지 않고 '1'이 너무 떠 보이지 않는 값. OFL에 따라 이름을 `MoneyCheck <이름>`(PostScript `MoneyCheck<이름>-Regular`, 나눔펜은 `MoneyCheck Pen Script`)으로 바꾸고 저작권·사용권 기록은 그대로 두며 설명(name ID 10)에 수정 내용을 적었다. 파일 이름 규칙(30일 캐시라 바뀐 파일은 늘 새 이름): 웹 `MoneyCheck<이름>-<굵기>.woff2`(전체 글자), iOS `MoneyCheck<이름>-<굵기>-ios.ttf`. 쓰지 않게 된 원본 woff2·TTF는 사이트에서 뺐다(원본 TTF는 `tools/free-fonts/src/`에 빌드 입력으로 둠). 고운바탕·고운돋움·개구는 iOS 파일만 줄였고 웹은 원본 WOFF2 그대로다.
+- 숫자 같은 폭(2026-12-13, 개구는 12-14): 도현·감자꽃·나눔펜·하이멜로디·베이글·개구는 `tools/free-fonts/build.py`가 원본(`tools/free-fonts/src/<폴더>/`, sha1 확인)에서 주아와 같은 방법으로 숫자 0~9만 한 폭으로 맞추고 윤곽을 가운데로 옮긴 수정판을 만든다(다른 글리프·힌팅·세로 치수는 그대로, 베이글은 숫자가 낀 커닝 21쌍만 뺌). 폭(글꼴 단위): 도현 552(1000/em), 감자꽃 485(1024/em), 나눔펜 455(1000/em), 하이멜로디 420(1024/em), 베이글 671(1000/em), 개구 보통 494·굵게 495(1000/em, 원래 407–573) — 가장 넓은 '4'가 붙지 않고 '1'이 너무 떠 보이지 않는 값. OFL에 따라 이름을 `MoneyCheck <이름>`(PostScript `MoneyCheck<이름>-<굵기>`, 나눔펜은 `MoneyCheck Pen Script`)으로 바꾸고 저작권·사용권 기록은 그대로 두며 설명(name ID 10)에 수정 내용을 적었다. 파일 이름 규칙(30일 캐시라 바뀐 파일은 늘 새 이름): 웹 `MoneyCheck<이름>-<굵기>.woff2`(전체 글자), iOS `MoneyCheck<이름>-<굵기>-ios.ttf`(이미 내보낸 iOS 파일의 내용이 바뀌면 `-v2` 같은 판 표시를 붙임: 개구는 줄이기만 한 첫 판 다음이라 `MoneyCheckGaegu-<굵기>-v2-ios.ttf`). 쓰지 않게 된 원본 woff2·TTF는 사이트에서 뺐다(원본 TTF는 `tools/free-fonts/src/`에 빌드 입력으로 둠). 고운바탕·고운돋움은 iOS 파일만 줄였고 웹은 원본 WOFF2 그대로다.
 - 웹: `data/fontLoader.ts` `WEB_FONTS`가 받아 `document.fonts`에 "MC …" 이름으로 넣는다(명조체 `MC Gowun Batang` WOFF2 약 1.0MB, Pretendard 1.6MB, 개구 0.8MB, 고운돋움 0.4MB, 도현 0.2MB, 감자꽃 0.9MB, 나눔펜 0.6MB, 하이멜로디 0.9MB, 해바라기 0.3MB, 베이글 0.4MB. 공식 TTF 또는 숫자 폭만 고친 수정판에서 무손실 변환). 받는 동안·실패하면 `--font-download-fallback`(Apple SD Gothic Neo 계열, Futura 없음), 명조체는 `--font-serif-fallback`으로 보인다.
 - iOS: `FontDownloadManager`가 같은 주소에서 TTF/OTF를 받아 `CTFontManagerRegisterFontsForURL`로 이 앱에만 등록한다(CTFontManager가 TTF/OTF만 받음, 파일 하나 20MB까지). 원본 TTF가 3MB를 넘는 글꼴은 iOS용으로 줄인 수정판(`MoneyCheck<이름>-<굵기>-ios.ttf`, `tools/free-fonts/build.py`)을 받는다: 한글은 KS X 1001 2,350자 + 자모(U+1100–11FF, 호환 자모 U+3130–318F)만, 그 밖에 ASCII·Latin-1·자주 쓰는 기호 블록(일반 구두점·통화·화살표·수학 연산자·원 숫자·도형·CJK 기호·전각 등)과 앱 소스(`web/src`, `web/index.html`, `MoneyCheck/**/*.swift`)에 나오는 모든 글자를 남기고 힌팅을 뺐다(iOS는 TrueType 힌팅을 쓰지 않음). 웹은 전체 글자를 그대로 쓴다. 남기지 않은 드문 음절(예: 똠은 앱 문구에 있어 남김, 그 밖의 8,800여 자)·한자·가나는 iOS 시스템 글꼴로 이어 그린다. 앱 문구를 바꾼 뒤에는 이 스크립트를 다시 돌린다(`--check`가 KS X 1001 빠짐 0, 원본보다 잃은 앱 글자 0을 보여 줌).
 
 | 글꼴 | iOS 전 | iOS 지금 | 바뀐 것 |
 |---|---|---|---|
 | 명조체(고운바탕) 보통+굵게 | 16.6MB | 3.1MB | 줄임 |
-| 개구 보통+굵게 | 6.1MB | 3.3MB | 힌팅만 뺌(원래 2,350자) |
+| 개구 보통+굵게 | 6.1MB | 3.3MB | 숫자 폭 + 힌팅 뺌(원래 2,350자) |
 | 고운돋움 | 7.2MB | 1.3MB | 줄임 |
 | 감자꽃 | 12.6MB | 1.2MB | 숫자 폭 + 줄임 |
 | 나눔펜 | 3.2MB | 1.3MB | 숫자 폭 + 줄임 |

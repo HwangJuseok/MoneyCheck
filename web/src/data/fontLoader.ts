@@ -62,14 +62,15 @@ export const WEB_FONTS: Record<DownloadableFontStyle, WebFontSpec> = {
     ],
     sizeLabel: '1.6MB',
   },
-  // 개구, 고운돋움: WOFF2 converted losslessly from the official TTFs like 고운바탕 (3.2 + 3.0 → 0.3 + 0.5 MB,
-  // 7.2 → 0.4 MB); iOS downloads the smaller "MoneyCheck Gaegu" / "MoneyCheck Gowun Dodum" subset TTFs from the
-  // same folders (FontDownloadManager, tools/free-fonts/build.py).
+  // 개구: "MoneyCheck Gaegu" (tools/free-fonts/build.py), the official Regular / Bold with the digits 0-9 set to one
+  // width per weight (494 / 495), everything else as in the original, full glyph set; iOS downloads its KS X 1001
+  // subset TTFs from the same folder. 고운돋움: WOFF2 converted losslessly from the official TTF like 고운바탕
+  // (7.2 → 0.4 MB); iOS downloads the smaller "MoneyCheck Gowun Dodum" subset TTF (FontDownloadManager).
   gaegu: {
     family: 'MC Gaegu',
     faces: [
-      { url: '/fonts/gaegu/Gaegu-Regular.woff2', format: 'woff2', weight: '400' },
-      { url: '/fonts/gaegu/Gaegu-Bold.woff2', format: 'woff2', weight: '700' },
+      { url: '/fonts/gaegu/MoneyCheckGaegu-Regular.woff2', format: 'woff2', weight: '400' },
+      { url: '/fonts/gaegu/MoneyCheckGaegu-Bold.woff2', format: 'woff2', weight: '700' },
     ],
     sizeLabel: '0.8MB',
   },

@@ -235,8 +235,8 @@ describe('font style prefs', () => {
   })
 
   it('serves the fonts it modifies under "MoneyCheck <Name>" (OFL: a modified version is renamed)', () => {
-    // tools/free-fonts/build.py: digits set to one width (도현·감자꽃·나눔펜·하이멜로디·베이글) and/or the iOS subset
-    for (const style of ['dohyeon', 'gamjaflower', 'nanumpen', 'himelody', 'bagel'] as const) {
+    // tools/free-fonts/build.py: digits set to one width (도현·감자꽃·나눔펜·하이멜로디·베이글·개구) and/or the iOS subset
+    for (const style of ['dohyeon', 'gamjaflower', 'nanumpen', 'himelody', 'bagel', 'gaegu'] as const) {
       const url = WEB_FONTS[style].faces[0].url
       expect(url, style).toMatch(/\/MoneyCheck[A-Za-z]+-Regular\.woff2$/)
     }
@@ -311,7 +311,7 @@ describe('createFontLoader', () => {
       ['MC Gaegu', '400'],
       ['MC Gaegu', '700'],
     ])
-    expect(created[0].source).toBe("url(/fonts/gaegu/Gaegu-Regular.woff2) format('woff2')")
+    expect(created[0].source).toBe("url(/fonts/gaegu/MoneyCheckGaegu-Regular.woff2) format('woff2')")
     expect(added).toHaveLength(2)
     expect(loader.status('gaegu')).toBe('loaded')
     expect(seen).toEqual(['loading', 'loaded'])

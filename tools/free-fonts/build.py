@@ -3,11 +3,11 @@
 
 Two modifications, applied per font (FONTS below):
 
-1. Equal-width digits ("tabular"): 도현, 감자꽃, 나눔펜, 하이멜로디 and 베이글 have proportional digits and no tnum
-   feature, so amounts in a list do not line up (web tabular-nums / iOS monospacedDigit do nothing without tnum). The
-   ten digits 0-9 get one common advance width (digit_advance) and each outline is moved horizontally into the middle
-   of it, the same method as tools/jua-tabular/build.py. Kerning pairs that involve a digit are removed (only 베이글
-   has some), so digit strings keep their width. Every other glyph, the hinting and the vertical metrics stay as they
+1. Equal-width digits ("tabular"): 도현, 감자꽃, 나눔펜, 하이멜로디, 베이글 and 개구 have proportional digits and no
+   tnum feature, so amounts in a list do not line up (web tabular-nums / iOS monospacedDigit do nothing without tnum).
+   The ten digits 0-9 get one common advance width (digit_advance, per weight for 개구) and each outline is moved
+   horizontally into the middle of it, the same method as tools/jua-tabular/build.py. Kerning pairs that involve a
+   digit are removed (only 베이글 has some), so digit strings keep their width. Every other glyph, the hinting and the vertical metrics stay as they
    are. 해바라기 (Sunflower) already has equal digits (560) and is not modified.
 
 2. iOS subset: the iOS app downloads a TrueType file on first pick (CTFontManager takes TTF / OTF, not WOFF2), and
@@ -16,7 +16,8 @@ Two modifications, applied per font (FONTS below):
    blocks (KEPT_BLOCKS) the font has, plus every character of the app's own source text (app_characters), with the
    hinting removed (Core Text on iOS does not use TrueType hinting). Rare syllables (e.g. 똠) and other scripts are
    then drawn by the system font, the same way a missing glyph already falls back today. The web keeps full fonts
-   (WOFF2 is small and the browser falls back per glyph anyway).
+   (WOFF2 is small and the browser falls back per glyph anyway). A font that is both gets the digits first, then the
+   subset (개구, 감자꽃, 나눔펜, 하이멜로디).
 
 Licensing: all sources are SIL OFL 1.1 (OFL.txt next to each source). A subset or an edited font is a Modified
 Version, so every output is renamed "MoneyCheck <Name>" (PostScript "MoneyCheck<Name>-<Style>"). 나눔펜 declares the
@@ -36,6 +37,8 @@ Output, file naming (served under web/public/fonts/<dir>/, cached 30 days, so a 
                                        digits; subset-only fonts keep serving the original WOFF2
     MoneyCheck<Name>-<Style>-ios.ttf   iOS download (Services/FontDownloadManager.swift): the subset if the font is
                                        subset for iOS, otherwise the same full font as the WOFF2
+    An iOS file whose content changed after it was first served gets a revision tag before "-ios" (ios_tag):
+    개구's first iOS file was the subset only, the one with equal digits is MoneyCheckGaegu-<Style>-v2-ios.ttf.
 """
 
 from __future__ import annotations
@@ -67,6 +70,8 @@ class Face:
     file: str  # source file name in src/<dir>/
     sha1: str
     style: str  # "Regular" / "Bold" (name ID 2 of the source)
+    # common advance of 0-9 for this weight; overrides FontSpec.digit_advance (weights whose digits differ)
+    digit_advance: int | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,14 @@ class FontSpec:
     digit_advance: int | None
     # iOS file = KS X 1001 subset without hinting (original TTF over 3 MB)
     subset_ios: bool
+    # revision tag in the iOS file name (MoneyCheck<Name>-<Style><ios_tag>-ios.ttf), bumped when a served file changes
+    ios_tag: str = ""
+
+    def advance(self, face: Face) -> int | None:
+        return face.digit_advance if face.digit_advance is not None else self.digit_advance
+
+    def ios_file(self, face: Face) -> str:
+        return f"{self.stem}-{face.style}{self.ios_tag}-ios.ttf"
 
 
 FONTS: tuple[FontSpec, ...] = (
@@ -105,7 +118,7 @@ FONTS: tuple[FontSpec, ...] = (
              (Face("HiMelody-Regular.ttf", "1de38d0f3aba8c53ebcb94be367959faab1d21c1", "Regular"),),
              digit_advance=420, subset_ios=True),
     # Subset for iOS only (the web keeps serving the original WOFF2): 고운바탕 (명조체) 8.4 / 8.2 MB, 고운돋움 7.2 MB with
-    # all 11,172 syllables; 개구 3.2 / 3.0 MB has only the 2,350 KS X 1001 syllables already, most of it is hinting.
+    # all 11,172 syllables.
     FontSpec("serif", "gowunbatang", "MoneyCheckGowunBatang", "MoneyCheck Gowun Batang",
              (Face("GowunBatang-Regular.ttf", "3b20e46c2ab5cdec8d687499cb791223b7d4236b", "Regular"),
               Face("GowunBatang-Bold.ttf", "3c2f1a251fa2ea0eb9060f4e8a8f2b280fc5cae5", "Bold")),
@@ -113,10 +126,14 @@ FONTS: tuple[FontSpec, ...] = (
     FontSpec("gowundodum", "gowundodum", "MoneyCheckGowunDodum", "MoneyCheck Gowun Dodum",
              (Face("GowunDodum-Regular.ttf", "847dceef1abac41c09bd0001f37838e6a38be537", "Regular"),),
              digit_advance=None, subset_ios=True),
+    # 개구 Regular / Bold: digits 407 / 427 (1) … 573 (0), widest ink 454 / 455 (4); 494 / 495 keeps 20 units on each
+    # side of 4 (a wider advance leaves '1' floating); no kerning. iOS: 3.2 / 3.0 MB has only the 2,350 KS X 1001
+    # syllables already, most of it is hinting. The first iOS files (MoneyCheckGaegu-<Style>-ios.ttf) were the subset
+    # alone, hence the v2 tag.
     FontSpec("gaegu", "gaegu", "MoneyCheckGaegu", "MoneyCheck Gaegu",
-             (Face("Gaegu-Regular.ttf", "9762f395c88146197b2a8f5cafc1daf6acc72f88", "Regular"),
-              Face("Gaegu-Bold.ttf", "feb5773561512393b474453f69a793179ca5a1bc", "Bold")),
-             digit_advance=None, subset_ios=True),
+             (Face("Gaegu-Regular.ttf", "9762f395c88146197b2a8f5cafc1daf6acc72f88", "Regular", digit_advance=494),
+              Face("Gaegu-Bold.ttf", "feb5773561512393b474453f69a793179ca5a1bc", "Bold", digit_advance=495)),
+             digit_advance=None, subset_ios=True, ios_tag="-v2"),
 )
 
 
@@ -330,15 +347,16 @@ def build(spec: FontSpec) -> list[Path]:
         font["head"].modified = BUILD_TIMESTAMP
         original = source_names(font, face)
         changes: list[str] = []
-        if spec.digit_advance is not None:
-            make_tabular(font, spec.digit_advance)
-            changes.append(f"the digits 0-9 have one common advance width {spec.digit_advance} (tabular figures)")
+        advance = spec.advance(face)
+        if advance is not None:
+            make_tabular(font, advance)
+            changes.append(f"the digits 0-9 have one common advance width {advance} (tabular figures)")
             if remove_digit_kerning(font):
                 changes.append("kerning pairs with digits removed")
         if "DSIG" in font:
             del font["DSIG"]
 
-        if spec.digit_advance is not None:
+        if advance is not None:
             rename(font, spec, face, original, changes, "tabular digits")
             buffer = io.BytesIO()
             font.save(buffer)
@@ -349,14 +367,14 @@ def build(spec: FontSpec) -> list[Path]:
             written.append(web_path)
             font = TTFont(io.BytesIO(buffer.getvalue()), recalcTimestamp=False)
 
-        ios_path = out_dir / f"{postscript}-ios.ttf"
+        ios_path = out_dir / spec.ios_file(face)
         if spec.subset_ios:
             make_ios_subset(font)
             ios_changes = changes + [
                 "subset to the 2,350 KS X 1001 Hangul syllables, Hangul jamo, ASCII, Latin-1, common symbols and the "
                 "characters of the MoneyCheck app; hinting removed"
             ]
-            rename(font, spec, face, original, ios_changes, "tabular digits, iOS subset" if spec.digit_advance else "iOS subset")
+            rename(font, spec, face, original, ios_changes, "tabular digits, iOS subset" if advance is not None else "iOS subset")
         font.save(ios_path)
         written.append(ios_path)
     return written
@@ -405,8 +423,8 @@ def main() -> None:
             for face in spec.faces:
                 source = SRC / spec.directory / face.file
                 postscript = f"{spec.stem}-{face.style}"
-                for suffix in (".woff2", "-ios.ttf"):
-                    path = OUT / spec.directory / f"{postscript}{suffix}"
+                for name in (f"{postscript}.woff2", spec.ios_file(face)):
+                    path = OUT / spec.directory / name
                     if path.exists():
                         print(describe(path, source))
 

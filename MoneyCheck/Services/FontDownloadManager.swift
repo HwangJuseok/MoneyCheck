@@ -36,7 +36,9 @@ extension AppFontStyle {
             return DownloadableFontSpec(directory: "pretendard", fileNames: ["Pretendard-Regular.otf", "Pretendard-Bold.otf"],
                                         familyName: "Pretendard", summary: "깔끔한 고딕", sizeLabel: "3.2MB")
         case .gaegu:
-            return DownloadableFontSpec(directory: "gaegu", fileNames: ["MoneyCheckGaegu-Regular-ios.ttf", "MoneyCheckGaegu-Bold-ios.ttf"],
+            // 숫자 0~9를 굵기마다 같은 폭으로 맞추고 줄인 수정판(v2). v1(줄이기만 한 파일)을 받아 둔 기기는 새 이름을 받는다.
+            return DownloadableFontSpec(directory: "gaegu",
+                                        fileNames: ["MoneyCheckGaegu-Regular-v2-ios.ttf", "MoneyCheckGaegu-Bold-v2-ios.ttf"],
                                         familyName: "MoneyCheck Gaegu", summary: "귀여운 손글씨", sizeLabel: "3.3MB")
         case .gowunDodum:
             return DownloadableFontSpec(directory: "gowundodum", fileNames: ["MoneyCheckGowunDodum-Regular-ios.ttf"],
