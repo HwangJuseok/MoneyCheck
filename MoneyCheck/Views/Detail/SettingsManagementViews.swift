@@ -304,6 +304,7 @@ struct SettingsHubView: View {
                 NavigationLink { ScreenLockSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "화면 잠금", icon: "lock.fill") }
                 NavigationLink { AccountSettingsView(viewModel: viewModel) } label: { SettingsRow(title: "계정 및 가족 공유", icon: "person.2.fill") }
                 NavigationLink { BackupRestoreView(viewModel: viewModel) } label: { SettingsRow(title: "수동 백업/복원", icon: "arrow.up.arrow.down") }
+                NavigationLink { TransactionExportView(viewModel: viewModel) } label: { SettingsRow(title: "내역 내보내기 (엑셀·CSV)", icon: "tablecells") }
             }
         }
     }

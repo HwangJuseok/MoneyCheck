@@ -1,0 +1,34 @@
+{
+  "_comment": "내역 내보내기 공통 예시 데이터 (docs/csv-export.md). 웹 csvExport.test.ts와 iOS tools/csv-export/parity.sh가 같은 파일로 같은 결과(csv-export-*.csv)를 내는지 본다.",
+  "categories": [
+    { "id": "c0000000-0000-4000-8000-000000000001", "name": "카페", "deleted": false },
+    { "id": "c0000000-0000-4000-8000-000000000002", "name": "지운 분류", "deleted": true },
+    { "id": "c0000000-0000-4000-8000-000000000003", "name": "=위험한 이름", "deleted": false }
+  ],
+  "paymentGroups": [
+    { "id": "a0000000-0000-4000-8000-000000000001", "name": "생활비", "deleted": false },
+    { "id": "a0000000-0000-4000-8000-000000000002", "name": "지운 그룹", "deleted": true }
+  ],
+  "paymentSources": [
+    { "id": "b0000000-0000-4000-8000-000000000001", "name": "신용카드", "groupId": "a0000000-0000-4000-8000-000000000001", "deleted": false },
+    { "id": "b0000000-0000-4000-8000-000000000002", "name": "체크카드, 개인", "groupId": null, "deleted": false },
+    { "id": "b0000000-0000-4000-8000-000000000003", "name": "현금", "groupId": "a0000000-0000-4000-8000-000000000002", "deleted": false },
+    { "id": "b0000000-0000-4000-8000-000000000004", "name": "지운 카드", "groupId": "a0000000-0000-4000-8000-000000000001", "deleted": true }
+  ],
+  "transactions": [
+    { "id": "d0000000-0000-4000-8000-000000000009", "occurredOn": "2026-12-05", "type": "지출", "amount": 4500, "category": "custom:c0000000-0000-4000-8000-000000000001", "memo": "라떼 \"큰 잔\", 두 잔", "paymentSourceId": "b0000000-0000-4000-8000-000000000001", "isRecurring": false, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000002", "occurredOn": "2026-12-05", "type": "수입", "amount": 3250000, "category": "월급", "memo": "12월 월급", "paymentSourceId": null, "isRecurring": true, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000003", "occurredOn": "2026-12-01", "type": "고정 지출", "amount": 55000.5, "category": "구독비", "memo": "=HYPERLINK(\"http://example.com\")", "paymentSourceId": "b0000000-0000-4000-8000-000000000001", "isRecurring": true, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000004", "occurredOn": "2026-12-10", "type": "지출", "amount": 12000, "category": "custom:c0000000-0000-4000-8000-000000000002", "memo": "첫 줄\n둘째 줄", "paymentSourceId": "b0000000-0000-4000-8000-000000000004", "isRecurring": false, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000005", "occurredOn": "2026-12-11", "type": "지출", "amount": 8000, "category": "custom:c0000000-0000-4000-8000-000000000003", "memo": "-할인 @이벤트", "paymentSourceId": "b0000000-0000-4000-8000-000000000003", "isRecurring": false, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000006", "occurredOn": "2026-12-12", "type": "지출", "amount": 99999, "category": "식비", "memo": "지운 내역", "paymentSourceId": "b0000000-0000-4000-8000-000000000001", "isRecurring": false, "deleted": true },
+    { "id": "d0000000-0000-4000-8000-000000000007", "occurredOn": "2026-11-30", "type": "지출", "amount": 7000, "category": "없는키", "memo": "+1 추가\t탭", "paymentSourceId": "b0000000-0000-4000-8000-000000000002", "isRecurring": false, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000008", "occurredOn": "2025-12-31", "type": "지출", "amount": 15000, "category": "교통/차량", "memo": "\t탭으로 시작 🚕", "paymentSourceId": "b0000000-0000-4000-8000-000000000001", "isRecurring": false, "deleted": false },
+    { "id": "d0000000-0000-4000-8000-000000000001", "occurredOn": "2027-01-01", "type": "고정 지출", "amount": 55000, "category": "구독비", "memo": "", "paymentSourceId": "b0000000-0000-4000-8000-000000000001", "isRecurring": true, "deleted": false }
+  ],
+  "cases": [
+    { "period": "month", "yearMonth": "2026-12", "groupId": null, "file": "csv-export-2026-12.csv" },
+    { "period": "year", "yearMonth": "2026-12", "groupId": "a0000000-0000-4000-8000-000000000001", "file": "csv-export-2026-living.csv" },
+    { "period": "all", "yearMonth": "2026-12", "groupId": null, "file": "csv-export-all.csv" }
+  ]
+}

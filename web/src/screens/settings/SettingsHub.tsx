@@ -21,6 +21,7 @@ import { fontDisplayName, homeVisibility, THEME_LABELS } from '../../data/prefs'
 import packageJson from '../../../package.json?raw'
 import { SettingsBackupGroup } from './SettingsBackupGroup'
 import { SettingsBudgetCard } from './SettingsBudgetCard'
+import { SettingsExportGroup } from './SettingsExportGroup'
 import { SettingsHeaderColorCard } from './SettingsHeaderColorCard'
 import { SettingsPlanRow } from './SettingsPlanPage'
 import { SettingsPrivacyGroup } from './SettingsPrivacyGroup'
@@ -118,6 +119,8 @@ export function SettingsHub({ onOpen }: SettingsHubProps) {
       </SettingsGroup>
 
       <SettingsBackupGroup />
+
+      <SettingsExportGroup />
 
       <SettingsPrivacyGroup />
 
