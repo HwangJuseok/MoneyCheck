@@ -53,6 +53,8 @@ public struct MainView: View {
                     // 위 판 바탕이 상태 표시줄 밑까지 보이도록 잘라내지 않는다.
                     .scrollClipDisabled()
 
+                    statusBarBacking
+
                     floatingActions
                 }
             }
@@ -130,6 +132,20 @@ public struct MainView: View {
     /// 지금 화면 모드(테마가 정함)에 맞는 상단 색상
     private var panelStyle: HeaderPanelStyle {
         HeaderPanelStyle(headerColor, scheme: colorScheme)
+    }
+
+    /// 상태 표시줄 받침 (한 열): 위쪽 안전 영역만큼의 불투명한 상단 색상 띠.
+    /// 화면을 내리면 달력·목록이 이 띠 밑으로 사라져 시계·배터리와 겹치지 않는다(웹 MainScreen의 statusBar와 같음).
+    /// 흐림(material)은 쓰지 않는다. 멈춰 있을 때는 판 바탕이 이미 같은 색으로 이 자리를 칠하고 있어 달라 보이지 않는다.
+    private var statusBarBacking: some View {
+        GeometryReader { proxy in
+            Rectangle()
+                .fill(panelStyle.background)
+                .frame(height: proxy.safeAreaInsets.top)
+        }
+        .ignoresSafeArea(edges: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: - 2열 배치 (가로 .regular, 웹 데스크톱 배치와 같은 구조)
