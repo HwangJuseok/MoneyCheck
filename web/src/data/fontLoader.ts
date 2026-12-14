@@ -15,7 +15,8 @@
 // swaps). 명조체 falls back to the device serif stack (AppleMyungjo on macOS), the others to --font-download-fallback.
 //
 // Nothing is fetched for the system styles. The browser HTTP cache keeps the files (vercel.json sets
-// Cache-Control for /fonts/); there is no service worker, so nothing is precached.
+// Cache-Control for /fonts/), and the service worker (src/sw/sw.ts) keeps every font fetched once in its own cache
+// (cache-first); only the default 주아 file is precached.
 
 import { useSyncExternalStore } from 'react'
 import {
