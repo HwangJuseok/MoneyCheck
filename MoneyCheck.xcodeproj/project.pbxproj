@@ -86,10 +86,10 @@
 				};
 			};
 			buildConfigurationList = 79806540305C18130050D7FA /* Build configuration list for PBXProject "MoneyCheck" */;
-			developmentRegion = en;
+			developmentRegion = ko;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				ko,
 				Base,
 			);
 			mainGroup = 7980653C305C18130050D7FA;
