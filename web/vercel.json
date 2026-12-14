@@ -11,7 +11,7 @@
     "api/cron/purge-suspended.ts": { "maxDuration": 60 }
   },
   "crons": [{ "path": "/api/cron/purge-suspended", "schedule": "0 18 * * *" }],
-  "rewrites": [{ "source": "/((?!api/|fonts/|assets/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|fonts/|assets/|sw\\.js).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",
@@ -29,6 +29,10 @@
     {
       "source": "/fonts/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=31536000" }]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
       "source": "/manifest.webmanifest",

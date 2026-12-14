@@ -1,12 +1,13 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { serviceWorkerPlugin } from './vite-plugins/serviceWorker.ts'
 
 // Tests run in the Korean time zone so local-date expectations are deterministic.
 if (process.env.VITEST) process.env.TZ = 'Asia/Seoul'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerPlugin()],
   build: {
     rolldownOptions: {
       output: {
@@ -28,7 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'api/**/*.test.ts', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'api/**/*.test.ts', 'scripts/**/*.test.mjs', 'vite-plugins/**/*.test.ts'],
     env: { TZ: 'Asia/Seoul' },
   },
 })
