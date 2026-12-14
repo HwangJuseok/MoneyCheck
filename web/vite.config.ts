@@ -19,9 +19,10 @@ export default defineConfig({
             { name: 'supabase', test: /[\\/]node_modules[\\/]@supabase[\\/]/ },
             // The rest of the first screen's code in one chunk: without this, modules shared with the lazily
             // loaded screens (login, age check, …) become several small extra chunks of the first load.
-            // includeDependenciesRecursively off: otherwise every module re-exported by a barrel the first
-            // screen imports (src/domain/index.ts → backup.ts, calculator.ts) would come along unused.
-            { name: 'index', tags: ['$initial'], includeDependenciesRecursively: false },
+            // includeDependenciesRecursively stays on (default): turning it off saves ~8 kB (unused re-exports of
+            // src/domain/index.ts) but rolldown then recommends strictExecutionOrder; module order safety wins.
+            // The service worker (src/sw/, also an initial entry) is left out: sw.js must stay self-contained.
+            { name: 'index', tags: ['$initial'], test: /^(?!.*[\\/]src[\\/]sw[\\/])/ },
           ],
         },
       },
