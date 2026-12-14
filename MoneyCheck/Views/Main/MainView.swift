@@ -138,12 +138,17 @@ public struct MainView: View {
     /// 화면을 내리면 달력·목록이 이 띠 밑으로 사라져 시계·배터리와 겹치지 않는다(웹 MainScreen의 statusBar와 같음).
     /// 흐림(material)은 쓰지 않는다. 멈춰 있을 때는 판 바탕이 이미 같은 색으로 이 자리를 칠하고 있어 달라 보이지 않는다.
     private var statusBarBacking: some View {
-        GeometryReader { proxy in
-            Rectangle()
-                .fill(panelStyle.background)
-                .frame(height: proxy.safeAreaInsets.top)
+        // 높이 0인 뷰를 안전 영역 맨 위에 두고, 그 바탕만 위쪽 안전 영역으로 늘려 상태 표시줄 높이만큼 칠한다.
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .background(alignment: .top) {
+                    Rectangle()
+                        .fill(panelStyle.background)
+                        .ignoresSafeArea(edges: .top)
+                }
+            Spacer(minLength: 0)
         }
-        .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
