@@ -285,7 +285,8 @@ public struct TransactionFormView: View {
                 Button {
                     isCalculatorPresented = true
                 } label: {
-                    Image(systemName: "calculator")
+                    // "calculator"는 SF Symbols에 없는 이름이라 빈 원으로 보였다. 계산기 기호(+/−)로 그린다.
+                    Image(systemName: "plus.forwardslash.minus")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.onAccent)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
