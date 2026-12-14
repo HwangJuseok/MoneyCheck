@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ageGate } from '../data/ageGate'
 import { actions, appMode, appStore } from '../data/appStore'
-import { hasOpenChildrenParam, stripOpenParam } from '../data/children'
+import { hasOpenChildrenParam, stripOpenParam } from '../data/openChildrenParam'
 
 /**
  * `/?open=children` (the iOS app sends guardians here): once the main screen is up, open

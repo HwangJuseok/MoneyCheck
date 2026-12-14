@@ -26,6 +26,7 @@ import { actions, useApp } from '../../data/appStore'
 import { currentSession, signInWithApple, signOut } from '../../data/auth'
 import { aiConsent } from '../../data/consent'
 import type { HouseholdMember } from '../../data/household'
+import { loginScreenView, onboardingScreenView } from '../lazyScreens'
 import { copyText } from './settingsDom'
 import { SettingsConfirm, SettingsDialog, SettingsGroup, SettingsPageHeader, SettingsRow } from './SettingsUI'
 import { formatInviteExpiry, isInviteExpired } from './settingsUtil'
@@ -209,6 +210,13 @@ export function SettingsAccountPage({ onBack, onOpenChildren }: { onBack: () => 
   useEffect(() => {
     if (!demo) void ageGate.refresh()
   }, [demo])
+
+  // Logging out / deleting the account leads to the login screen, leaving the 가계부 to the setup screen: both
+  // are in their own chunk (screens/lazyScreens.ts), loaded while the confirm is up so the switch has no gap.
+  useEffect(() => {
+    if (confirming === 'logout' || deleting !== 'closed') void loginScreenView.preload()
+    if (confirming === 'leave') void onboardingScreenView.preload()
+  }, [confirming, deleting])
 
   const userId = session?.user.id?.toLowerCase() ?? null
   // Leaving (or joining another household, which also leaves this one) as the last member strands it.

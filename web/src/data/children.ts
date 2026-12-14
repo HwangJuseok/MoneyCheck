@@ -324,19 +324,5 @@ export async function reissueChildInvite(linkId: string, rpc: RpcCall = supabase
   }
 }
 
-// ---------------------------------------------------------------------------
-// ?open=children (the iOS app links guardians to https://mnck.vercel.app/?open=children)
-
-export const OPEN_PARAM = 'open'
-export const OPEN_CHILDREN_VALUE = 'children'
-
-export function hasOpenChildrenParam(search: string): boolean {
-  return new URLSearchParams(search).get(OPEN_PARAM) === OPEN_CHILDREN_VALUE
-}
-
-/** Same URL without `open` (other query params and the hash are kept). */
-export function stripOpenParam(href: string): string {
-  const url = new URL(href)
-  url.searchParams.delete(OPEN_PARAM)
-  return url.toString()
-}
+// ?open=children helpers live in ./openChildrenParam (the main screen needs them; the rest of this file it does not).
+export { OPEN_CHILDREN_VALUE, OPEN_PARAM, hasOpenChildrenParam, stripOpenParam } from './openChildrenParam'

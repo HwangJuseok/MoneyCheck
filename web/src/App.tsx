@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { startApp } from './data/bootstrap'
 import { useAgeGate } from './data/ageGate'
 import { useApp } from './data/appStore'
@@ -9,13 +9,12 @@ import { useLaunchSplash, useStartupFailed } from './hooks/useLaunchSplash'
 import { useOpenChildrenParam } from './hooks/useOpenChildrenParam'
 import { useThemeEffect } from './hooks/useThemeEffect'
 import { preloadOcr } from './ocr/preload'
-import { AgeGateScreen } from './screens/AgeGateScreen'
-import { AgeSuspendedScreen } from './screens/AgeSuspendedScreen'
 import { ChildIntroNotice } from './screens/ChildIntroNotice'
-import { LoginScreen } from './screens/LoginScreen'
+import { ageGateScreenView, ageSuspendedScreenView, loginScreenView, onboardingScreenView } from './screens/lazyScreens'
 import { MainScreen } from './screens/MainScreen'
-import { Onboarding } from './screens/Onboarding'
 import { Splash } from './screens/Splash'
+import { LazyBoundary } from './sheets/LazyBoundary'
+import type { LazyView } from './sheets/lazyView'
 import { SheetHost } from './sheets/SheetHost'
 import { prefetchSheetsWhenIdle } from './sheets/views'
 
@@ -52,13 +51,57 @@ function usePhase(): Phase {
   })
 }
 
+/** Screens in their own chunk (screens/lazyScreens.ts); the splash and the main screen are in the entry chunk. */
+const LAZY_SCREENS: Partial<Record<Phase, LazyView<object>>> = {
+  login: loginScreenView,
+  ageGate: ageGateScreenView,
+  ageSuspended: ageSuspendedScreenView,
+  onboarding: onboardingScreenView,
+}
+
+/**
+ * The screen actually on display. A phase whose screen is in its own chunk starts loading it when the phase
+ * comes up (never before: a signed-in user does not download the login screen); until the chunk is in, the
+ * splash that was up stays up (or, when nothing was, the page background), so no extra spinner flashes.
+ * A chunk that failed to load counts as in: the screen then retries the load itself and shows the error
+ * message or reloads the page (sheets/loadChunk.ts).
+ */
+function useShownPhase(phase: Phase): Phase | null {
+  const view = LAZY_SCREENS[phase]
+  const [settled, setSettled] = useState<ReadonlySet<LazyView<object>>>(() => new Set())
+  const ready = !view || view.isLoaded() || settled.has(view)
+  useEffect(() => {
+    if (!view || view.isLoaded() || settled.has(view)) return
+    void view.preload().then(() => setSettled((prev) => new Set(prev).add(view)))
+  }, [view, settled])
+
+  // Whether the splash was the last phase before this one (state from the previous render, React's pattern).
+  const [prevPhase, setPrevPhase] = useState(phase)
+  const [afterSplash, setAfterSplash] = useState(false)
+  if (phase !== prevPhase) {
+    setPrevPhase(phase)
+    setAfterSplash(prevPhase === 'splash')
+  }
+
+  if (ready) return phase
+  return afterSplash ? 'splash' : null
+}
+
 function App() {
   useThemeEffect()
   useEffect(() => startApp(), [])
   const phase = usePhase()
+  const shown = useShownPhase(phase)
   // Home-screen app: keep the launch screen (index.html) up until the first screen is ready, then fade it out.
   const startupFailed = useStartupFailed()
-  useLaunchSplash(phase !== 'splash' || startupFailed)
+  useLaunchSplash((shown !== null && shown !== 'splash') || startupFailed)
+  // On the age check, the suspension or the 가계부 setup (signed in, not at the main screen yet): the others of
+  // these screens and the login screen may come next, so load them too and the switch has no blank moment.
+  useEffect(() => {
+    if (shown === 'ageGate' || shown === 'ageSuspended' || shown === 'onboarding') {
+      for (const view of Object.values(LAZY_SCREENS)) void view.preload()
+    }
+  }, [shown])
   // Signed in (or demo) → fetch the OCR recognition data in the background once (src/ocr/preload.ts).
   useEffect(() => {
     if (phase === 'main') preloadOcr()
@@ -76,12 +119,28 @@ function App() {
 
   return (
     <>
-      {phase === 'splash' && <Splash />}
-      {phase === 'login' && <LoginScreen />}
-      {phase === 'ageGate' && <AgeGateScreen />}
-      {phase === 'ageSuspended' && <AgeSuspendedScreen />}
-      {phase === 'onboarding' && <Onboarding />}
-      {phase === 'main' && (
+      {shown === 'splash' && <Splash />}
+      {shown === 'login' && (
+        <LazyBoundary>
+          <loginScreenView.Component />
+        </LazyBoundary>
+      )}
+      {shown === 'ageGate' && (
+        <LazyBoundary>
+          <ageGateScreenView.Component />
+        </LazyBoundary>
+      )}
+      {shown === 'ageSuspended' && (
+        <LazyBoundary>
+          <ageSuspendedScreenView.Component />
+        </LazyBoundary>
+      )}
+      {shown === 'onboarding' && (
+        <LazyBoundary>
+          <onboardingScreenView.Component />
+        </LazyBoundary>
+      )}
+      {shown === 'main' && (
         <>
           <MainScreen />
           <SheetHost />

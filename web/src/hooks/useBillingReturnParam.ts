@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { billingReturnToast, hasBillingParam, parseBillingReturn, stripBillingParam } from '../billing/plans'
+import { billingReturnToast, hasBillingParam, parseBillingReturn, stripBillingParam } from '../billing/returnParam'
 import { actions, appMode, appStore } from '../data/appStore'
-import { paymentsEnabled } from '../data/payments'
+import { paymentsEnabled } from '../data/paymentsFlag'
 
 /**
  * Back from the checkout (`/?billing=success|fail`, the successUrl / failUrl of POST /api/billing checkout):

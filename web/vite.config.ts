@@ -17,6 +17,11 @@ export default defineConfig({
           groups: [
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'supabase', test: /[\\/]node_modules[\\/]@supabase[\\/]/ },
+            // The rest of the first screen's code in one chunk: without this, modules shared with the lazily
+            // loaded screens (login, age check, …) become several small extra chunks of the first load.
+            // includeDependenciesRecursively off: otherwise every module re-exported by a barrel the first
+            // screen imports (src/domain/index.ts → backup.ts, calculator.ts) would come along unused.
+            { name: 'index', tags: ['$initial'], includeDependenciesRecursively: false },
           ],
         },
       },

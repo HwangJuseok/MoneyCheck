@@ -32,8 +32,6 @@ export const CANCEL_BUTTON = '구독 해지'
 export const VIEW_PLANS_BUTTON = '요금제 보기'
 export const BILLING_NOT_READY = '결제는 아직 준비 중이에요.'
 export const APPSTORE_CANCEL_NOTE = 'App Store에서 구독했어요. 아이폰 설정 → Apple 계정 → 구독에서 해지할 수 있어요.'
-export const BILLING_RETURN_SUCCESS = '결제를 확인하고 있어요.'
-export const BILLING_RETURN_FAIL = '결제를 완료하지 못했어요.'
 export const UPGRADE_NOTICE = '이번 달 무료 AI 인식을 다 썼어요. 플러스로 바꾸면 가족이 함께 월 200장까지 쓸 수 있어요.'
 
 /** my_subscription() answer (docs/SUBSCRIPTION_PLAN.md §1-1). */
@@ -152,31 +150,14 @@ export function planNote(sub: MySubscription, ctx: PlanButtonContext): string | 
   return appStoreCancelOnly(sub) ? APPSTORE_CANCEL_NOTE : null
 }
 
-// ---------------------------------------------------------------------------
-// Checkout return URL: `/?billing=success|fail` (POST /api/billing checkout successUrl / failUrl)
-
-export const BILLING_RETURN_PARAM = 'billing'
-export type BillingReturn = 'success' | 'fail'
-
-/** `?billing=success|fail` → the result; anything else (missing, other values) → null. */
-export function parseBillingReturn(search: string): BillingReturn | null {
-  const value = new URLSearchParams(search).get(BILLING_RETURN_PARAM)
-  return value === 'success' || value === 'fail' ? value : null
-}
-
-/** Whether the URL has a `billing` parameter at all (also unknown values, which are stripped too). */
-export function hasBillingParam(search: string): boolean {
-  return new URLSearchParams(search).has(BILLING_RETURN_PARAM)
-}
-
-/** Same URL without `billing` (other query params and the hash are kept). */
-export function stripBillingParam(href: string): string {
-  const url = new URL(href)
-  url.searchParams.delete(BILLING_RETURN_PARAM)
-  return url.toString()
-}
-
-/** Toast after coming back from the checkout. */
-export function billingReturnToast(result: BillingReturn): { message: string; kind: 'info' | 'error' } {
-  return result === 'success' ? { message: BILLING_RETURN_SUCCESS, kind: 'info' } : { message: BILLING_RETURN_FAIL, kind: 'error' }
-}
+// Checkout return URL helpers live in ./returnParam (the main screen needs them; the rest of this file it does not).
+export {
+  BILLING_RETURN_FAIL,
+  BILLING_RETURN_PARAM,
+  BILLING_RETURN_SUCCESS,
+  billingReturnToast,
+  hasBillingParam,
+  parseBillingReturn,
+  stripBillingParam,
+  type BillingReturn,
+} from './returnParam'

@@ -10,10 +10,8 @@ import { getSupabase } from './supabase'
 export const BILLING_ENDPOINT = '/api/billing'
 const REQUEST_TIMEOUT_MS = 30_000
 
-/** The 요금제 screens and billing calls exist only when VITE_PAYMENTS_ENABLED=1. */
-export function paymentsEnabled(): boolean {
-  return import.meta.env.VITE_PAYMENTS_ENABLED === '1'
-}
+// The flag lives in ./paymentsFlag so the main screen (hooks/useBillingReturnParam.ts) does not load this file.
+export { paymentsEnabled } from './paymentsFlag'
 
 // ---------------------------------------------------------------------------
 // Errors

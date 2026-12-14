@@ -1,5 +1,5 @@
 // Screens that are not part of the first paint, each in its own chunk (sheets and the desktop right panel).
-// The main screen, login, onboarding and the age check stay in the entry chunk.
+// The main screen stays in the entry chunk; login, onboarding and the age check are in screens/lazyScreens.ts.
 
 import type { ComponentType } from 'react'
 import { lazyView } from './lazyView'

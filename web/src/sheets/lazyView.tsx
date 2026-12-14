@@ -18,6 +18,8 @@ export interface LazyView<P extends object> {
   Component: ComponentType<P>
   /** Starts loading the chunk in the background (idle prefetch). Never rejects and never reloads the page. */
   preload: () => Promise<void>
+  /** Whether the chunk is in (Component then renders without suspending). */
+  isLoaded: () => boolean
 }
 
 /**
@@ -67,5 +69,6 @@ export function lazyView<M, P extends object>(load: () => Promise<M>, pick: (mod
         () => undefined,
         () => undefined,
       ),
+    isLoaded: () => loaded !== undefined,
   }
 }
